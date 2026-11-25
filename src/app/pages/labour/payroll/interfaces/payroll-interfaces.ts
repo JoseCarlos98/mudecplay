@@ -131,3 +131,27 @@ export interface PayrollPreviewConcept {
   quantity: number | string | null;
   line_key: string;
 }
+
+
+/** Préstamo ACTIVO elegible para descuento propuesto en un run draft. */
+export interface PayrollLoanForDeduction {
+  id: string;
+  employee_id: number;
+  principal_amount: string;
+  remaining_balance: string;
+  disbursed_on: string | null;
+}
+
+/** PATCH /payroll/runs/:id/loan-deductions. El 0 elimina la propuesta del préstamo. */
+export interface SetPayrollLoanDeductionDto {
+  employee_id: number;
+  loan_id: string;
+  amount: string;
+}
+
+export interface SetPayrollLoanDeductionResponse {
+  run_id: string;
+  loan_id: string;
+  planned_deduction: string;
+  message: string;
+}

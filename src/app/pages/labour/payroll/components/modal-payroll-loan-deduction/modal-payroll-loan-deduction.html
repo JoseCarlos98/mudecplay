@@ -1,0 +1,112 @@
+<div class="c-modal payroll-loan-modal">
+  <app-module-header
+    title="Descuento previsto de préstamo"
+    [config]="headerConfig"
+    (action)="onHeaderAction($event)">
+  </app-module-header>
+
+  <div class="payroll-loan-modal__body">
+    <section class="payroll-loan-modal__identity">
+      <mat-icon>request_quote</mat-icon>
+      <div>
+        <span>Período #{{ period.id }} · Nómina semanal</span>
+        <strong>{{ period.week_start | date:'dd/MM/yyyy' }} – {{ period.week_end | date:'dd/MM/yyyy' }}</strong>
+      </div>
+      <span class="payroll-loan-modal__status">Abierto</span>
+    </section>
+
+    <div class="c-form-alert c-form-alert--info" role="note">
+      <mat-icon class="c-form-alert__icon">info</mat-icon>
+      <div class="c-form-alert__content">
+        <strong>Solo se actualiza una propuesta del borrador.</strong>
+        <p>Esta operación no registra un abono real, no reduce el saldo del préstamo ni realiza un pago.
+          El backend recalculará el borrador con la propuesta indicada.</p>
+      </div>
+    </div>
+
+    @if (noDraft) {
+      <div class="c-form-alert c-form-alert--warning" role="note">
+        <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+        <div class="c-form-alert__content">
+          <strong>No hay un borrador disponible.</strong>
+          <p>Primero utiliza Calcular borrador en la tabla de Nómina.</p>
+        </div>
+      </div>
+    }
+
+    @if (preview && runId) {
+      <section class="payroll-loan-modal__run">
+        <div>
+          <span>Cálculo #{{ runId }} · Versión {{ preview.run.version }}</span>
+          <strong>En borrador</strong>
+        </div>
+        <span>Trabajadores: {{ preview.employees.length }}</span>
+      </section>
+
+      <form class="c-form p-0" [formGroup]="form" (ngSubmit)="save()">
+        <section class="c-form-section">
+          <div class="c-form-section__header">
+            <div>
+              <h3 class="c-form-section__title">Configurar descuento</h3>
+              <p class="c-form-section__desc">Selecciona al trabajador incluido en este borrador y uno de sus préstamos activos.</p>
+            </div>
+          </div>
+
+          <div class="payroll-loan-modal__fields">
+            <app-autocomplete
+            class="pb-6"
+              label="Trabajador"
+              formControlName="employee_id"
+              [data]="employeeCatalog"
+              (optionSelected)="onEmployeeSelected($event)">
+            </app-autocomplete>
+
+            <app-input-select
+              label="Préstamo activo"
+              formControlName="loan_id"
+              [options]="loanOptions">
+            </app-input-select>
+
+            <app-input-field
+              formControlName="amount"
+              label="Descuento previsto (MXN)"
+              type="money"
+              prefix="$"
+              [decimals]="2">
+            </app-input-field>
+          </div>
+
+          @if (employee && !loadingLoans && loans.length === 0) {
+            <small class="payroll-loan-modal__hint">Este trabajador no tiene préstamos activos con saldo pendiente.</small>
+          }
+
+          @if (selectedLoan; as loan) {
+            <section class="payroll-loan-modal__loan-summary">
+              <div><span>Préstamo</span><strong>#{{ loan.id }}</strong></div>
+              <div><span>Saldo pendiente real</span><strong>{{ loan.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+              <div><span>Descuento previsto actual</span><strong>{{ currentPlan | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+            </section>
+            <small class="payroll-loan-modal__hint">El monto no puede superar el saldo pendiente. Captura $0.00 para retirar una propuesta existente.</small>
+          }
+        </section>
+      </form>
+    }
+  </div>
+
+  <div class="payroll-loan-modal__footer">
+    <app-btns-section
+      type="save"
+      cancelLabel="Volver"
+      saveLabel="Guardar propuesta"
+      [cancelDisabled]="saving"
+      [saveDisabled]="!canSave"
+      (action)="onFooterAction($event)">
+    </app-btns-section>
+  </div>
+
+  <app-loading-overlay
+    [visible]="loading || loadingLoans || saving"
+    [fullscreen]="false"
+    text="Consultando o guardando propuesta...">
+  </app-loading-overlay>
+</div>

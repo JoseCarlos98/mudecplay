@@ -41,6 +41,7 @@ import { PayrollService } from './services/payroll.service';
 import { ModalPayrollPeriodForm } from './components/modal-payroll-period-form/modal-payroll-period-form';
 import { ModalPayrollCalculate } from './components/modal-payroll-calculate/modal-payroll-calculate';
 import { ModalPayrollPreview } from './components/modal-payroll-preview/modal-payroll-preview';
+import { ModalPayrollLoanDeduction } from './components/modal-payroll-loan-deduction/modal-payroll-loan-deduction';
 
 interface PayrollPeriodRow extends PayrollPeriodDto {
   status_label: string;
@@ -92,6 +93,14 @@ export class Payroll implements OnInit {
       icon: 'visibility',
       tooltip: 'Ver detalle de nómina',
       visible: () => this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'),
+      disabled: () => this.loading(),
+    },
+    {
+      type: 'loan-deduction',
+      icon: 'request_quote',
+      tooltip: 'Programar descuento de préstamo en borrador',
+      visible: row => row.status === 'open' &&
+        (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
       disabled: () => this.loading(),
     },
     {
@@ -294,6 +303,18 @@ export class Payroll implements OnInit {
       this.openPreview(period);
       return;
     }
+    if (event.type === 'loan-deduction' && period.status === 'open') {
+      this.dialogs.open(ModalPayrollLoanDeduction, { period }, 'medium').afterClosed()
+        .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+        .subscribe((result: { run_id: string } | false | undefined) => {
+          if (result && typeof result === 'object' && result.run_id) {
+            this.loadPeriods();
+            this.openPreview(period, String(result.run_id));
+          }
+        });
+      return;
+    }
+
     if (event.type !== 'calculate' || period.status !== 'open') return;
 
     this.dialogs.open(ModalPayrollCalculate, { period }, 'small').afterClosed()

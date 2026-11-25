@@ -10,6 +10,9 @@ import {
   PayrollRunListItem,
   PayrollRunPreview,
   PayrollPeriodsPagedResponse,
+  PayrollLoanForDeduction,
+  SetPayrollLoanDeductionDto,
+  SetPayrollLoanDeductionResponse,
 } from '../interfaces/payroll-interfaces';
 
 @Injectable({ providedIn: 'root' })
@@ -59,6 +62,27 @@ getPeriodRuns(periodId: string): Observable<PayrollRunListItem[]> {
 getRunPreview(runId: string): Observable<PayrollRunPreview> {
   return this.http.get<PayrollRunPreview>(
     `${this.url}/runs/${encodeURIComponent(runId)}/preview`,
+  );
+}
+
+
+/** Préstamos activos SOLO del trabajador incluido en un borrador. */
+getActiveLoansForRun(runId: string, employeeId: number): Observable<PayrollLoanForDeduction[]> {
+  const params = new HttpParams().set('employee_id', String(employeeId));
+  return this.http.get<PayrollLoanForDeduction[]>(
+    `${this.url}/runs/${encodeURIComponent(runId)}/active-loans`,
+    { params },
+  );
+}
+
+/** Actualiza una propuesta del borrador; NO genera abono ni pago. */
+setLoanDeduction(
+  runId: string,
+  dto: SetPayrollLoanDeductionDto,
+): Observable<SetPayrollLoanDeductionResponse> {
+  return this.http.patch<SetPayrollLoanDeductionResponse>(
+    `${this.url}/runs/${encodeURIComponent(runId)}/loan-deductions`,
+    dto,
   );
 }
 

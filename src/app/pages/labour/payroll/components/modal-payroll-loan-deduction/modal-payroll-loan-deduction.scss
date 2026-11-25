@@ -1,0 +1,113 @@
+:host { display: block; min-width: 0; }
+
+.payroll-loan-modal {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  max-height: 90dvh;
+  overflow: hidden;
+
+  &__body {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 0.85rem 1rem 1rem;
+    display: grid;
+    gap: 0.85rem;
+    align-content: start;
+  }
+  &__identity {
+    display: flex;
+    gap: 0.7rem;
+    align-items: center;
+    padding: 0.7rem;
+    border: 1px solid #dbe4ee;
+    border-radius: 9px;
+    background: #f8fafc;
+
+    > mat-icon {
+      box-sizing: content-box;
+      padding: 0.45rem;
+      background: #e0f2fe;
+      color: #0284c7;
+      border-radius: 7px;
+    }
+    > div { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+    span { color: #64748b; font-size: 0.73rem; }
+    strong { color: #172033; font-size: 0.86rem; }
+  }
+  &__status {
+    background: #dbeafe;
+    color: #1d4ed8 !important;
+    font-weight: 700;
+    padding: 0.3rem 0.65rem;
+    border-radius: 99px;
+    font-size: 0.7rem !important;
+  }
+  &__run {
+    border: 1px solid #dbe4ee;
+    border-radius: 9px;
+    background: #f8fafc;
+    padding: 0.75rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.7rem;
+    > div { display: grid; gap: 0.2rem; }
+    span { font-size: 0.73rem; color: #64748b; }
+    strong { font-size: 0.83rem; }
+  }
+  &__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 0.85rem ;
+    margin-top: 0.75rem;
+    align-items: end;
+    > :last-child { grid-column: 1 / -1; }
+  }
+  &__loan-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+    > div {
+      min-width: 0;
+      border: 1px solid #dbe4ee;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 0.6rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+    span { font-size: 0.72rem; color: #64748b; }
+    strong { font-size: 0.86rem; overflow-wrap: anywhere; }
+  }
+  &__hint {
+    display: block;
+    margin-top: 0.5rem;
+    color: #64748b;
+    font-size: 0.74rem;
+    line-height: 1.4;
+  }
+  &__footer {
+    background: #fff;
+    border-top: 1px solid #e2e8f0;
+    padding: 0.65rem 1rem;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    > app-btns-section { display: block; }
+  }
+}
+
+@media (max-width: 560px) {
+  .payroll-loan-modal {
+    max-height: 94dvh;
+    &__body { padding-inline: 0.75rem; }
+    &__fields, &__loan-summary { grid-template-columns: 1fr; }
+    &__fields > :last-child { grid-column: auto; }
+  }
+}
