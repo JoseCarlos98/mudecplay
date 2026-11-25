@@ -57,7 +57,11 @@ export class ModalPayrollLoanDeduction {
   readonly headerConfig = HEADER_CONFIG;
   readonly form = this.fb.group({
     employee_id: this.fb.control<number | string | null>(null, Validators.required),
-    loan_id: this.fb.nonNullable.control('', Validators.required),
+    // El préstamo depende del trabajador: empieza bloqueado hasta cargar sus préstamos.
+    loan_id: this.fb.nonNullable.control(
+      { value: '', disabled: true },
+      Validators.required,
+    ),
     amount: this.fb.control<number | null>(null, [
       Validators.required,
       Validators.min(0),
@@ -87,6 +91,15 @@ export class ModalPayrollLoanDeduction {
 
   get selectedLoan(): PayrollLoanForDeduction | undefined {
     return this.loans.find(value => String(value.id) === String(this.form.controls.loan_id.value));
+  }
+
+  /** Ayuda contextual; el interceptor global sigue gestionando errores del servidor. */
+  get loanSelectionHint(): string | null {
+    if (this.loading || !this.preview || this.noDraft) return null;
+    if (!this.employee) return 'Primero selecciona un trabajador.';
+    if (this.loadingLoans) return 'Consultando préstamos activos...';
+    if (!this.loans.length) return 'El trabajador no tiene préstamos activos con saldo pendiente.';
+    return null;
   }
 
   get currentPlan(): number {
@@ -182,7 +195,10 @@ export class ModalPayrollLoanDeduction {
     this.loadingLoans = false;
     this.loans = [];
     this.loanOptions = [];
-    this.form.controls.loan_id.setValue('', { emitEvent: false });
+    const loanControl = this.form.controls.loan_id;
+    loanControl.reset({ value: '', disabled: true }, { emitEvent: false });
+    loanControl.markAsPristine();
+    loanControl.markAsUntouched();
     this.form.controls.amount.setValue(null, { emitEvent: false });
   }
 
@@ -208,6 +224,13 @@ export class ModalPayrollLoanDeduction {
             id: String(loan.id),
             name: `Préstamo #${loan.id} · saldo ${this.mx(loan.remaining_balance)}`,
           }));
+          // Solo se habilita si el trabajador realmente tiene préstamos disponibles.
+          if (loans.length) {
+            const loanControl = this.form.controls.loan_id;
+            loanControl.enable({ emitEvent: false });
+            loanControl.markAsPristine();
+            loanControl.markAsUntouched();
+          }
         },
         error: error => {
           console.error('No fue posible consultar los préstamos activos del empleado:', error);
