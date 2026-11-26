@@ -155,3 +155,17 @@ export interface SetPayrollLoanDeductionResponse {
   planned_deduction: string;
   message: string;
 }
+
+/** POST /payroll/runs/:id/approve. La confirmación y razón son obligatorias si hay advertencias. */
+export interface ApprovePayrollRunDto {
+  confirm_warnings?: boolean;
+  reason?: string;
+}
+
+export interface ApprovePayrollRunResponse {
+  id: string;
+  status: 'approved';
+  approved_by_user_id: number;
+  source_claims: number;
+  message: string;
+}

@@ -1,0 +1,106 @@
+
+:host { display: block; min-width: 0; }
+
+.payroll-approve-modal {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  max-height: 90dvh;
+  overflow: hidden;
+
+  &__body {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    padding: 0.8rem 1rem 1rem;
+    display: grid;
+    gap: 0.85rem;
+    align-content: start;
+  }
+
+  &__identity {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid #dbe4ee;
+    border-radius: 9px;
+    background: #f8fafc;
+    min-width: 0;
+    > mat-icon {
+      flex: 0 0 auto;
+      box-sizing: content-box;
+      padding: 0.35rem;
+      background: #e0f2fe;
+      color: #0284c7;
+      border-radius: 6px;
+    }
+    > div { display: grid; gap: 0.2rem; flex: 1; min-width: 0; }
+    span { color: #64748b; font-size: 0.73rem; }
+    strong { font-size: 0.85rem; }
+  }
+
+  &__status {
+    color: #1d4ed8 !important;
+    background: #dbeafe;
+    border-radius: 99px;
+    padding: 0.3rem 0.6rem;
+    font-weight: 700;
+  }
+
+  &__run {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid #dbe4ee;
+    border-radius: 8px;
+    span { font-size: 0.73rem; color: #64748b; }
+    strong { font-size: 0.8rem; }
+  }
+
+  &__metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 0.55rem;
+    > div {
+      border: 1px solid #dbe4ee;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 0.65rem;
+      display: grid;
+      gap: 0.3rem;
+      min-width: 0;
+    }
+    span { font-size: 0.7rem; color: #64748b; }
+    strong { font-size: 0.9rem; overflow-wrap: anywhere; }
+  }
+
+  &__form { min-width: 0; }
+  &__hint {
+    color: #92400e;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    margin: 0.3rem 0 0.75rem;
+  }
+  &__form mat-checkbox { display: block; margin-top: 0.65rem; }
+  &__footer {
+    background: #fff;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    padding: 0.65rem 1rem;
+    min-height: 56px;
+    > app-btns-section { display: block; }
+  }
+}
+
+@media (max-width: 600px) {
+  .payroll-approve-modal { max-height: 94dvh; }
+  .payroll-approve-modal__body { padding-inline: 0.75rem; }
+  .payroll-approve-modal__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

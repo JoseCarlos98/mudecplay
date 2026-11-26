@@ -13,6 +13,8 @@ import {
   PayrollLoanForDeduction,
   SetPayrollLoanDeductionDto,
   SetPayrollLoanDeductionResponse,
+  ApprovePayrollRunDto,
+  ApprovePayrollRunResponse,
 } from '../interfaces/payroll-interfaces';
 
 @Injectable({ providedIn: 'root' })
@@ -85,5 +87,16 @@ setLoanDeduction(
     dto,
   );
 }
+
+  /** Autoriza el borrador revisado; NO cierra el período ni genera pagos. */
+  approveRun(
+    runId: string,
+    dto: ApprovePayrollRunDto,
+  ): Observable<ApprovePayrollRunResponse> {
+    return this.http.post<ApprovePayrollRunResponse>(
+      `${this.url}/runs/${encodeURIComponent(runId)}/approve`,
+      dto,
+    );
+  }
 
 }
