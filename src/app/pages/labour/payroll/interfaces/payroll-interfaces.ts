@@ -5,7 +5,6 @@ export type PayrollPeriodSortKey = 'id' | 'week_start' | 'pay_date' | 'status';
 export type PayrollSortDirection = 'asc' | 'desc';
 
 export interface PayrollPeriodDto {
-  /** BIGINT MySQL serializado como string. */
   id: string;
   week_start: string;
   week_end: string;
@@ -13,6 +12,7 @@ export interface PayrollPeriodDto {
   overtime_end: string;
   pay_date: string;
   status: PayrollPeriodStatus;
+  current_run_status?: PayrollRunStatus | null;
   created_by_user_id: number;
   closed_at: string | null;
   created_at: string;
@@ -83,6 +83,9 @@ export interface PayrollRunListItem {
   version: number;
   status: PayrollRunStatus;
   created_at: string;
+  approved_by_user_id: number | null;
+  approved_by_employee_id: number | null;
+  approved_by_name_snapshot: string | null;
   approved_at: string | null;
   closed_at: string | null;
 }
@@ -94,6 +97,9 @@ export interface PayrollRunPreview {
     version: number;
     status: PayrollRunStatus;
     approved_by_user_id: number | null;
+    approved_by_employee_id: number | null;
+    approved_by_name_snapshot: string | null;
+    approved_at: string | null;
     closed_at: string | null;
   };
   period: PayrollPeriodDto;
@@ -158,6 +164,7 @@ export interface SetPayrollLoanDeductionResponse {
 
 /** POST /payroll/runs/:id/approve. La confirmación y razón son obligatorias si hay advertencias. */
 export interface ApprovePayrollRunDto {
+  authorized_by_employee_id: number;
   confirm_warnings?: boolean;
   reason?: string;
 }
@@ -166,6 +173,46 @@ export interface ApprovePayrollRunResponse {
   id: string;
   status: 'approved';
   approved_by_user_id: number;
+  approved_by_employee_id: number;
+  approved_by_name_snapshot: string;
+  approved_at: string;
   source_claims: number;
+  message: string;
+}
+
+/** Catálogo independiente de Nómina; no reutiliza autorizadores de O.C. */
+export interface PayrollAuthorizerEmployee {
+  id: number;
+  name: string;
+  full_name: string;
+  position: string;
+  employee_area: { id: number; name: string } | null;
+}
+
+export interface PayrollAuthorizerDto {
+  id: number;
+  employee_id: number;
+  employee_name: string;
+  employee: PayrollAuthorizerEmployee;
+  is_active: boolean;
+  created_by_user_id: number;
+  updated_by_user_id: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreatePayrollAuthorizerDto {
+  employee_id: number;
+}
+
+export interface CreatePayrollAuthorizerResponse {
+  success: boolean;
+  message: string;
+  data: PayrollAuthorizerDto;
+}
+
+export interface DeactivatePayrollAuthorizerResponse {
+  id: number;
+  success: boolean;
   message: string;
 }

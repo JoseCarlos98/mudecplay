@@ -58,47 +58,47 @@ export class CatalogsService {
   }
 
   expenseConceptsCatalog(
-  searchTerm: string = '',
-): Observable<ExpenseConceptCatalog[]> {
+    searchTerm: string = '',
+  ): Observable<ExpenseConceptCatalog[]> {
 
-  const url =
-    `${this.apiUrl}/expense-classifications/concept-suggestions`;
+    const url =
+      `${this.apiUrl}/expense-classifications/concept-suggestions`;
 
-  let params =
-    new HttpParams();
+    let params =
+      new HttpParams();
 
-  if (searchTerm?.trim()) {
-    params = params.set(
-      'search',
-      searchTerm.trim(),
-    );
+    if (searchTerm?.trim()) {
+      params = params.set(
+        'search',
+        searchTerm.trim(),
+      );
+    }
+
+    return this.http
+      .get<ExpenseConceptSuggestionResponse[]>(
+        url,
+        {
+          params,
+        },
+      )
+      .pipe(
+        map((rows) =>
+          rows.map((row) => ({
+            id:
+              row.mappingId,
+
+            name:
+              row.conceptName,
+
+            normalizedConcept:
+              row.normalizedConcept,
+
+            classification:
+              row.classification,
+          })),
+        ),
+      );
   }
-
-  return this.http
-    .get<ExpenseConceptSuggestionResponse[]>(
-      url,
-      {
-        params,
-      },
-    )
-    .pipe(
-      map((rows) =>
-        rows.map((row) => ({
-          id:
-            row.mappingId,
-
-          name:
-            row.conceptName,
-
-          normalizedConcept:
-            row.normalizedConcept,
-
-          classification:
-            row.classification,
-        })),
-      ),
-    );
-}
 
   projectsCatalog(
     searchTerm: string = '',
@@ -293,16 +293,41 @@ export class CatalogsService {
   }
 
 
-employeesCatalog(searchTerm: string = ''): Observable<Catalog[]> {
-  const url = `${this.apiUrl}/employees/catalog`;
-  let params = new HttpParams();
+  employeesCatalog(searchTerm: string = ''): Observable<Catalog[]> {
+    const url = `${this.apiUrl}/employees/catalog`;
+    let params = new HttpParams();
 
-  if (searchTerm?.trim()) {
-    params = params.set('search', searchTerm.trim());
+    if (searchTerm?.trim()) {
+      params = params.set('search', searchTerm.trim());
+    }
+
+    return this.http.get<Catalog[]>(url, { params });
   }
 
-  return this.http.get<Catalog[]>(url, { params });
-}
+  payrollAuthorizerCandidatesCatalog(
+    searchTerm: string = '',
+  ): Observable<Catalog[]> {
+    const url = `${this.apiUrl}/payroll/authorizers/candidates`;
+
+    let params = new HttpParams();
+
+    if (searchTerm?.trim()) {
+      params = params.set('search', searchTerm.trim());
+    }
+
+    return this.http.get<any[]>(url, { params }).pipe(
+      map((rows) =>
+        (rows ?? []).map((row) => ({
+          id: row.id,
+          name:
+            row.name ??
+            row.full_name ??
+            row.employee_name ??
+            'Empleado sin nombre',
+        })),
+      ),
+    );
+  }
 
 
 }

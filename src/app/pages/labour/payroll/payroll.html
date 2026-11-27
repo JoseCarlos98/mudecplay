@@ -33,6 +33,16 @@
           [hasActiveFilters]="hasActiveFilters"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
+
+        @if (canManageAuthorizers) {
+          <div class="payroll-catalog-actions">
+            <button type="button" class="btn-outline payroll-catalog-actions__button"
+              [disabled]="loading()" (click)="openAuthorizersModal()">
+              <mat-icon>verified_user</mat-icon>
+              <span>Autorizadores</span>
+            </button>
+          </div>
+        }
       </div>
 
       @if (formFilters.controls.dateRange.hasError('dateRange')) {

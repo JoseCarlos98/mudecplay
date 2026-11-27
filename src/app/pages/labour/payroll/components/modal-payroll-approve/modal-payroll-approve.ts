@@ -12,7 +12,7 @@ import {
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
-import { finalize, of, switchMap, take } from 'rxjs';
+import { finalize, forkJoin, of, switchMap, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import {
@@ -26,6 +26,8 @@ import {
 import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { LoadingOverlay } from '../../../../../shared/ui/loading-overlay/loading-overlay';
 import { AuthService } from '../../../../../auth/services/auth.service';
+import { Autocomplete } from '../../../../../shared/ui/autocomplete/autocomplete';
+import { Catalog } from '../../../../../shared/interfaces/general-interfaces';
 import {
   PayrollPeriodDto,
   PayrollRunPreview,
@@ -61,6 +63,7 @@ function businessToday(): string {
     ReactiveFormsModule,
     MatIconModule,
     MatCheckboxModule,
+    Autocomplete,
     ModuleHeader,
     BtnsSection,
     InputField,
@@ -79,6 +82,7 @@ export class ModalPayrollApprove {
 
   readonly headerConfig = HEADER_CONFIG;
   readonly form = this.fb.group({
+    authorized_by_employee_id: this.fb.control<Catalog | number | string | null>(null, Validators.required),
     reviewConfirmed: this.fb.nonNullable.control(false, Validators.requiredTrue),
     confirmWarnings: this.fb.nonNullable.control(false),
     reason: this.fb.nonNullable.control('', Validators.maxLength(500)),
@@ -89,13 +93,24 @@ export class ModalPayrollApprove {
   preview: PayrollRunPreview | null = null;
   hasDraft = false;
   requestFailed = false;
+  authorizerOptions: Catalog[] = [];
 
   get period(): PayrollPeriodDto { return this.data.period; }
   get isBeforeWeekEnd(): boolean { return this.period.week_end > businessToday(); }
   get warningCount(): number { return this.preview?.summary.warnings ?? 0; }
   get hasWarnings(): boolean { return this.warningCount > 0; }
+  get blockingWarningCount(): number {
+    return this.preview?.employees.reduce((total, employee) => total +
+      employee.warnings.filter(warning => typeof warning === 'string' && warning.startsWith('BLOQUEO:')).length, 0) ?? 0;
+  }
+  get selectedAuthorizerId(): number | null {
+    const value = this.form.controls.authorized_by_employee_id.value;
+    const id = Number(typeof value === 'object' && value !== null ? value.id : value);
+    return Number.isSafeInteger(id) && id > 0 && this.authorizerOptions.some(row => Number(row.id) === id) ? id : null;
+  }
   get canApprove(): boolean {
     return !this.loading && !this.saving && !this.isBeforeWeekEnd &&
+      this.blockingWarningCount === 0 && this.selectedAuthorizerId !== null &&
       this.hasDraft && this.preview?.run.status === 'draft' &&
       this.period.status === 'open' && this.form.valid &&
       (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
@@ -108,22 +123,28 @@ export class ModalPayrollApprove {
   private loadDraft(): void {
     this.loading = true;
     this.requestFailed = false;
-    this.service.getPeriodRuns(String(this.period.id)).pipe(
-      take(1),
-      switchMap(runs => {
-        const draft = runs.find(run => run.status === 'draft');
-        return draft ? this.service.getRunPreview(String(draft.id)) : of(null);
-      }),
+    forkJoin({
+      preview: this.service.getPeriodRuns(String(this.period.id)).pipe(
+        take(1),
+        switchMap(runs => {
+          const draft = runs.find(run => run.status === 'draft');
+          return draft ? this.service.getRunPreview(String(draft.id)) : of(null);
+        }),
+      ),
+      authorizers: this.service.getPayrollAuthorizers().pipe(take(1)),
+    }).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => { this.loading = false; }),
     ).subscribe({
-      next: preview => {
+      next: ({ preview, authorizers }) => {
+        this.authorizerOptions = authorizers.map(row => ({ id: row.employee_id, name: row.employee_name }));
         this.preview = preview?.run.status === 'draft' ? preview : null;
         this.hasDraft = this.preview !== null;
         this.configureWarningValidators();
       },
       error: error => {
         console.error('No fue posible consultar el borrador a autorizar:', error);
+        this.authorizerOptions = [];
         this.requestFailed = true;
         this.hasDraft = false;
         // El interceptor global comunica el error.
@@ -161,7 +182,8 @@ export class ModalPayrollApprove {
   cancel(): void { if (!this.saving) this.dialogRef.close(false); }
 
   approve(): void {
-    if (!this.canApprove || !this.preview) {
+    const employeeId = this.selectedAuthorizerId;
+    if (!this.canApprove || !this.preview || employeeId === null) {
       this.form.markAllAsTouched();
       return;
     }
@@ -169,6 +191,7 @@ export class ModalPayrollApprove {
     const body = this.form.getRawValue();
     const reason = body.reason.trim();
     this.service.approveRun(String(this.preview.run.id), {
+      authorized_by_employee_id: employeeId,
       ...(this.hasWarnings ? { confirm_warnings: true } : {}),
       ...(reason ? { reason } : {}),
     }).pipe(

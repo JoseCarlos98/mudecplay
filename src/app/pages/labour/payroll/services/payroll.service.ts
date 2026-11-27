@@ -15,6 +15,10 @@ import {
   SetPayrollLoanDeductionResponse,
   ApprovePayrollRunDto,
   ApprovePayrollRunResponse,
+  PayrollAuthorizerDto,
+  CreatePayrollAuthorizerDto,
+  CreatePayrollAuthorizerResponse,
+  DeactivatePayrollAuthorizerResponse,
 } from '../interfaces/payroll-interfaces';
 
 @Injectable({ providedIn: 'root' })
@@ -99,4 +103,20 @@ setLoanDeduction(
     );
   }
 
+  /** Consulta de autorizadores activos (NOMINA_EDITOR / ADMIN_GENERAL). */
+  getPayrollAuthorizers(): Observable<PayrollAuthorizerDto[]> {
+    return this.http.get<PayrollAuthorizerDto[]>(`${this.url}/authorizers`);
+  }
+
+  /** Alta o reactivación; exclusiva de ADMIN_GENERAL. */
+  createPayrollAuthorizer(dto: CreatePayrollAuthorizerDto): Observable<CreatePayrollAuthorizerResponse> {
+    return this.http.post<CreatePayrollAuthorizerResponse>(`${this.url}/authorizers`, dto);
+  }
+
+  /** Desactivación lógica por ID de autorizador, no por ID de empleado. */
+  deactivatePayrollAuthorizer(id: number): Observable<DeactivatePayrollAuthorizerResponse> {
+    return this.http.patch<DeactivatePayrollAuthorizerResponse>(
+      `${this.url}/authorizers/${encodeURIComponent(String(id))}/deactivate`, {},
+    );
+  }
 }

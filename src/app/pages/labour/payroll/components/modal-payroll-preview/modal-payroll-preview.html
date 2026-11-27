@@ -31,6 +31,20 @@
         <strong>{{ result.run.status === 'draft' ? 'Borrador' : result.run.status === 'approved' ? 'Autorizado' : result.run.status === 'closed' ? 'Cerrado' : 'Anulado' }}</strong>
       </div>
 
+      @if (result.run.status === 'approved' || result.run.status === 'closed') {
+        <div class="c-form-alert c-form-alert--info" role="note">
+          <mat-icon class="c-form-alert__icon">verified_user</mat-icon>
+          <div class="c-form-alert__content">
+            <strong>Autorizó: {{ result.run.approved_by_name_snapshot || 'Sin empleado registrado (histórico)' }}</strong>
+            <p>Registrado por: usuario {{ result.run.approved_by_user_id ?? '—' }}
+              @if (result.run.approved_at) {
+                · {{ result.run.approved_at | date:'dd/MM/yyyy HH:mm' }}
+              }
+            </p>
+          </div>
+        </div>
+      }
+
       @if (isProvisional) {
         <div class="c-form-alert c-form-alert--info" role="note">
           <mat-icon class="c-form-alert__icon">info</mat-icon>

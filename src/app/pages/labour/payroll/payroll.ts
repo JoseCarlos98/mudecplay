@@ -24,6 +24,7 @@ import {
   DataTableActionEvent,
   DataTableExtraAction,
   TableActionPermissions,
+  DataTableActionPopover
 } from '../../../shared/ui/data-table/interfaces/table-interfaces';
 import { LocalStorageService } from '../../../shared/services/local-storage.service';
 import { DialogService } from '../../../shared/services/dialog.service';
@@ -43,6 +44,7 @@ import { ModalPayrollCalculate } from './components/modal-payroll-calculate/moda
 import { ModalPayrollPreview } from './components/modal-payroll-preview/modal-payroll-preview';
 import { ModalPayrollLoanDeduction } from './components/modal-payroll-loan-deduction/modal-payroll-loan-deduction';
 import { ModalPayrollApprove } from './components/modal-payroll-approve/modal-payroll-approve';
+import { ModalPayrollAuthorizers } from './components/modal-payroll-authorizers/modal-payroll-authorizers';
 
 interface PayrollPeriodRow extends PayrollPeriodDto {
   status_label: string;
@@ -69,7 +71,7 @@ const EMPTY_SUMMARY: PayrollPeriodSummary = { open_count: 0, closed_count: 0 };
     LoadingOverlay,
   ],
   templateUrl: './payroll.html',
-  styleUrl: './payroll.scss',
+  styleUrls: ['./payroll.scss', './payroll-authorizers.scss'],
 })
 export class Payroll implements OnInit {
   private readonly service = inject(PayrollService);
@@ -88,39 +90,50 @@ export class Payroll implements OnInit {
   readonly loading = signal(false);
   readonly summary = signal<PayrollPeriodSummary>({ ...EMPTY_SUMMARY });
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
+
   readonly actions: DataTableExtraAction<PayrollPeriodRow>[] = [
     {
       type: 'preview',
       icon: 'visibility',
       tooltip: 'Ver detalle de nómina',
-      visible: () => this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'),
+      visible: () => this.auth.hasRole('NOMINA_EDITOR'),
       disabled: () => this.loading(),
     },
     {
       type: 'loan-deduction',
       icon: 'request_quote',
       tooltip: 'Programar descuento de préstamo en borrador',
-      visible: row => row.status === 'open' &&
-        (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
-      disabled: () => this.loading(),
+      visible: () => this.auth.hasRole('NOMINA_EDITOR'),
+      disabled: row =>
+        this.loading() ||
+        !!this.getActionBlockReason(row, 'loan-deduction'),
+      popoverContent: row =>
+        this.getActionPopover(row, 'loan-deduction'),
     },
     {
       type: 'approve',
       icon: 'verified_user',
       tooltip: 'Autorizar borrador revisado',
-      visible: row => row.status === 'open' &&
-        (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
-      disabled: () => this.loading(),
+      visible: () => this.auth.hasRole('NOMINA_EDITOR'),
+      disabled: row =>
+        this.loading() ||
+        !!this.getActionBlockReason(row, 'approve'),
+      popoverContent: row =>
+        this.getActionPopover(row, 'approve'),
     },
     {
       type: 'calculate',
       icon: 'calculate',
       tooltip: 'Calcular borrador de nómina',
-      visible: row => row.status === 'open' &&
-        (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
-      disabled: () => this.loading(),
+      visible: () => this.auth.hasRole('NOMINA_EDITOR'),
+      disabled: row =>
+        this.loading() ||
+        !!this.getActionBlockReason(row, 'calculate'),
+      popoverContent: row =>
+        this.getActionPopover(row, 'calculate'),
     },
   ];
+
 
   readonly pageSizeOptions = [5, 10, 25, 50];
   readonly statusOptions: SelectCatalogOption[] = [
@@ -168,6 +181,19 @@ export class Payroll implements OnInit {
   ngOnInit(): void {
     this.restoreFilters();
     this.loadPeriods();
+  }
+
+  get canManageAuthorizers(): boolean {
+    return this.auth.hasRole('ADMIN_GENERAL');
+  }
+
+  openAuthorizersModal(): void {
+    if (!this.canManageAuthorizers || this.loading()) return;
+    this.dialogs.open(ModalPayrollAuthorizers, undefined, 'small').afterClosed()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(changed => {
+        if (changed === true) this.loadPeriods();
+      });
   }
 
   get hasActiveFilters(): boolean {
@@ -312,6 +338,15 @@ export class Payroll implements OnInit {
       this.openPreview(period);
       return;
     }
+    if (
+      event.type === 'approve' ||
+      event.type === 'calculate' ||
+      event.type === 'loan-deduction'
+    ) {
+      if (this.getActionBlockReason(period, event.type)) {
+        return;
+      }
+    }
     if (event.type === 'loan-deduction' && period.status === 'open') {
       this.dialogs.open(ModalPayrollLoanDeduction, { period }, 'medium').afterClosed()
         .pipe(take(1), takeUntilDestroyed(this.destroyRef))
@@ -390,5 +425,73 @@ export class Payroll implements OnInit {
       status: status ?? null,
       periodId: periodId ?? '',
     }, { emitEvent: false });
+  }
+
+  private businessToday(): string {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Mazatlan',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+
+    const part = (key: string) =>
+      parts.find(item => item.type === key)?.value ?? '';
+
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  }
+
+  private getActionBlockReason(
+    row: PayrollPeriodRow,
+    action: 'approve' | 'calculate' | 'loan-deduction',
+  ): string | null {
+    if (row.status === 'closed') {
+      return 'El período de nómina ya está cerrado.';
+    }
+
+    if (row.current_run_status === undefined) {
+      return 'No se pudo consultar el estado de la nómina.';
+    }
+
+    if (row.current_run_status === 'closed') {
+      return 'La nómina ya está cerrada.';
+    }
+
+    if (row.current_run_status === 'approved') {
+      return 'La nómina ya fue autorizada.';
+    }
+
+    if (action === 'calculate') {
+      return null;
+    }
+
+    if (row.current_run_status !== 'draft') {
+      return 'Primero debes calcular el borrador de nómina.';
+    }
+
+    if (
+      action === 'approve' &&
+      row.week_end > this.businessToday()
+    ) {
+      return 'La semana salarial todavía no termina.';
+    }
+
+    return null;
+  }
+
+  private getActionPopover(
+    row: PayrollPeriodRow,
+    action: 'approve' | 'calculate' | 'loan-deduction',
+  ): DataTableActionPopover | null {
+    const reason = this.getActionBlockReason(row, action);
+
+    if (!reason) return null;
+
+    return {
+      title: 'No disponible',
+      message: null,
+      items: [reason],
+      kind: 'warning',
+    };
   }
 }

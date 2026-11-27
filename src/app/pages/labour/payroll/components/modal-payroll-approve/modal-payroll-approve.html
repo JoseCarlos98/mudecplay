@@ -59,6 +59,26 @@
       </div>
     }
 
+    @if (preview && blockingWarningCount > 0) {
+      <div class="c-form-alert c-form-alert--warning" role="note">
+        <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+        <div class="c-form-alert__content">
+          <strong>{{ blockingWarningCount }} incidencias bloqueantes.</strong>
+          <p>Resuelve las incidencias y recalcula el borrador antes de autorizar. No basta con confirmar las advertencias.</p>
+        </div>
+      </div>
+    }
+
+    @if (preview && !loading && !isBeforeWeekEnd && authorizerOptions.length === 0) {
+      <div class="c-form-alert c-form-alert--warning" role="note">
+        <mat-icon class="c-form-alert__icon">person_search</mat-icon>
+        <div class="c-form-alert__content">
+          <strong>No hay autorizadores habilitados.</strong>
+          <p>Un administrador debe agregarlos desde el botón Autorizadores del módulo de Nómina.</p>
+        </div>
+      </div>
+    }
+
     @if (preview && !isBeforeWeekEnd) {
       <form class="c-form payroll-approve-modal__form" [formGroup]="form" (ngSubmit)="approve()">
         <section class="c-form-section">
@@ -69,7 +89,15 @@
             </div>
           </div>
 
-          @if (hasWarnings) {
+          <app-autocomplete
+            class="pb-6"
+            label="Empleado autorizador"
+            placeholder="Seleccionar autorizador"
+            formControlName="authorized_by_employee_id"
+            [data]="authorizerOptions">
+          </app-autocomplete>
+
+          @if (hasWarnings && blockingWarningCount === 0) {
             <p class="payroll-approve-modal__hint">
               Este borrador contiene <strong>{{ warningCount }} advertencias</strong>.
               Debes revisarlas y justificar expresamente su aceptación.
@@ -87,7 +115,7 @@
           }
 
           <mat-checkbox formControlName="reviewConfirmed" color="primary">
-            Revisé los resultados y confirmo que deseo autorizar esta nómina.
+            Revisé los resultados y confirmo autorizar esta nómina.
           </mat-checkbox>
         </section>
       </form>

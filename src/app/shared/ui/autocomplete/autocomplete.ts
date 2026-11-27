@@ -106,6 +106,7 @@ export class Autocomplete implements ControlValueAccessor {
     | 'product'
     | 'purchaseOrderRequesterCandidate'
     | 'purchaseOrderAuthorizerCandidate'
+    | 'payrollAuthorizerCandidate'
     | 'expenseConcept' =
     'supplier';
 
@@ -161,11 +162,11 @@ export class Autocomplete implements ControlValueAccessor {
 
   private onChange:
     (val: any) => void =
-    () => {};
+    () => { };
 
   private onTouched:
     () => void =
-    () => {};
+    () => { };
 
   // ==========================
   // Constructor
@@ -527,7 +528,7 @@ export class Autocomplete implements ControlValueAccessor {
   ): Observable<Catalog[]> {
 
     switch (
-      this.catalogType
+    this.catalogType
     ) {
       case 'product':
         return this
@@ -556,6 +557,10 @@ export class Autocomplete implements ControlValueAccessor {
           .responsibleCatalog(
             search,
           );
+
+      case 'payrollAuthorizerCandidate':
+        return this.catalogsService
+          .payrollAuthorizerCandidatesCatalog(search);
 
       case 'client':
         return this
@@ -664,7 +669,7 @@ export class Autocomplete implements ControlValueAccessor {
       this.optionsPool.splice(
         0,
         this.optionsPool.length -
-          200,
+        200,
       );
     }
   }
