@@ -1,6 +1,6 @@
 <div class="c-modal payroll-approve-modal">
   <app-module-header
-    title="Autorizar nómina"
+    title="Autorizar y cerrar nómina"
     [config]="headerConfig"
     (action)="onHeaderAction($event)">
   </app-module-header>
@@ -41,10 +41,11 @@
     <div class="c-form-alert c-form-alert--warning" style="margin-bottom: 0;" role="note">
       <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
       <div class="c-form-alert__content ">
-        <strong>La autorización reserva los conceptos del cálculo.</strong>
+        <strong>La autorización cierra automáticamente la nómina.</strong>
         <p>Antes de autorizar, verifica asistencias, retardos, faltas, horas extra, domingos y compensaciones.
-          Los orígenes autorizados se reservan para evitar pagos duplicados. Esta acción NO paga,
-          no cierra el período ni descuenta realmente préstamos.</p>
+          Los conceptos incluidos se reservan para evitar pagos duplicados.
+          Una vez cerrada la nómina, no podrá modificarse mediante el flujo ordinario.
+          Esta acción no realiza pagos ni abonos reales a préstamos.</p>
       </div>
     </div>
 
@@ -64,7 +65,7 @@
         <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
         <div class="c-form-alert__content">
           <strong>{{ blockingWarningCount }} incidencias bloqueantes.</strong>
-          <p>Resuelve las incidencias y recalcula el borrador antes de autorizar. No basta con confirmar las advertencias.</p>
+          <p>Resuelve las incidencias y recalcula el borrador antes de autorizar y cerrar la nómina. No basta con confirmar las advertencias.</p>
         </div>
       </div>
     }
@@ -85,7 +86,7 @@
           <div class="c-form-section__header">
             <div>
               <h3 class="c-form-section__title">Confirmación de revisión</h3>
-              <p class="c-form-section__desc">Revisa antes el detalle de cada trabajador; este modal no modifica los importes.</p>
+              <p class="c-form-section__desc">Revisa el detalle de cada trabajador antes de autorizar y cerrar la nómina. Este modal no modifica los importes.</p>
             </div>
           </div>
 
@@ -115,7 +116,7 @@
           }
 
           <mat-checkbox formControlName="reviewConfirmed" color="primary">
-            Revisé los resultados y confirmo autorizar esta nómina.
+            Revisé los resultados y confirmo que deseo autorizar y cerrar esta nómina.
           </mat-checkbox>
         </section>
       </form>
@@ -126,7 +127,7 @@
     <app-btns-section
       type="save"
       cancelLabel="Volver"
-      saveLabel="Confirmar autorización"
+      saveLabel="Autorizar y cerrar"
       [cancelDisabled]="saving"
       [saveDisabled]="!canApprove"
       (action)="onFooterAction($event)">
@@ -136,6 +137,6 @@
   <app-loading-overlay
     [visible]="loading || saving"
     [fullscreen]="false"
-    text="Consultando o autorizando nómina...">
+    text="Consultando o cerrando nómina...">
   </app-loading-overlay>
 </div>

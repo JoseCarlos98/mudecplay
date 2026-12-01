@@ -110,17 +110,17 @@ export class Payroll implements OnInit {
       popoverContent: row =>
         this.getActionPopover(row, 'loan-deduction'),
     },
-    {
-      type: 'approve',
-      icon: 'verified_user',
-      tooltip: 'Autorizar borrador revisado',
-      visible: () => this.auth.hasRole('NOMINA_EDITOR'),
-      disabled: row =>
-        this.loading() ||
-        !!this.getActionBlockReason(row, 'approve'),
-      popoverContent: row =>
-        this.getActionPopover(row, 'approve'),
-    },
+   {
+  type: 'approve',
+  icon: 'verified_user',
+  tooltip: 'Autorizar y cerrar nómina',
+  visible: () => this.auth.hasRole('NOMINA_EDITOR'),
+  disabled: row =>
+    this.loading() ||
+    !!this.getActionBlockReason(row, 'approve'),
+  popoverContent: row =>
+    this.getActionPopover(row, 'approve'),
+},
     {
       type: 'calculate',
       icon: 'calculate',

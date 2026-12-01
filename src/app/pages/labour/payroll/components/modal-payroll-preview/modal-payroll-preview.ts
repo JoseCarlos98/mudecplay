@@ -69,7 +69,9 @@ export class ModalPayrollPreview implements OnInit {
   employees: PreviewEmployeeRow[] = [];
   noRuns = false;
 
-  get period(): PayrollPeriodDto { return this.data.period; }
+  get period(): PayrollPeriodDto {
+    return this.preview?.period ?? this.data.period;
+  }
   get isProvisional(): boolean { return this.preview?.run.status === 'draft'; }
 
   ngOnInit(): void {
@@ -82,13 +84,13 @@ export class ModalPayrollPreview implements OnInit {
     const source$ = runId
       ? this.service.getRunPreview(runId)
       : this.service.getPeriodRuns(String(this.period.id)).pipe(
-          switchMap(runs => {
-            const latest = runs.find(item => item.status !== 'voided');
-            return latest
-              ? this.service.getRunPreview(String(latest.id))
-              : of(null);
-          }),
-        );
+        switchMap(runs => {
+          const latest = runs.find(item => item.status !== 'voided');
+          return latest
+            ? this.service.getRunPreview(String(latest.id))
+            : of(null);
+        }),
+      );
 
     source$
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loading = false; }))
