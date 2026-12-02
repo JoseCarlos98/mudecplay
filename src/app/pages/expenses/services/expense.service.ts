@@ -22,110 +22,110 @@ export class ExpenseService {
 
   constructor(private readonly http: HttpClient) { }
 
-getExpenses(
-  filters?: entity.FiltersExpenses,
-) {
-  const url =
-    `${this.apiUrl}`;
+  getExpenses(
+    filters?: entity.FiltersExpenses,
+  ) {
+    const url =
+      `${this.apiUrl}`;
 
-  let params =
-    new HttpParams();
+    let params =
+      new HttpParams();
 
-  if (filters) {
-    params = setScalar(
-      params,
-      'page',
-      filters.page,
-    );
-
-    params = setScalar(
-      params,
-      'limit',
-      filters.limit,
-    );
-
-    params = setScalar(
-      params,
-      'search',
-      filters.search?.trim(),
-    );
-
-    params = setScalar(
-      params,
-      'startDate',
-      filters.startDate,
-    );
-
-    params = setScalar(
-      params,
-      'endDate',
-      filters.endDate,
-    );
-
-    params = setScalar(
-      params,
-      'totalAmount',
-      filters.totalAmount,
-    );
-
-    params = appendArray(
-      params,
-      'suppliersIds',
-      filters.suppliersIds ?? [],
-    );
-
-    params = appendArray(
-      params,
-      'projectIds',
-      filters.projectIds ?? [],
-    );
-
-    params = setScalar(
-      params,
-      'statusId',
-      filters.status_id,
-    );
-
-    params = setScalar(
-      params,
-      'paymentStatus',
-      filters.paymentStatus?.trim(),
-    );
-
-    params = setScalar(
-      params,
-      'warehouseAssignmentStatus',
-      filters.warehouseAssignmentStatus,
-    );
-
-    if (filters.sorts?.length) {
-      const sort =
-        filters.sorts
-          .map(
-            (item) =>
-              `${item.key}:${item.direction}`,
-          )
-          .join(',');
+    if (filters) {
+      params = setScalar(
+        params,
+        'page',
+        filters.page,
+      );
 
       params = setScalar(
         params,
-        'sort',
-        sort,
+        'limit',
+        filters.limit,
       );
-    }
-  }
 
-  return this.http.get<
-    PaginatedResponse<
-      entity.ExpenseResponseDto
-    >
-  >(
-    url,
-    {
-      params,
-    },
-  );
-}
+      params = setScalar(
+        params,
+        'search',
+        filters.search?.trim(),
+      );
+
+      params = setScalar(
+        params,
+        'startDate',
+        filters.startDate,
+      );
+
+      params = setScalar(
+        params,
+        'endDate',
+        filters.endDate,
+      );
+
+      params = setScalar(
+        params,
+        'totalAmount',
+        filters.totalAmount,
+      );
+
+      params = appendArray(
+        params,
+        'suppliersIds',
+        filters.suppliersIds ?? [],
+      );
+
+      params = appendArray(
+        params,
+        'projectIds',
+        filters.projectIds ?? [],
+      );
+
+      params = setScalar(
+        params,
+        'statusId',
+        filters.status_id,
+      );
+
+      params = setScalar(
+        params,
+        'paymentStatus',
+        filters.paymentStatus?.trim(),
+      );
+
+      params = setScalar(
+        params,
+        'warehouseAssignmentStatus',
+        filters.warehouseAssignmentStatus,
+      );
+
+      if (filters.sorts?.length) {
+        const sort =
+          filters.sorts
+            .map(
+              (item) =>
+                `${item.key}:${item.direction}`,
+            )
+            .join(',');
+
+        params = setScalar(
+          params,
+          'sort',
+          sort,
+        );
+      }
+    }
+
+    return this.http.get<
+      PaginatedResponse<
+        entity.ExpenseResponseDto
+      >
+    >(
+      url,
+      {
+        params,
+      },
+    );
+  }
 
 
   getById(id: number): Observable<entity.ExpenseDetail> {
@@ -266,5 +266,31 @@ getExpenses(
   ): Observable<ApiSuccess> {
     const url = `${this.apiUrl}/warehouse/movements/${movementId}/return`;
     return this.http.post<ApiSuccess>(url, payload);
+  }
+
+  getTicketPhotosByExpense(
+    expenseId: number,
+  ): Observable<entity.ExpenseTicketPhotosResponse> {
+    return this.http.get<entity.ExpenseTicketPhotosResponse>(
+      `${environment.apiUrl}/purchase-orders/ticket-photos/by-expense/${expenseId}`,
+    );
+  }
+
+  getTicketPhotoViewUrlByExpense(
+    expenseId: number,
+    photoId: number,
+  ): Observable<entity.ExpenseTicketPhotoUrlResponse> {
+    return this.http.get<entity.ExpenseTicketPhotoUrlResponse>(
+      `${environment.apiUrl}/purchase-orders/ticket-photos/by-expense/${expenseId}/${photoId}/view-url`,
+    );
+  }
+
+  getTicketPhotoDownloadUrlByExpense(
+    expenseId: number,
+    photoId: number,
+  ): Observable<entity.ExpenseTicketPhotoUrlResponse> {
+    return this.http.get<entity.ExpenseTicketPhotoUrlResponse>(
+      `${environment.apiUrl}/purchase-orders/ticket-photos/by-expense/${expenseId}/${photoId}/download-url`,
+    );
   }
 }

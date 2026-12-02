@@ -52,6 +52,7 @@ import { ModalWarehouseCancel } from '../warehouse-lots/components/modal-warehou
 
 import { finalize } from 'rxjs';
 import { HasRoleDirective } from '../../auth/directives/has-role.directive';
+import { ModalSeePhoto } from '../purchase-orders/components/photo-without-cost/components/modal-see-photo/modal-see-photo';
 
 // ==========================
 //  CONSTANTES DEL MÓDULO
@@ -460,6 +461,14 @@ export class Expenses implements OnInit {
     //   disabled: (row) => !row.can_generate_receipt || row.is_archived,
     // },
     {
+      type: 'viewTicketPhotos',
+      icon: 'photo_library',
+      tooltip: () => 'Ver y descargar fotos del ticket',
+      visible: (row) => true,
+      // visible: (row) => this.isPurchaseOrderLinkedExpense(row),
+      disabled: () => false,
+    },
+    {
       type: 'cancelWarehouseExpense',
       icon: 'delete_forever',
       tooltip: this.getCancelWarehouseExpenseTooltip,
@@ -761,6 +770,10 @@ export class Expenses implements OnInit {
             returnUrl: '/gastos',
           },
         });
+        break;
+
+      case 'viewTicketPhotos':
+        this.openTicketPhotosModal(ev.row);
         break;
 
       case 'delete':
@@ -1225,6 +1238,55 @@ export class Expenses implements OnInit {
               cancelText: '',
             })
             .subscribe();
+        },
+      });
+  }
+
+  private openTicketPhotosModal(
+    expense: entity.ExpenseResponseDto,
+  ): void {
+    if (!expense?.id) return;
+
+    this.expenseService
+      .getTicketPhotosByExpense(expense.id)
+      .subscribe({
+        next: ({ data }) => {
+          const photos = data ?? [];
+
+          if (!photos.length) {
+            this.dialogService.confirm({
+              title: 'Sin fotografías',
+              message: 'Este gasto no tiene fotografías asociadas.',
+              confirmText: 'OK',
+              cancelText: '',
+            }).subscribe();
+            return;
+          }
+
+          const first = photos[0];
+
+          this.dialogService.open(
+            ModalSeePhoto,
+            {
+              id: first.id,
+              project_id: first.project_id,
+              preview_url: null,
+              public_url: null,
+              file_name: first.file_name,
+              project_name: first.project_name,
+              uploaded_by_name: first.uploaded_by_name,
+              status: first.status,
+              status_label: first.status_label,
+              created_at: first.created_at ?? '',
+              created_at_date: first.created_at_date ?? '',
+              expenseId: expense.id,
+              expensePhotos: photos,
+            },
+            'medium',
+          );
+        },
+        error: (error) => {
+          console.error('Error consultando fotografías:', error);
         },
       });
   }

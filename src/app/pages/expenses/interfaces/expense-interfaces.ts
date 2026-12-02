@@ -610,3 +610,29 @@ export interface WarehouseMovementResponseDto {
 export interface ReturnWarehouseMovementDto {
   notes?: string | null;
 }
+
+
+export interface ExpenseTicketPhoto {
+  id: number;
+  expense_id: number;
+  file_name: string;
+  project_id: number | null;
+  project_name: string;
+  uploaded_by_name: string;
+  status: string;
+  status_label: string;
+  created_at: string | null;
+  created_at_date: string | null;
+}
+
+export interface ExpenseTicketPhotosResponse {
+  data: ExpenseTicketPhoto[];
+  total: number;
+}
+
+export interface ExpenseTicketPhotoUrlResponse {
+  id: number;
+  file_name: string | null;
+  url: string;
+  expiresIn: number;
+}
