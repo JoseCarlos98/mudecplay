@@ -242,18 +242,23 @@ export class ModalSeePhoto implements OnInit, OnDestroy {
   }
 
   downloadPhoto(): void {
-    if (!this.isExpenseMode || !this.selectedPhotoId || this.downloadingPhoto()) {
+    if (!this.selectedPhotoId || this.downloadingPhoto()) {
       return;
     }
 
     this.downloadingPhoto.set(true);
     this.downloadError = null;
 
-    this.downloadRequest = this.expenseService
-      .getTicketPhotoDownloadUrlByExpense(
-        this.data.expenseId!,
-        this.selectedPhotoId,
-      )
+    const request$ = this.isExpenseMode
+      ? this.expenseService.getTicketPhotoDownloadUrlByExpense(
+          this.data.expenseId!,
+          this.selectedPhotoId,
+        )
+      : this.purchaseOrdersService.getTicketPhotoDownloadUrl(
+          this.selectedPhotoId,
+        );
+
+    this.downloadRequest = request$
       .pipe(finalize(() => this.downloadingPhoto.set(false)))
       .subscribe({
         next: (response) => {

@@ -116,21 +116,25 @@
       }
     </section>
 
-    @if (isExpenseMode) {
-      <div style="display:flex; justify-content:flex-end; padding:16px 0;">
-        <button
-          type="button"
-          mat-stroked-button
-          [disabled]="!selectedPhotoId || downloadingPhoto()"
-          (click)="downloadPhoto()">
-          <mat-icon>download</mat-icon>
-          {{ downloadingPhoto() ? 'Preparando descarga...' : 'Descargar foto' }}
-        </button>
-      </div>
+  <div class="c-btns-actions" style="padding: 16px 0;">
+  <button
+    type="button"
+    class="btn-primary"
+    [disabled]="!selectedPhotoId || downloadingPhoto()"
+    (click)="downloadPhoto()">
 
-      @if (downloadError) {
-        <p role="alert">{{ downloadError }}</p>
-      }
+    <mat-icon>file_download</mat-icon>
+
+    <span>
+      {{ downloadingPhoto()
+        ? 'Preparando descarga...'
+        : 'Descargar foto' }}
+    </span>
+  </button>
+</div>
+
+    @if (downloadError) {
+      <p role="alert">{{ downloadError }}</p>
     }
 
     <!-- <app-btns-section
