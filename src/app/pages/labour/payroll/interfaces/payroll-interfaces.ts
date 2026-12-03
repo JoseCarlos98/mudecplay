@@ -220,7 +220,7 @@ export interface DeactivatePayrollAuthorizerResponse {
 
 export type PayrollCorrectionScope = 'payroll_only' | 'source_and_payroll';
 
-export interface PayrollCorrectionSourceChanges {
+export interface PayrollLabourExtraSourceChanges {
   extra_id: string;
   kind: 'overtime' | 'sunday';
   project_id: number;
@@ -232,6 +232,19 @@ export interface PayrollCorrectionSourceChanges {
   item_base_amount: string;
   updated_by_user_id: number | null;
 }
+
+export interface PayrollCompensationSourceChanges {
+  compensation_id: string;
+  compensation_amount: string;
+  employee_id: number;
+  effective_date: string;
+  status: 'approved';
+  updated_by_user_id: number | null;
+}
+
+export type PayrollCorrectionSourceChanges =
+  | PayrollLabourExtraSourceChanges
+  | PayrollCompensationSourceChanges;
 
 export interface CorrectPayrollConceptDto {
   employee_id: number;

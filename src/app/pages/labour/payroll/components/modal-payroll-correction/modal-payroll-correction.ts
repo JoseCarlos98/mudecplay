@@ -30,6 +30,8 @@ const AMOUNT_PATTERN = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 const MAX_CENTS = 99_999_999_999_999;
 // Límite de DECIMAL(10,2) en expenses y expense_items, en centavos.
 const MAX_LINKED_CENTS = 9_999_999_999;
+// Límite de DECIMAL(12,2) en employee_compensations, en centavos.
+const MAX_COMPENSATION_CENTS = 999_999_999_999;
 const EDITABLE_CONCEPTS: Readonly<Record<string, {
   label: string;
   direction: string;
@@ -40,6 +42,7 @@ const EDITABLE_CONCEPTS: Readonly<Record<string, {
   TARDINESS_DEDUCTION: { label: 'Descuento por retardo', direction: 'deduction', scope: 'payroll_only' },
   OVERTIME: { label: 'Horas extra', direction: 'earning', scope: 'source_and_payroll' },
   SUNDAY_WORKED: { label: 'Domingo trabajado', direction: 'earning', scope: 'source_and_payroll' },
+  COMPENSATION: { label: 'Compensación', direction: 'earning', scope: 'source_and_payroll' },
 };
 
 /** Regla compartida entre el detalle y el modal; el backend conserva la autoridad final. */
@@ -47,11 +50,16 @@ export function getPayrollCorrectionScope(concept: PayrollPreviewConcept): Payro
   if (!Object.prototype.hasOwnProperty.call(EDITABLE_CONCEPTS, concept.code)) return null;
   const rule = EDITABLE_CONCEPTS[concept.code];
   if (!rule || rule.direction !== concept.direction) return null;
-  if (rule.scope === 'source_and_payroll' && (
-    concept.source_module !== 'labour_extra_records' ||
-    !/^[1-9]\d*$/.test(String(concept.source_record_id ?? '')) ||
-    concept.line_key !== `extra:${concept.source_record_id}`
-  )) return null;
+  if (rule.scope === 'source_and_payroll') {
+    const isCompensation = concept.code === 'COMPENSATION';
+    const sourceModule = isCompensation ? 'employee_compensations' : 'labour_extra_records';
+    const keyPrefix = isCompensation ? 'compensation' : 'extra';
+    if (
+      concept.source_module !== sourceModule ||
+      !/^[1-9]\d*$/.test(String(concept.source_record_id ?? '')) ||
+      concept.line_key !== `${keyPrefix}:${concept.source_record_id}`
+    ) return null;
+  }
   return rule.scope;
 }
 
@@ -101,14 +109,25 @@ export class ModalPayrollCorrection {
   get conceptLabel(): string { return EDITABLE_CONCEPTS[this.concept.code]?.label ?? this.concept.code; }
 
   get correctionScope(): PayrollCorrectionScope | null { return getPayrollCorrectionScope(this.concept); }
-  get isLinkedExtra(): boolean { return this.correctionScope === 'source_and_payroll'; }
+  get isLinkedExtra(): boolean {
+    return this.correctionScope === 'source_and_payroll' &&
+      (this.concept.code === 'OVERTIME' || this.concept.code === 'SUNDAY_WORKED');
+  }
+  get isLinkedCompensation(): boolean {
+    return this.correctionScope === 'source_and_payroll' && this.concept.code === 'COMPENSATION';
+  }
+  get linkedAmountLimit(): number {
+    return this.isLinkedCompensation ? MAX_COMPENSATION_CENTS / 100 : MAX_LINKED_CENTS / 100;
+  }
   get isAllowed(): boolean {
     return this.auth.hasRole('ADMIN_GENERAL') && this.correctionScope !== null;
   }
 
   get linkedAmountInvalid(): boolean {
     const amount = this.newAmount;
-    return this.isLinkedExtra && amount !== null && (amount <= 0 || amount > MAX_LINKED_CENTS);
+    if (this.correctionScope !== 'source_and_payroll' || amount === null) return false;
+    const maxCents = this.isLinkedCompensation ? MAX_COMPENSATION_CENTS : MAX_LINKED_CENTS;
+    return amount <= 0 || amount > maxCents;
   }
 
   get oldAmount(): number | null { return toCents(this.concept.amount); }

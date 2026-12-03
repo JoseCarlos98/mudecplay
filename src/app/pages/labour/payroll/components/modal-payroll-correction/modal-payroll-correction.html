@@ -36,6 +36,10 @@
           <strong>Corrección sincronizada de nómina y costo del proyecto</strong>
           <p>Se modificará el importe del concepto, el registro autorizado de Mano de Obra y su gasto asociado. Se conservan las horas, horarios, autorizaciones y la reserva de nómina. No se registran pagos ni se generan gastos nuevos.</p>
           <p>Si existe información o historial de pago, el sistema bloqueará la corrección. Verifica también que no haya pagos externos. El motivo quedará en el historial.</p>
+        } @else if (isLinkedCompensation) {
+          <strong>Corrección sincronizada de nómina y compensación</strong>
+          <p>Se actualizará el importe del concepto y de la compensación aprobada. Se conservan su fecha efectiva, motivo original, autorización y reserva de nómina. No se modifican costos por proyecto ni se generan gastos o pagos.</p>
+          <p>Verifica que no existan pagos externos que requieran conciliación. El motivo de la corrección quedará en el historial.</p>
         } @else {
           <strong>Corrección de una nómina cerrada</strong>
           <p>Solo se modifica el importe de este concepto. La autorización y los registros de origen se conservan. No se registran pagos ni se modifican costos por proyecto. El motivo quedará en el historial.</p>
@@ -54,7 +58,7 @@
           @if (form.controls.new_amount.touched && form.controls.new_amount.invalid) {
             <small class="correction-error">Escribe un importe válido, sin comas y con máximo dos decimales.</small>
           } @else if (linkedAmountInvalid) {
-            <small class="correction-error">El importe debe ser mayor a $0.00 y no superar $99,999,999.99.</small>
+            <small class="correction-error">El importe debe ser mayor a $0.00 y no superar {{ linkedAmountLimit | currency:'MXN':'symbol':'1.2-2' }}.</small>
           } @else if (oldAmount === newAmount && newAmount !== null) {
             <small>El importe debe ser diferente al actual.</small>
           }
