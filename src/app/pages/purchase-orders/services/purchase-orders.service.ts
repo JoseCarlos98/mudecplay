@@ -266,6 +266,14 @@ export class PurchaseOrdersService {
     );
   }
 
+  getTicketPhotoDownloadUrl(
+    photoId: number,
+  ): Observable<entity.TicketPhotoViewUrlResponse> {
+    return this.http.get<entity.TicketPhotoViewUrlResponse>(
+      `${this.apiUrl}/ticket-photos/${photoId}/download-url`,
+    );
+  }
+
   reconcileTicketPhoto(
     photoId: number,
     payload: entity.ReconcileTicketPhotoDto,

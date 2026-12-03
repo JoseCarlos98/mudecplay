@@ -40,6 +40,17 @@
       </div>
     </div>
 
+    @if (isExpenseMode && expensePhotos.length > 1) {
+      <mat-form-field appearance="outline" [style.width.%]="100">
+        <mat-label>Seleccionar fotografía</mat-label>
+        <mat-select [value]="selectedPhotoId" (selectionChange)="selectPhoto($event.value)">
+          @for (photo of expensePhotos; track photo.id) {
+            <mat-option [value]="photo.id">{{ photo.file_name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+
     <section #photoViewport class="see-photo-preview">
       @if (loadingPhoto()) {
         <app-loading-overlay
@@ -104,6 +115,27 @@
         </div>
       }
     </section>
+
+  <div class="c-btns-actions" style="padding: 16px 0;">
+  <button
+    type="button"
+    class="btn-primary"
+    [disabled]="!selectedPhotoId || downloadingPhoto()"
+    (click)="downloadPhoto()">
+
+    <mat-icon>file_download</mat-icon>
+
+    <span>
+      {{ downloadingPhoto()
+        ? 'Preparando descarga...'
+        : 'Descargar foto' }}
+    </span>
+  </button>
+</div>
+
+    @if (downloadError) {
+      <p role="alert">{{ downloadError }}</p>
+    }
 
     <!-- <app-btns-section
       class="modal-actions-spacer"
