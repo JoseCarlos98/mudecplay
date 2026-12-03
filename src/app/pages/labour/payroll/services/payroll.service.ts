@@ -19,6 +19,9 @@ import {
   CreatePayrollAuthorizerDto,
   CreatePayrollAuthorizerResponse,
   DeactivatePayrollAuthorizerResponse,
+  CorrectPayrollConceptDto,
+  CorrectPayrollConceptResponse,
+  PayrollCorrectionHistoryItem,
 } from '../interfaces/payroll-interfaces';
 
 @Injectable({ providedIn: 'root' })
@@ -57,40 +60,40 @@ export class PayrollService {
     );
   }
 
-/** Consulta solo lecturas; devuelve versiones reales del período sin suponer IDs. */
-getPeriodRuns(periodId: string): Observable<PayrollRunListItem[]> {
-  return this.http.get<PayrollRunListItem[]>(
-    `${this.url}/periods/${encodeURIComponent(periodId)}/runs`,
-  );
-}
+  /** Consulta solo lecturas; devuelve versiones reales del período sin suponer IDs. */
+  getPeriodRuns(periodId: string): Observable<PayrollRunListItem[]> {
+    return this.http.get<PayrollRunListItem[]>(
+      `${this.url}/periods/${encodeURIComponent(periodId)}/runs`,
+    );
+  }
 
-/** Vista previa almacenada; NO recalcula ni cambia el estado del run. */
-getRunPreview(runId: string): Observable<PayrollRunPreview> {
-  return this.http.get<PayrollRunPreview>(
-    `${this.url}/runs/${encodeURIComponent(runId)}/preview`,
-  );
-}
+  /** Vista previa almacenada; NO recalcula ni cambia el estado del run. */
+  getRunPreview(runId: string): Observable<PayrollRunPreview> {
+    return this.http.get<PayrollRunPreview>(
+      `${this.url}/runs/${encodeURIComponent(runId)}/preview`,
+    );
+  }
 
 
-/** Préstamos activos SOLO del trabajador incluido en un borrador. */
-getActiveLoansForRun(runId: string, employeeId: number): Observable<PayrollLoanForDeduction[]> {
-  const params = new HttpParams().set('employee_id', String(employeeId));
-  return this.http.get<PayrollLoanForDeduction[]>(
-    `${this.url}/runs/${encodeURIComponent(runId)}/active-loans`,
-    { params },
-  );
-}
+  /** Préstamos activos SOLO del trabajador incluido en un borrador. */
+  getActiveLoansForRun(runId: string, employeeId: number): Observable<PayrollLoanForDeduction[]> {
+    const params = new HttpParams().set('employee_id', String(employeeId));
+    return this.http.get<PayrollLoanForDeduction[]>(
+      `${this.url}/runs/${encodeURIComponent(runId)}/active-loans`,
+      { params },
+    );
+  }
 
-/** Actualiza una propuesta del borrador; NO genera abono ni pago. */
-setLoanDeduction(
-  runId: string,
-  dto: SetPayrollLoanDeductionDto,
-): Observable<SetPayrollLoanDeductionResponse> {
-  return this.http.patch<SetPayrollLoanDeductionResponse>(
-    `${this.url}/runs/${encodeURIComponent(runId)}/loan-deductions`,
-    dto,
-  );
-}
+  /** Actualiza una propuesta del borrador; NO genera abono ni pago. */
+  setLoanDeduction(
+    runId: string,
+    dto: SetPayrollLoanDeductionDto,
+  ): Observable<SetPayrollLoanDeductionResponse> {
+    return this.http.patch<SetPayrollLoanDeductionResponse>(
+      `${this.url}/runs/${encodeURIComponent(runId)}/loan-deductions`,
+      dto,
+    );
+  }
 
   /** Autoriza el borrador revisado; NO cierra el período ni genera pagos. */
   approveRun(
@@ -117,6 +120,26 @@ setLoanDeduction(
   deactivatePayrollAuthorizer(id: number): Observable<DeactivatePayrollAuthorizerResponse> {
     return this.http.patch<DeactivatePayrollAuthorizerResponse>(
       `${this.url}/authorizers/${encodeURIComponent(String(id))}/deactivate`, {},
+    );
+  }
+
+  /** Corrige un concepto existente de una nómina cerrada. */
+  correctConcept(
+    runId: string,
+    dto: CorrectPayrollConceptDto,
+  ): Observable<CorrectPayrollConceptResponse> {
+    return this.http.patch<CorrectPayrollConceptResponse>(
+      `${this.url}/runs/${encodeURIComponent(runId)}/correct-concept`,
+      dto,
+    );
+  }
+
+  /** Consulta el historial de correcciones administrativas. */
+  getCorrectionHistory(
+    runId: string,
+  ): Observable<PayrollCorrectionHistoryItem[]> {
+    return this.http.get<PayrollCorrectionHistoryItem[]>(
+      `${this.url}/runs/${encodeURIComponent(runId)}/corrections`,
     );
   }
 }

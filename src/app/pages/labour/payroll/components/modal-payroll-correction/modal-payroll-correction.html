@@ -1,0 +1,100 @@
+<div class="c-modal payroll-correction-modal">
+  <app-module-header
+    title="Corregir concepto de nómina"
+    [config]="headerConfig"
+    (action)="onHeaderAction($event)">
+  </app-module-header>
+
+  <div class="payroll-correction-modal__body">
+    <section class="correction-identity">
+      <mat-icon>lock</mat-icon>
+      <div>
+        <span>Nómina #{{ data.runId }} · Cerrada</span>
+        <strong>{{ employee.name }}</strong>
+      </div>
+    </section>
+
+    <section class="correction-concept">
+      <div class="correction-concept__header">
+        <div>
+          <span>Concepto seleccionado</span>
+          <strong>{{ conceptLabel }}</strong>
+        </div>
+        <span class="correction-direction">{{ concept.direction === 'earning' ? 'Ingreso' : 'Descuento' }}</span>
+      </div>
+      @if (concept.description) { <p>{{ concept.description }}</p> }
+      <div class="correction-current">
+        <span>Importe actual</span>
+        <strong>{{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+      </div>
+    </section>
+
+    <div class="c-form-alert c-form-alert--warning" role="note">
+      <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+      <div class="c-form-alert__content">
+        <strong>Corrección de una nómina cerrada</strong>
+        <p>Solo se modifica el importe de este concepto. La autorización y los registros de origen se conservan. No se registran pagos ni se modifican costos por proyecto. El motivo quedará en el historial.</p>
+      </div>
+    </div>
+
+    @if (!isAllowed) {
+      <p class="correction-error" role="alert">Este concepto no está habilitado para corrección administrativa.</p>
+    } @else {
+      <form class="c-form correction-form" [formGroup]="form" (ngSubmit)="save()">
+        <div class="correction-field">
+          <label for="correction-amount">Nuevo importe (MXN) <span>*</span></label>
+          <input id="correction-amount" type="text" inputmode="decimal" autocomplete="off"
+            formControlName="new_amount" maxlength="15" placeholder="0.00" />
+          @if (form.controls.new_amount.touched && form.controls.new_amount.invalid) {
+            <small class="correction-error">Escribe un importe válido, sin comas y con máximo dos decimales.</small>
+          } @else if (oldAmount === newAmount && newAmount !== null) {
+            <small>El importe debe ser diferente al actual.</small>
+          }
+        </div>
+        <div class="correction-field">
+          <label for="correction-reason">Motivo de la corrección <span>*</span></label>
+          <textarea id="correction-reason" formControlName="reason" rows="3" maxlength="500"
+            placeholder="Describe por qué se modifica este concepto."></textarea>
+          <div class="correction-field__meta">
+            @if (form.controls.reason.touched && form.controls.reason.invalid) {
+              <small class="correction-error">El motivo es obligatorio.</small>
+            } @else { <small>Se guardará en el historial de auditoría.</small> }
+            <small>{{ form.controls.reason.value.length }}/500</small>
+          </div>
+        </div>
+      </form>
+
+      @if (projection; as totals) {
+        <section class="correction-summary" aria-live="polite">
+          <h3>Resultado estimado</h3>
+          <div class="correction-metrics">
+            <div><span>Ingresos corregidos</span><strong>{{ totals.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+            <div><span>Descuentos corregidos</span><strong>{{ totals.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+            <div><span>Neto anterior</span><strong>{{ employee.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+            <div class="correction-net"><span>Neto corregido</span><strong>{{ totals.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+          </div>
+          <div class="correction-difference">
+            <span>Diferencia en el neto</span>
+            <strong [class.positive]="totals.difference > 0" [class.negative]="totals.difference < 0">
+              {{ totals.difference > 0 ? '+' : '' }}{{ totals.difference | currency:'MXN':'symbol':'1.2-2' }}
+            </strong>
+          </div>
+          <small>El backend verificará y recalculará los importes antes de guardar.</small>
+        </section>
+      } @else if (newAmount !== null) {
+        <p class="correction-error" role="alert">Los importes no son consistentes o la corrección produciría un neto negativo. Revisa el detalle de nómina.</p>
+      }
+    }
+
+    @if (errorMessage) {
+      <p class="correction-error" role="alert">{{ errorMessage }}</p>
+    }
+  </div>
+
+  <div class="payroll-correction-modal__footer">
+    <app-btns-section type="save" cancelLabel="Volver" saveLabel="Confirmar corrección"
+      [cancelDisabled]="saving" [saveDisabled]="!canSave" (action)="onFooterAction($event)">
+    </app-btns-section>
+  </div>
+  <app-loading-overlay [visible]="saving" [fullscreen]="false" text="Registrando corrección..."></app-loading-overlay>
+</div>

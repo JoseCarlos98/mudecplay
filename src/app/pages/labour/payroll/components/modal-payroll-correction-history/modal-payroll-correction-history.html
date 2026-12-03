@@ -1,0 +1,60 @@
+<div class="c-modal payroll-history-modal">
+  <app-module-header title="Historial de correcciones" [config]="headerConfig" (action)="onAction($event)">
+  </app-module-header>
+
+  <div class="history-body">
+    <section class="history-identity">
+      <mat-icon>history</mat-icon>
+      <div>
+        <span>Período #{{ data.periodId }} · Nómina #{{ data.runId }}</span>
+        <strong>Correcciones administrativas</strong>
+        <p>Consulta los cambios registrados sin modificar la autorización original.</p>
+      </div>
+    </section>
+
+    @if (loadFailed) {
+      <div class="c-form-alert c-form-alert--warning" role="alert">
+        <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+        <div class="c-form-alert__content">
+          <strong>No fue posible consultar el historial.</strong>
+          <button mat-button type="button" (click)="load()">Reintentar</button>
+        </div>
+      </div>
+    } @else if (!loading) {
+      <p class="history-count">{{ rows.length }} {{ rows.length === 1 ? 'corrección registrada' : 'correcciones registradas' }}</p>
+      @for (row of rows; track row.id) {
+        <article class="history-item">
+          <header class="history-item__header">
+            <div>
+              <span>Corrección #{{ row.id }} · {{ row.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+              <h3>{{ employeeName(row.after.employee_id) }}</h3>
+              <strong>{{ conceptLabel(row.after.concept_code) }}</strong>
+              <p>{{ conceptDescription(row) }}</p>
+            </div>
+            <span class="history-delta" [class.positive]="netDifference(row) > 0" [class.negative]="netDifference(row) < 0">
+              {{ netDifference(row) > 0 ? '+' : '' }}{{ netDifference(row) | currency:'MXN':'symbol':'1.2-2' }}
+              <small>Variación neta</small>
+            </span>
+          </header>
+          <div class="history-table-wrap">
+            <table aria-label="Importes antes y después de la corrección">
+              <thead><tr><th>Importe</th><th>Anterior</th><th>Corregido</th></tr></thead>
+              <tbody>
+                <tr><th>Concepto</th><td>{{ row.before.amount | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.amount | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                <tr><th>Ingresos</th><td>{{ row.before.earnings | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.earnings | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                <tr><th>Descuentos</th><td>{{ row.before.deductions | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.deductions | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                <tr class="history-net"><th>Neto</th><td>{{ row.before.net | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.net | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <section class="history-reason"><span>Motivo</span><p>{{ row.reason || 'Sin motivo registrado' }}</p></section>
+          <footer class="history-actor"><mat-icon>person</mat-icon> Registrado por: usuario #{{ row.performed_by_user_id }}</footer>
+        </article>
+      } @empty {
+        <div class="history-empty"><mat-icon>history</mat-icon><strong>Sin correcciones registradas</strong><p>Esta nómina no tiene modificaciones administrativas.</p></div>
+      }
+    }
+  </div>
+  <app-btns-section type="close" (action)="onAction($event)"></app-btns-section>
+  <app-loading-overlay [visible]="loading" [fullscreen]="false" text="Consultando historial de correcciones..."></app-loading-overlay>
+</div>

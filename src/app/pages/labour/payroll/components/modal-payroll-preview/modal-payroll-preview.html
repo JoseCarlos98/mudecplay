@@ -15,6 +15,17 @@
       <span class="payroll-preview-modal__state">{{ period.status === 'closed' ? 'Cerrado' : 'Abierto' }}</span>
     </section>
 
+    @if (loadFailed) {
+      <div class="c-form-alert c-form-alert--warning" role="alert">
+        <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+        <div class="c-form-alert__content">
+          <strong>No se pudo actualizar el detalle de nómina.</strong>
+          <p>Consulta nuevamente los importes antes de realizar otra corrección.</p>
+          <button mat-button type="button" (click)="retryLoad()" [disabled]="loading">Reintentar</button>
+        </div>
+      </div>
+    }
+
     @if (noRuns) {
       <div class="c-form-alert c-form-alert--info" role="note">
         <mat-icon class="c-form-alert__icon">info</mat-icon>
@@ -42,6 +53,15 @@
               }
             </p>
           </div>
+        </div>
+      }
+
+      @if (canViewCorrectionHistory) {
+        <div class="flex justify-end">
+          <button mat-stroked-button type="button" color="primary" (click)="openCorrectionHistory()">
+            <mat-icon>history</mat-icon>
+            Historial de correcciones
+          </button>
         </div>
       }
 
@@ -83,9 +103,17 @@
         <section class="payroll-preview-modal__concepts">
           <h3>{{ worker.employee_name }} · Conceptos</h3>
           <p>Salario semanal registrado: {{ worker.weekly_salary | currency:'MXN':'symbol':'1.2-2' }} · Días pagados: {{ worker.paid_days }}</p>
+          @if (canCorrectClosedRun) {
+            <p>Las correcciones administrativas modifican únicamente el importe del concepto en esta nómina cerrada. Requieren un motivo y quedan registradas en el historial.</p>
+          }
           <div class="payroll-preview-modal__concept-scroll">
             <table>
-              <thead><tr><th>Concepto</th><th>Descripción</th><th>Tipo</th><th>Importe</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Concepto</th><th>Descripción</th><th>Tipo</th><th>Importe</th>
+                  @if (canCorrectClosedRun) { <th>Acciones</th> }
+                </tr>
+              </thead>
               <tbody>
                 @for (concept of worker.concepts; track concept.line_key) {
                   <tr>
@@ -93,9 +121,20 @@
                     <td>{{ concept.description || '—' }}</td>
                     <td>{{ directionLabel(concept.direction) }}</td>
                     <td class="payroll-preview-modal__amount">{{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}</td>
+                    @if (canCorrectClosedRun) {
+                      <td>
+                        @if (canCorrectConcept(concept)) {
+                          <button mat-icon-button type="button" color="primary"
+                            title="Corregir concepto" aria-label="Corregir concepto"
+                            (click)="openCorrection(concept)">
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                        } @else { <span title="Requiere validaciones adicionales">—</span> }
+                      </td>
+                    }
                   </tr>
                 } @empty {
-                  <tr><td colspan="4">Sin conceptos.</td></tr>
+                  <tr><td [attr.colspan]="canCorrectClosedRun ? 5 : 4">Sin conceptos.</td></tr>
                 }
               </tbody>
             </table>

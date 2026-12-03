@@ -3,6 +3,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatButtonModule } from '@angular/material/button';
 import { finalize, of, switchMap, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
@@ -21,10 +22,16 @@ import {
 } from '../../../../../shared/ui/data-table/interfaces/table-interfaces';
 import {
   PayrollPeriodDto,
+  PayrollPreviewConcept,
   PayrollPreviewEmployee,
   PayrollRunPreview,
 } from '../../interfaces/payroll-interfaces';
 import { PayrollService } from '../../services/payroll.service';
+import { AuthService } from '../../../../../auth/services/auth.service';
+import { DialogService } from '../../../../../shared/services/dialog.service';
+import { ModalPayrollCorrection, PayrollCorrectionDialogData } from '../modal-payroll-correction/modal-payroll-correction';
+
+import { ModalPayrollCorrectionHistory, PayrollCorrectionHistoryDialogData } from '../modal-payroll-correction-history/modal-payroll-correction-history';
 
 interface PreviewEmployeeRow extends PayrollPreviewEmployee {
   employee_name: string;
@@ -39,7 +46,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
 @Component({
   selector: 'app-modal-payroll-preview',
   standalone: true,
-  imports: [CommonModule, MatIconModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
+  imports: [CommonModule, MatIconModule, MatButtonModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
   templateUrl: './modal-payroll-preview.html',
   styleUrl: './modal-payroll-preview.scss',
 })
@@ -48,6 +55,8 @@ export class ModalPayrollPreview implements OnInit {
   private readonly service = inject(PayrollService);
   private readonly dialogRef = inject(MatDialogRef<ModalPayrollPreview>);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+  private readonly dialogs = inject(DialogService);
 
   readonly headerConfig = HEADER_CONFIG;
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
@@ -68,29 +77,33 @@ export class ModalPayrollPreview implements OnInit {
   selected: PreviewEmployeeRow | null = null;
   employees: PreviewEmployeeRow[] = [];
   noRuns = false;
+  loadFailed = false;
+  correctionOpen = false;
+  historyOpen = false;
+  private currentRunId: string | undefined;
 
-  get period(): PayrollPeriodDto {
-    return this.preview?.period ?? this.data.period;
-  }
+  get period(): PayrollPeriodDto { return this.preview?.period ?? this.data.period; }
   get isProvisional(): boolean { return this.preview?.run.status === 'draft'; }
 
   ngOnInit(): void {
     this.load();
   }
 
-  private load(): void {
+  private load(employeeId?: number, requestedRunId?: string): void {
+    if (this.loading) return;
     this.loading = true;
-    const runId = this.data.runId;
+    this.loadFailed = false;
+    const runId = requestedRunId ?? this.currentRunId ?? this.data.runId;
     const source$ = runId
       ? this.service.getRunPreview(runId)
       : this.service.getPeriodRuns(String(this.period.id)).pipe(
-        switchMap(runs => {
-          const latest = runs.find(item => item.status !== 'voided');
-          return latest
-            ? this.service.getRunPreview(String(latest.id))
-            : of(null);
-        }),
-      );
+          switchMap(runs => {
+            const latest = runs.find(item => item.status !== 'voided');
+            return latest
+              ? this.service.getRunPreview(String(latest.id))
+              : of(null);
+          }),
+        );
 
     source$
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loading = false; }))
@@ -98,6 +111,7 @@ export class ModalPayrollPreview implements OnInit {
         next: preview => {
           this.noRuns = preview === null;
           this.preview = preview;
+          this.currentRunId = preview?.run.id ?? runId;
           this.employees = (preview?.employees ?? []).map(employee => ({
             ...employee,
             employee_name: employee.name || `Empleado #${employee.id}`,
@@ -106,9 +120,14 @@ export class ModalPayrollPreview implements OnInit {
             deductions_value: Number(employee.deductions ?? 0),
             net_value: Number(employee.net ?? 0),
           }));
-          this.selected = null;
+          this.selected = this.employees.find(employee => employee.id === employeeId) ?? null;
         },
         error: error => {
+          this.loadFailed = true;
+          this.noRuns = false;
+          this.preview = null;
+          this.employees = [];
+          this.selected = null;
           console.error('No fue posible consultar el detalle de nómina:', error);
           // El interceptor existente muestra el error del backend.
         },
@@ -116,7 +135,65 @@ export class ModalPayrollPreview implements OnInit {
   }
 
   onEmployeeAction(event: DataTableActionEvent<PreviewEmployeeRow>): void {
-    if (event.type === 'concepts') this.selected = event.row;
+    if (!this.loading && !this.correctionOpen && !this.historyOpen && event.type === 'concepts') this.selected = event.row;
+  }
+
+  get canCorrectClosedRun(): boolean {
+    return !this.loading && !this.loadFailed && !this.correctionOpen && !this.historyOpen &&
+      this.auth.hasRole('ADMIN_GENERAL') &&
+      this.preview?.run.status === 'closed' && this.period.status === 'closed';
+  }
+
+  canCorrectConcept(concept: PayrollPreviewConcept): boolean {
+    if (!this.canCorrectClosedRun) return false;
+    return (concept.code === 'WEEK_BASE' && concept.direction === 'earning') ||
+      ((concept.code === 'ABSENCE_DEDUCTION' || concept.code === 'TARDINESS_DEDUCTION') &&
+        concept.direction === 'deduction');
+  }
+
+  openCorrection(concept: PayrollPreviewConcept): void {
+    const employee = this.selected;
+    const run = this.preview?.run;
+    if (!employee || !run || !this.canCorrectConcept(concept) ||
+        !employee.concepts.some(line => line.line_key === concept.line_key)) return;
+
+    const data: PayrollCorrectionDialogData = {
+      runId: String(run.id), employee, concept,
+    };
+    this.correctionOpen = true;
+    this.dialogs.open(ModalPayrollCorrection, data, 'small').afterClosed()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.correctionOpen = false;
+        // Refrescar incluso si se cancela: una respuesta HTTP perdida pudo guardar la corrección.
+        this.load(employee.id, String(run.id));
+      });
+  }
+
+  get canViewCorrectionHistory(): boolean {
+    return !this.loading && !this.loadFailed && !this.correctionOpen &&
+      !this.historyOpen && this.preview?.run.status === 'closed' &&
+      this.period.status === 'closed' &&
+      (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
+  }
+
+  openCorrectionHistory(): void {
+    const preview = this.preview;
+    if (!preview || !this.canViewCorrectionHistory) return;
+
+    const data: PayrollCorrectionHistoryDialogData = {
+      runId: String(preview.run.id),
+      periodId: String(preview.period.id),
+      employees: preview.employees,
+    };
+    this.historyOpen = true;
+    this.dialogs.open(ModalPayrollCorrectionHistory, data, 'medium').afterClosed()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => { this.historyOpen = false; });
+  }
+
+  retryLoad(): void {
+    this.load();
   }
 
   asWarning(value: unknown): string {
@@ -159,6 +236,6 @@ export class ModalPayrollPreview implements OnInit {
   }
 
   close(): void {
-    this.dialogRef.close();
+    if (!this.correctionOpen && !this.historyOpen) this.dialogRef.close();
   }
 }

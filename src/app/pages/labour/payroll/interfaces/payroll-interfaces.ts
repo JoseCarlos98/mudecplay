@@ -216,3 +216,50 @@ export interface DeactivatePayrollAuthorizerResponse {
   success: boolean;
   message: string;
 }
+
+
+export interface CorrectPayrollConceptDto {
+  employee_id: number;
+  line_key: string;
+  expected_amount: string;
+  new_amount: string;
+  reason: string;
+  request_id: string;
+}
+
+export interface PayrollCorrectionSnapshot {
+  employee_id: number;
+  result_id: string;
+  line_id: string;
+  line_key: string;
+  concept_code: string;
+  amount: string;
+  earnings: string;
+  deductions: string;
+  net: string;
+}
+
+export interface PayrollCorrectionResult
+  extends PayrollCorrectionSnapshot {
+  run_id: string;
+  period_id: string;
+  previous_amount: string;
+  request_id: string;
+  status: 'closed';
+}
+
+export interface CorrectPayrollConceptResponse
+  extends PayrollCorrectionResult {
+  replayed: boolean;
+  message: string;
+}
+
+export interface PayrollCorrectionHistoryItem {
+  id: string;
+  run_id: string;
+  reason: string;
+  before: PayrollCorrectionSnapshot;
+  after: PayrollCorrectionResult;
+  performed_by_user_id: number;
+  created_at: string;
+}

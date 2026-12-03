@@ -1,0 +1,30 @@
+:host { display: block; }
+.payroll-history-modal { position: relative; }
+.history-body { display: flex; flex-direction: column; gap: 14px; padding: 16px 0; }
+.history-identity, .history-item, .history-empty { border: 1px solid #dbe4ed; border-radius: 8px; padding: 14px; }
+.history-identity { display: flex; align-items: center; gap: 12px; background: #f7f9fc; }
+.history-identity mat-icon { color: #167fa5; flex-shrink: 0; }
+.history-identity div { display: flex; flex-direction: column; gap: 4px; }
+.history-identity span, .history-item__header span, .history-count, .history-reason span, .history-actor { font-size: 12px; color: #64748b; }
+.history-identity p, .history-item__header p, .history-count, .history-reason p, .history-empty p { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.history-item { display: flex; flex-direction: column; gap: 12px; }
+.history-item__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.history-item__header > div { min-width: 0; }
+.history-item__header h3 { margin: 4px 0; font-size: 16px; overflow-wrap: anywhere; }
+.history-item__header .history-delta { display: flex; flex-direction: column; align-items: flex-end; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.history-delta small { color: #64748b; font-size: 11px; font-weight: 400; }
+.history-delta.positive { color: #15803d; }
+.history-delta.negative { color: #b91c1c; }
+.history-table-wrap { overflow-x: auto; border: 1px solid #dbe4ed; border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 9px 10px; border-bottom: 1px solid #e5ebf1; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child { text-align: left; }
+thead { background: #f7f9fc; color: #475569; }
+.history-net { background: #eef6fb; font-weight: 600; }
+.history-net th, .history-net td { border-bottom: 0; }
+.history-reason { background: #f7f9fc; padding: 10px 12px; border-radius: 6px; }
+.history-reason p { white-space: pre-wrap; margin-top: 4px; }
+.history-actor { display: flex; align-items: center; gap: 6px; }
+.history-actor mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.history-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px; color: #64748b; text-align: center; }
+@media (max-width: 480px) { .history-item__header { flex-wrap: wrap; } .history-item__header .history-delta { align-items: flex-start; } }
