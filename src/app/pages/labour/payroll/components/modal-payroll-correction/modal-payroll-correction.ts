@@ -14,6 +14,7 @@ import { LoadingOverlay } from '../../../../../shared/ui/loading-overlay/loading
 import { AuthService } from '../../../../../auth/services/auth.service';
 import {
   CorrectPayrollConceptDto,
+  PayrollCorrectionScope,
   PayrollPreviewConcept,
   PayrollPreviewEmployee,
 } from '../../interfaces/payroll-interfaces';
@@ -27,11 +28,32 @@ export interface PayrollCorrectionDialogData {
 
 const AMOUNT_PATTERN = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 const MAX_CENTS = 99_999_999_999_999;
-const EDITABLE_CONCEPTS: Readonly<Record<string, { label: string; direction: string }>> = {
-  WEEK_BASE: { label: 'Sueldo semanal', direction: 'earning' },
-  ABSENCE_DEDUCTION: { label: 'Descuento por falta', direction: 'deduction' },
-  TARDINESS_DEDUCTION: { label: 'Descuento por retardo', direction: 'deduction' },
+// Límite de DECIMAL(10,2) en expenses y expense_items, en centavos.
+const MAX_LINKED_CENTS = 9_999_999_999;
+const EDITABLE_CONCEPTS: Readonly<Record<string, {
+  label: string;
+  direction: string;
+  scope: PayrollCorrectionScope;
+}>> = {
+  WEEK_BASE: { label: 'Sueldo semanal', direction: 'earning', scope: 'payroll_only' },
+  ABSENCE_DEDUCTION: { label: 'Descuento por falta', direction: 'deduction', scope: 'payroll_only' },
+  TARDINESS_DEDUCTION: { label: 'Descuento por retardo', direction: 'deduction', scope: 'payroll_only' },
+  OVERTIME: { label: 'Horas extra', direction: 'earning', scope: 'source_and_payroll' },
+  SUNDAY_WORKED: { label: 'Domingo trabajado', direction: 'earning', scope: 'source_and_payroll' },
 };
+
+/** Regla compartida entre el detalle y el modal; el backend conserva la autoridad final. */
+export function getPayrollCorrectionScope(concept: PayrollPreviewConcept): PayrollCorrectionScope | null {
+  if (!Object.prototype.hasOwnProperty.call(EDITABLE_CONCEPTS, concept.code)) return null;
+  const rule = EDITABLE_CONCEPTS[concept.code];
+  if (!rule || rule.direction !== concept.direction) return null;
+  if (rule.scope === 'source_and_payroll' && (
+    concept.source_module !== 'labour_extra_records' ||
+    !/^[1-9]\d*$/.test(String(concept.source_record_id ?? '')) ||
+    concept.line_key !== `extra:${concept.source_record_id}`
+  )) return null;
+  return rule.scope;
+}
 
 function toCents(value: string): number | null {
   if (!AMOUNT_PATTERN.test(value)) return null;
@@ -78,9 +100,15 @@ export class ModalPayrollCorrection {
   get concept(): PayrollPreviewConcept { return this.data.concept; }
   get conceptLabel(): string { return EDITABLE_CONCEPTS[this.concept.code]?.label ?? this.concept.code; }
 
+  get correctionScope(): PayrollCorrectionScope | null { return getPayrollCorrectionScope(this.concept); }
+  get isLinkedExtra(): boolean { return this.correctionScope === 'source_and_payroll'; }
   get isAllowed(): boolean {
-    const rule = EDITABLE_CONCEPTS[this.concept.code];
-    return this.auth.hasRole('ADMIN_GENERAL') && !!rule && rule.direction === this.concept.direction;
+    return this.auth.hasRole('ADMIN_GENERAL') && this.correctionScope !== null;
+  }
+
+  get linkedAmountInvalid(): boolean {
+    const amount = this.newAmount;
+    return this.isLinkedExtra && amount !== null && (amount <= 0 || amount > MAX_LINKED_CENTS);
   }
 
   get oldAmount(): number | null { return toCents(this.concept.amount); }
@@ -93,7 +121,7 @@ export class ModalPayrollCorrection {
     const deductions = toCents(this.employee.deductions);
     const net = toCents(this.employee.net);
     if (old === null || next === null || earnings === null || deductions === null || net === null ||
-        earnings - deductions !== net) return null;
+        earnings - deductions !== net || this.linkedAmountInvalid) return null;
 
     const delta = next - old;
     const nextEarnings = earnings + (this.concept.direction === 'earning' ? delta : 0);
@@ -108,7 +136,7 @@ export class ModalPayrollCorrection {
   get canSave(): boolean {
     return !this.saving && this.isAllowed && this.form.valid &&
       this.oldAmount !== null && this.newAmount !== null &&
-      this.oldAmount !== this.newAmount && this.projection !== null;
+      this.oldAmount !== this.newAmount && !this.linkedAmountInvalid && this.projection !== null;
   }
 
   onHeaderAction(action: string): void { if (action === 'close') this.cancel(); }
@@ -119,7 +147,8 @@ export class ModalPayrollCorrection {
   cancel(): void { if (!this.saving) this.dialogRef.close(false); }
 
   save(): void {
-    if (!this.canSave || this.oldAmount === null || this.newAmount === null) {
+    const scope = this.correctionScope;
+    if (!this.canSave || !scope || this.oldAmount === null || this.newAmount === null) {
       this.form.markAllAsTouched();
       return;
     }
@@ -129,7 +158,8 @@ export class ModalPayrollCorrection {
     let requestId: string;
     // Reutilizar UUID al reintentar exactamente la misma solicitud.
     if (this.lastRequest && this.lastRequest.expected_amount === expected &&
-        this.lastRequest.new_amount === next && this.lastRequest.reason === reason) {
+        this.lastRequest.new_amount === next && this.lastRequest.reason === reason &&
+        this.lastRequest.correction_scope === scope) {
       requestId = this.lastRequest.request_id;
     } else {
       if (typeof globalThis.crypto?.randomUUID !== 'function') {
@@ -145,6 +175,7 @@ export class ModalPayrollCorrection {
       new_amount: next,
       reason,
       request_id: requestId,
+      correction_scope: scope,
     };
     this.lastRequest = dto;
     this.errorMessage = '';

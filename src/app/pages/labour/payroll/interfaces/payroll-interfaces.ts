@@ -218,6 +218,21 @@ export interface DeactivatePayrollAuthorizerResponse {
 }
 
 
+export type PayrollCorrectionScope = 'payroll_only' | 'source_and_payroll';
+
+export interface PayrollCorrectionSourceChanges {
+  extra_id: string;
+  kind: 'overtime' | 'sunday';
+  project_id: number;
+  extra_amount: string;
+  expense_id: number;
+  expense_amount: string;
+  expense_item_id: number;
+  item_amount: string;
+  item_base_amount: string;
+  updated_by_user_id: number | null;
+}
+
 export interface CorrectPayrollConceptDto {
   employee_id: number;
   line_key: string;
@@ -225,6 +240,7 @@ export interface CorrectPayrollConceptDto {
   new_amount: string;
   reason: string;
   request_id: string;
+  correction_scope?: PayrollCorrectionScope;
 }
 
 export interface PayrollCorrectionSnapshot {
@@ -237,6 +253,8 @@ export interface PayrollCorrectionSnapshot {
   earnings: string;
   deductions: string;
   net: string;
+  correction_scope?: PayrollCorrectionScope;
+  source_changes?: PayrollCorrectionSourceChanges | null;
 }
 
 export interface PayrollCorrectionResult

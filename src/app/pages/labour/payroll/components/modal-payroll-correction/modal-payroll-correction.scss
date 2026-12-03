@@ -27,6 +27,8 @@
 .correction-metrics .correction-net { background: #eef6fb; border-color: #b5d9eb; }
 .correction-net strong { color: #146889; }
 .correction-difference { margin: 12px 0 6px; font-size: 13px; }
+.correction-project-difference { border-top: 1px solid #dbe4ed; padding-top: 10px; }
+.correction-difference strong { white-space: nowrap; }
 .positive { color: #15803d; }
 .negative, .correction-error, .correction-field small.correction-error { color: #b91c1c; }
 p.correction-error { margin: 0; font-size: 12px; overflow-wrap: anywhere; }

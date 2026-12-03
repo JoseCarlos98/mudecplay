@@ -104,7 +104,7 @@
           <h3>{{ worker.employee_name }} · Conceptos</h3>
           <p>Salario semanal registrado: {{ worker.weekly_salary | currency:'MXN':'symbol':'1.2-2' }} · Días pagados: {{ worker.paid_days }}</p>
           @if (canCorrectClosedRun) {
-            <p>Las correcciones administrativas modifican únicamente el importe del concepto en esta nómina cerrada. Requieren un motivo y quedan registradas en el historial.</p>
+            <p>Las correcciones administrativas requieren un motivo y quedan registradas en el historial. Las horas extra y domingos trabajados también actualizan el gasto y el costo del proyecto; los demás conceptos habilitados solo modifican la nómina.</p>
           }
           <div class="payroll-preview-modal__concept-scroll">
             <table>

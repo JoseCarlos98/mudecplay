@@ -32,8 +32,14 @@
     <div class="c-form-alert c-form-alert--warning" role="note">
       <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
       <div class="c-form-alert__content">
-        <strong>Corrección de una nómina cerrada</strong>
-        <p>Solo se modifica el importe de este concepto. La autorización y los registros de origen se conservan. No se registran pagos ni se modifican costos por proyecto. El motivo quedará en el historial.</p>
+        @if (isLinkedExtra) {
+          <strong>Corrección sincronizada de nómina y costo del proyecto</strong>
+          <p>Se modificará el importe del concepto, el registro autorizado de Mano de Obra y su gasto asociado. Se conservan las horas, horarios, autorizaciones y la reserva de nómina. No se registran pagos ni se generan gastos nuevos.</p>
+          <p>Si existe información o historial de pago, el sistema bloqueará la corrección. Verifica también que no haya pagos externos. El motivo quedará en el historial.</p>
+        } @else {
+          <strong>Corrección de una nómina cerrada</strong>
+          <p>Solo se modifica el importe de este concepto. La autorización y los registros de origen se conservan. No se registran pagos ni se modifican costos por proyecto. El motivo quedará en el historial.</p>
+        }
       </div>
     </div>
 
@@ -47,6 +53,8 @@
             formControlName="new_amount" maxlength="15" placeholder="0.00" />
           @if (form.controls.new_amount.touched && form.controls.new_amount.invalid) {
             <small class="correction-error">Escribe un importe válido, sin comas y con máximo dos decimales.</small>
+          } @else if (linkedAmountInvalid) {
+            <small class="correction-error">El importe debe ser mayor a $0.00 y no superar $99,999,999.99.</small>
           } @else if (oldAmount === newAmount && newAmount !== null) {
             <small>El importe debe ser diferente al actual.</small>
           }
@@ -79,9 +87,17 @@
               {{ totals.difference > 0 ? '+' : '' }}{{ totals.difference | currency:'MXN':'symbol':'1.2-2' }}
             </strong>
           </div>
+          @if (isLinkedExtra) {
+            <div class="correction-difference correction-project-difference">
+              <span>Diferencia estimada en costo del proyecto</span>
+              <strong [class.positive]="totals.difference > 0" [class.negative]="totals.difference < 0">
+                {{ totals.difference > 0 ? '+' : '' }}{{ totals.difference | currency:'MXN':'symbol':'1.2-2' }}
+              </strong>
+            </div>
+          }
           <small>El backend verificará y recalculará los importes antes de guardar.</small>
         </section>
-      } @else if (newAmount !== null) {
+      } @else if (newAmount !== null && !linkedAmountInvalid) {
         <p class="correction-error" role="alert">Los importes no son consistentes o la corrección produciría un neto negativo. Revisa el detalle de nómina.</p>
       }
     }

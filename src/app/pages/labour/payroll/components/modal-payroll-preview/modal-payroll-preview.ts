@@ -29,7 +29,11 @@ import {
 import { PayrollService } from '../../services/payroll.service';
 import { AuthService } from '../../../../../auth/services/auth.service';
 import { DialogService } from '../../../../../shared/services/dialog.service';
-import { ModalPayrollCorrection, PayrollCorrectionDialogData } from '../modal-payroll-correction/modal-payroll-correction';
+import {
+  ModalPayrollCorrection,
+  PayrollCorrectionDialogData,
+  getPayrollCorrectionScope,
+} from '../modal-payroll-correction/modal-payroll-correction';
 
 import { ModalPayrollCorrectionHistory, PayrollCorrectionHistoryDialogData } from '../modal-payroll-correction-history/modal-payroll-correction-history';
 
@@ -146,9 +150,7 @@ export class ModalPayrollPreview implements OnInit {
 
   canCorrectConcept(concept: PayrollPreviewConcept): boolean {
     if (!this.canCorrectClosedRun) return false;
-    return (concept.code === 'WEEK_BASE' && concept.direction === 'earning') ||
-      ((concept.code === 'ABSENCE_DEDUCTION' || concept.code === 'TARDINESS_DEDUCTION') &&
-        concept.direction === 'deduction');
+    return getPayrollCorrectionScope(concept) !== null;
   }
 
   openCorrection(concept: PayrollPreviewConcept): void {
