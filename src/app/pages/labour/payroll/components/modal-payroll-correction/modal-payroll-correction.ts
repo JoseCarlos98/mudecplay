@@ -43,6 +43,7 @@ const EDITABLE_CONCEPTS: Readonly<Record<string, {
   OVERTIME: { label: 'Horas extra', direction: 'earning', scope: 'source_and_payroll' },
   SUNDAY_WORKED: { label: 'Domingo trabajado', direction: 'earning', scope: 'source_and_payroll' },
   COMPENSATION: { label: 'Compensación', direction: 'earning', scope: 'source_and_payroll' },
+  LOAN_PLANNED_DEDUCTION: { label: 'Descuento de préstamo', direction: 'deduction', scope: 'source_and_payroll' },
 };
 
 /** Regla compartida entre el detalle y el modal; el backend conserva la autoridad final. */
@@ -52,8 +53,11 @@ export function getPayrollCorrectionScope(concept: PayrollPreviewConcept): Payro
   if (!rule || rule.direction !== concept.direction) return null;
   if (rule.scope === 'source_and_payroll') {
     const isCompensation = concept.code === 'COMPENSATION';
-    const sourceModule = isCompensation ? 'employee_compensations' : 'labour_extra_records';
-    const keyPrefix = isCompensation ? 'compensation' : 'extra';
+    const isLoan = concept.code === 'LOAN_PLANNED_DEDUCTION';
+    const sourceModule = isLoan ? 'employee_loans' : isCompensation ? 'employee_compensations' : 'labour_extra_records';
+    const keyPrefix = isLoan ? 'loan' : isCompensation ? 'compensation' : 'extra';
+    if (isLoan && (concept.loan_is_provisional !== false ||
+        !/^[1-9]\d*$/.test(String(concept.loan_repayment_id ?? '')))) return null;
     if (
       concept.source_module !== sourceModule ||
       !/^[1-9]\d*$/.test(String(concept.source_record_id ?? '')) ||
@@ -116,8 +120,11 @@ export class ModalPayrollCorrection {
   get isLinkedCompensation(): boolean {
     return this.correctionScope === 'source_and_payroll' && this.concept.code === 'COMPENSATION';
   }
+  get isLinkedLoan(): boolean {
+    return this.correctionScope === 'source_and_payroll' && this.concept.code === 'LOAN_PLANNED_DEDUCTION';
+  }
   get linkedAmountLimit(): number {
-    return this.isLinkedCompensation ? MAX_COMPENSATION_CENTS / 100 : MAX_LINKED_CENTS / 100;
+    return (this.isLinkedCompensation || this.isLinkedLoan ? MAX_COMPENSATION_CENTS : MAX_LINKED_CENTS) / 100;
   }
   get isAllowed(): boolean {
     return this.auth.hasRole('ADMIN_GENERAL') && this.correctionScope !== null;
@@ -126,8 +133,8 @@ export class ModalPayrollCorrection {
   get linkedAmountInvalid(): boolean {
     const amount = this.newAmount;
     if (this.correctionScope !== 'source_and_payroll' || amount === null) return false;
-    const maxCents = this.isLinkedCompensation ? MAX_COMPENSATION_CENTS : MAX_LINKED_CENTS;
-    return amount <= 0 || amount > maxCents;
+    const maxCents = this.isLinkedCompensation || this.isLinkedLoan ? MAX_COMPENSATION_CENTS : MAX_LINKED_CENTS;
+    return amount < 0 || (!this.isLinkedLoan && amount === 0) || amount > maxCents;
   }
 
   get oldAmount(): number | null { return toCents(this.concept.amount); }

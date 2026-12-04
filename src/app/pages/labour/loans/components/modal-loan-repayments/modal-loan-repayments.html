@@ -23,7 +23,7 @@
         </span>
       </section>
 
-      @if (currentStatus() === 'active' && !showingNewRepayment() && !reversingRepaymentId) {
+      @if (canRegisterManual() && !showingNewRepayment() && !reversingRepaymentId) {
         <button
           type="button"
           class="btn-primary loan-repayments-modal__new-button"
@@ -39,15 +39,29 @@
       <article class="loan-repayments-modal__summary-card">
         <mat-icon>payments</mat-icon>
         <div>
-          <span>Capital entregado</span>
+          <span>Capital solicitado</span>
           <strong>{{ data.loan.principal_amount | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
         </div>
       </article>
       <article class="loan-repayments-modal__summary-card">
         <mat-icon>account_balance_wallet</mat-icon>
         <div>
-          <span>Saldo actual</span>
-          <strong>{{ currentBalance() | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
+          <span>Saldo real</span>
+          <strong>{{ balancesFresh() ? (currentBalance() | currency:'MXN':'symbol-narrow':'1.2-2') : '—' }}</strong>
+        </div>
+      </article>
+      <article class="loan-repayments-modal__summary-card loan-repayments-modal__summary-card--reserved">
+        <mat-icon>lock_clock</mat-icon>
+        <div>
+          <span>Reservado por nómina</span>
+          <strong>{{ balancesFresh() ? (currentReserved() | currency:'MXN':'symbol-narrow':'1.2-2') : '—' }}</strong>
+        </div>
+      </article>
+      <article class="loan-repayments-modal__summary-card loan-repayments-modal__summary-card--available">
+        <mat-icon>account_balance</mat-icon>
+        <div>
+          <span>Disponible para abonos</span>
+          <strong>{{ balancesFresh() ? (currentAvailable() | currency:'MXN':'symbol-narrow':'1.2-2') : '—' }}</strong>
         </div>
       </article>
       <article class="loan-repayments-modal__summary-card">
@@ -59,13 +73,24 @@
       </article>
     </section>
 
+    <div class="loan-repayments-modal__balance-note">
+      <p>El saldo real es la deuda pendiente; el reservado corresponde a descuentos de nómina aún no aplicados (incluye reservas históricas pendientes de conciliación). Solo puedes abonar el saldo disponible. Los abonos de Nómina se corrigen desde Nómina, no desde este historial.</p>
+      <button type="button" class="btn-primary loan-repayments-modal__new-button"
+        [disabled]="loading() || saving()" (click)="refreshBalances()">
+        <mat-icon>refresh</mat-icon> Actualizar
+      </button>
+    </div>
+    @if (balancesFresh() && currentStatus() === 'active' && currentAvailable() === 0) {
+      <p class="loan-repayments-modal__error" role="note">No hay saldo disponible para abonos manuales.</p>
+    }
+
     <!-- Formulario de registro en ESTE MISMO COMPONENTE; no se crean carpetas nuevas. -->
     @if (showingNewRepayment() && currentStatus() === 'active') {
       <section class="loan-repayments-modal__operation">
         <h3 class="loan-repayments-modal__section-title">Registrar abono manual</h3>
         <div class="loan-repayments-modal__warning" role="note">
           <mat-icon>warning_amber</mat-icon>
-          <p>Este abono se aplicará inmediatamente al saldo del préstamo. No es una propuesta de descuento de Nómina.</p>
+          <p>Este abono reduce el saldo real y respeta las reservas de Nómina. Máximo disponible: {{ balancesFresh() ? (currentAvailable() | currency:'MXN':'symbol-narrow':'1.2-2') : '—' }}.</p>
         </div>
         <form class="c-form" [formGroup]="newRepaymentForm" (ngSubmit)="addRepayment()">
           <div class="c-form-grid c-form-grid--two-wide loan-repayments-modal__form-grid">
@@ -93,7 +118,7 @@
           cancelLabel="Volver"
           saveLabel="Aplicar abono"
           [cancelDisabled]="saving()"
-          [saveDisabled]="saving() || newRepaymentForm.invalid"
+          [saveDisabled]="saving() || loading() || !canRegisterManual() || newRepaymentForm.invalid || (newRepaymentForm.controls.amount.value ?? 0) > (currentAvailable() ?? 0)"
           (action)="onRepaymentFormAction($event)">
         </app-btns-section>
       </section>
@@ -117,7 +142,7 @@
           saveLabel="Confirmar reversión"
           saveVariant="danger"
           [cancelDisabled]="saving()"
-          [saveDisabled]="saving() || reversalForm.invalid"
+          [saveDisabled]="saving() || loading() || reversalForm.invalid"
           (action)="onReversalFormAction($event)">
         </app-btns-section>
       </section>

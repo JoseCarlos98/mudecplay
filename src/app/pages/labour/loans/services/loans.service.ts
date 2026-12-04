@@ -1,9 +1,9 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import {
-  CreateLoanDto, CreateLoanRepaymentDto, DisburseLoanDto, FinanceActionResponse,
+  CreateLoanDto, CreateLoanRepaymentDto, DisburseLoanDto, FinanceActionResponse, EmployeeLoanDto,
   LoansFilters, LoansPagedResponse, RepaymentsFilters, RepaymentsPagedResponse,
 } from '../interfaces/loans-interfaces';
 
@@ -16,6 +16,7 @@ export class LoansService {
     let params = new HttpParams()
       .set('page', String(filters.page))
       .set('limit', String(filters.limit));
+    if (filters.employee_id) params = params.set('employee_id', String(filters.employee_id));
     if (filters.employee_ids?.length) params = params.set('employee_ids', filters.employee_ids.join(','));
     if (filters.employee_name?.trim()) params = params.set('employee_name', filters.employee_name.trim());
     if (filters.status) params = params.set('status', filters.status);
@@ -25,6 +26,22 @@ export class LoansService {
       params = params.set('sort', filters.sorts.map((x) => `${x.key}:${x.direction}`).join(','));
     }
     return this.http.get<LoansPagedResponse>(this.url, { params });
+  }
+
+  /** Consulta el préstamo exacto sin depender de los filtros de la tabla principal. */
+  getLoanSnapshot(id: string, employeeId: number): Observable<EmployeeLoanDto> {
+    const limit = 100;
+    const loadPage = (page: number): Observable<EmployeeLoanDto> =>
+      this.getLoans({ page, limit, employee_id: employeeId,
+        sorts: [{ key: 'id', direction: 'asc' }] }).pipe(
+        switchMap(response => {
+          const loan = response.data.find(row => String(row.id) === String(id));
+          if (loan) return of(loan);
+          if (page * limit < response.meta.total) return loadPage(page + 1);
+          return throwError(() => new Error('No se encontró el préstamo solicitado.'));
+        }),
+      );
+    return loadPage(1);
   }
 
   getRepayments(id: string, filters: RepaymentsFilters): Observable<RepaymentsPagedResponse> {

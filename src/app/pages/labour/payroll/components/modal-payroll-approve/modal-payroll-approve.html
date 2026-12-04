@@ -1,8 +1,5 @@
 <div class="c-modal payroll-approve-modal">
-  <app-module-header
-    title="Autorizar y cerrar nómina"
-    [config]="headerConfig"
-    (action)="onHeaderAction($event)">
+  <app-module-header title="Autorizar y cerrar nómina" [config]="headerConfig" (action)="onHeaderAction($event)">
   </app-module-header>
 
   <div class="payroll-approve-modal__body">
@@ -16,127 +13,122 @@
     </section>
 
     @if (preview; as draft) {
-      <section class="payroll-approve-modal__run">
-        <span>Borrador #{{ draft.run.id }} · Versión {{ draft.run.version }}</span>
-        <strong>Sin autorizar</strong>
-      </section>
+    <section class="payroll-approve-modal__run">
+      <span>Borrador #{{ draft.run.id }} · Versión {{ draft.run.version }}</span>
+      <strong>Sin autorizar</strong>
+    </section>
 
-      <section class="payroll-approve-modal__metrics">
-        <div><span>Trabajadores</span><strong>{{ draft.summary.employees }}</strong></div>
-        <div><span>Ingresos</span><strong>{{ draft.summary.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-        <div><span>Descuentos</span><strong>{{ draft.summary.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-        <div><span>Neto del borrador</span><strong>{{ draft.summary.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-        <div><span>Advertencias</span><strong>{{ draft.summary.warnings }}</strong></div>
-      </section>
-    } @else if (!loading) {
-      <div class="c-form-alert c-form-alert--info" role="note">
-        <mat-icon class="c-form-alert__icon">info</mat-icon>
-        <div class="c-form-alert__content">
-          <strong>{{ requestFailed ? 'No se pudo consultar el borrador.' : 'No hay borrador disponible para autorizar.' }}</strong>
-          <p>Primero calcula y revisa una nómina en estado Borrador. No se ha realizado ningún cambio.</p>
-        </div>
+    <section class="payroll-approve-modal__metrics">
+      <div><span>Trabajadores</span><strong>{{ draft.summary.employees }}</strong></div>
+      <div><span>Ingresos</span><strong>{{ draft.summary.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+      <div><span>Descuentos</span><strong>{{ draft.summary.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong>
       </div>
+      <div><span>Neto del borrador</span><strong>{{ draft.summary.net | currency:'MXN':'symbol':'1.2-2' }}</strong>
+      </div>
+      <div><span>Advertencias</span><strong>{{ draft.summary.warnings }}</strong></div>
+    </section>
+    } @else if (!loading) {
+    <div class="c-form-alert c-form-alert--info" role="note">
+      <mat-icon class="c-form-alert__icon">info</mat-icon>
+      <div class="c-form-alert__content">
+        <strong>{{ requestFailed ? 'No se pudo consultar el borrador.' : 'No hay borrador disponible para autorizar.'
+          }}</strong>
+        <p>Primero calcula y revisa una nómina en estado Borrador. No se ha realizado ningún cambio.</p>
+      </div>
+    </div>
     }
 
     <div class="c-form-alert c-form-alert--warning" style="margin-bottom: 0;" role="note">
       <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
       <div class="c-form-alert__content ">
         <strong>La autorización cierra automáticamente la nómina.</strong>
-        <p>Antes de autorizar, verifica asistencias, retardos, faltas, horas extra, domingos y compensaciones.
-          Los conceptos incluidos se reservan para evitar pagos duplicados.
-          Una vez cerrada la nómina, no podrá modificarse mediante el flujo ordinario.
-          Esta acción no realiza pagos ni abonos reales a préstamos.</p>
+        <p>
+          Antes de autorizar, verifica asistencias, retardos, faltas,
+          horas extra, domingos, compensaciones y descuentos de préstamos.
+          Los descuentos de préstamos se aplicarán automáticamente
+          a sus saldos correspondientes.
+          Una vez cerrada la nómina, únicamente podrán realizarse
+          correcciones administrativas autorizadas.
+          Esta acción no genera pagos ni movimientos bancarios.
+        </p>
       </div>
     </div>
 
     @if (isBeforeWeekEnd) {
-      <div class="c-form-alert c-form-alert--warning" role="note">
-        <mat-icon class="c-form-alert__icon">event_busy</mat-icon>
-        <div class="c-form-alert__content">
-          <strong>La semana todavía no termina.</strong>
-          <p>Finaliza el {{ period.week_end | date:'dd/MM/yyyy' }}. Puedes seguir calculando
-            y revisando el borrador, pero la autorización permanecerá bloqueada hasta esa fecha.</p>
-        </div>
+    <div class="c-form-alert c-form-alert--warning" role="note">
+      <mat-icon class="c-form-alert__icon">event_busy</mat-icon>
+      <div class="c-form-alert__content">
+        <strong>La semana todavía no termina.</strong>
+        <p>Finaliza el {{ period.week_end | date:'dd/MM/yyyy' }}. Puedes seguir calculando
+          y revisando el borrador, pero la autorización permanecerá bloqueada hasta esa fecha.</p>
       </div>
+    </div>
     }
 
     @if (preview && blockingWarningCount > 0) {
-      <div class="c-form-alert c-form-alert--warning" role="note">
-        <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
-        <div class="c-form-alert__content">
-          <strong>{{ blockingWarningCount }} incidencias bloqueantes.</strong>
-          <p>Resuelve las incidencias y recalcula el borrador antes de autorizar y cerrar la nómina. No basta con confirmar las advertencias.</p>
-        </div>
+    <div class="c-form-alert c-form-alert--warning" role="note">
+      <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+      <div class="c-form-alert__content">
+        <strong>{{ blockingWarningCount }} incidencias bloqueantes.</strong>
+        <p>Resuelve las incidencias y recalcula el borrador antes de autorizar y cerrar la nómina. No basta con
+          confirmar las advertencias.</p>
       </div>
+    </div>
     }
 
     @if (preview && !loading && !isBeforeWeekEnd && authorizerOptions.length === 0) {
-      <div class="c-form-alert c-form-alert--warning" role="note">
-        <mat-icon class="c-form-alert__icon">person_search</mat-icon>
-        <div class="c-form-alert__content">
-          <strong>No hay autorizadores habilitados.</strong>
-          <p>Un administrador debe agregarlos desde el botón Autorizadores del módulo de Nómina.</p>
-        </div>
+    <div class="c-form-alert c-form-alert--warning" role="note">
+      <mat-icon class="c-form-alert__icon">person_search</mat-icon>
+      <div class="c-form-alert__content">
+        <strong>No hay autorizadores habilitados.</strong>
+        <p>Un administrador debe agregarlos desde el botón Autorizadores del módulo de Nómina.</p>
       </div>
+    </div>
     }
 
     @if (preview && !isBeforeWeekEnd) {
-      <form class="c-form payroll-approve-modal__form" [formGroup]="form" (ngSubmit)="approve()">
-        <section class="c-form-section">
-          <div class="c-form-section__header">
-            <div>
-              <h3 class="c-form-section__title">Confirmación de revisión</h3>
-              <p class="c-form-section__desc">Revisa el detalle de cada trabajador antes de autorizar y cerrar la nómina. Este modal no modifica los importes.</p>
-            </div>
+    <form class="c-form payroll-approve-modal__form" [formGroup]="form" (ngSubmit)="approve()">
+      <section class="c-form-section">
+        <div class="c-form-section__header">
+          <div>
+            <h3 class="c-form-section__title">Confirmación de revisión</h3>
+            <p class="c-form-section__desc">Revisa el detalle de cada trabajador antes de autorizar y cerrar la nómina.
+              Este modal no modifica los importes.</p>
           </div>
+        </div>
 
-          <app-autocomplete
-            class="pb-6"
-            label="Empleado autorizador"
-            placeholder="Seleccionar autorizador"
-            formControlName="authorized_by_employee_id"
-            [data]="authorizerOptions">
-          </app-autocomplete>
+        <app-autocomplete class="pb-6" label="Empleado autorizador" placeholder="Seleccionar autorizador"
+          formControlName="authorized_by_employee_id" [data]="authorizerOptions">
+        </app-autocomplete>
 
-          @if (hasWarnings && blockingWarningCount === 0) {
-            <p class="payroll-approve-modal__hint">
-              Este borrador contiene <strong>{{ warningCount }} advertencias</strong>.
-              Debes revisarlas y justificar expresamente su aceptación.
-            </p>
-            <app-input-field
-              formControlName="reason"
-              label="Motivo de autorización de advertencias"
-              type="text"
-              placeholder="Describe por qué autorizas las advertencias"
-              errorMessage="Escribe un motivo de 5 a 500 caracteres.">
-            </app-input-field>
-            <mat-checkbox formControlName="confirmWarnings" color="primary">
-              Revisé las advertencias y confirmo su aceptación.
-            </mat-checkbox>
-          }
+        @if (hasWarnings && blockingWarningCount === 0) {
+        <p class="payroll-approve-modal__hint">
+          Este borrador contiene <strong>{{ warningCount }} advertencias</strong>.
+          Debes revisarlas y justificar expresamente su aceptación.
+        </p>
+        <app-input-field formControlName="reason" label="Motivo de autorización de advertencias" type="text"
+          placeholder="Describe por qué autorizas las advertencias"
+          errorMessage="Escribe un motivo de 5 a 500 caracteres.">
+        </app-input-field>
+        <mat-checkbox formControlName="confirmWarnings" color="primary">
+          Revisé las advertencias y confirmo su aceptación.
+        </mat-checkbox>
+        }
 
-          <mat-checkbox formControlName="reviewConfirmed" color="primary">
-            Revisé los resultados y confirmo autorizar y cerrar esta nómina.
-          </mat-checkbox>
-        </section>
-      </form>
+        <mat-checkbox formControlName="reviewConfirmed" color="primary">
+          Revisé los resultados y confirmo autorizar y cerrar esta nómina.
+        </mat-checkbox>
+      </section>
+    </form>
     }
   </div>
 
   <div class="payroll-approve-modal__footer">
-    <app-btns-section
-      type="save"
-      cancelLabel="Volver"
-      saveLabel="Autorizar y cerrar"
-      [cancelDisabled]="saving"
-      [saveDisabled]="!canApprove"
-      (action)="onFooterAction($event)">
+    <app-btns-section type="save" cancelLabel="Volver" saveLabel="Autorizar y cerrar" [cancelDisabled]="saving"
+      [saveDisabled]="!canApprove" (action)="onFooterAction($event)">
     </app-btns-section>
   </div>
 
-  <app-loading-overlay
-    [visible]="loading || saving"
-    [fullscreen]="false"
-    text="Consultando o cerrando nómina...">
+  <app-loading-overlay [visible]="loading || saving" [fullscreen]="false" text="Consultando o cerrando nómina...">
   </app-loading-overlay>
 </div>

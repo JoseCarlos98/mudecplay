@@ -12,7 +12,7 @@ import { BtnsSection } from '../../../../../shared/ui/btns-section/btns-section'
 import { LoadingOverlay } from '../../../../../shared/ui/loading-overlay/loading-overlay';
 import { AuthService } from '../../../../../auth/services/auth.service';
 import { PayrollService } from '../../services/payroll.service';
-import { PayrollCorrectionHistoryItem, PayrollPreviewEmployee } from '../../interfaces/payroll-interfaces';
+import { PayrollCorrectionHistoryItem, PayrollCorrectionSnapshot, PayrollLoanSourceChanges, PayrollPreviewEmployee } from '../../interfaces/payroll-interfaces';
 
 export interface PayrollCorrectionHistoryDialogData {
   runId: string;
@@ -45,7 +45,7 @@ export class ModalPayrollCorrectionHistory implements OnInit {
     OVERTIME: 'Horas extras',
     SUNDAY_WORKED: 'Domingo trabajado',
     COMPENSATION: 'Compensación',
-    LOAN_PLANNED_DEDUCTION: 'Descuento previsto de préstamo',
+    LOAN_PLANNED_DEDUCTION: 'Descuento de préstamo',
   };
 
   ngOnInit(): void { this.load(); }
@@ -78,8 +78,24 @@ export class ModalPayrollCorrectionHistory implements OnInit {
   conceptLabel(code: string): string { return this.labels[code] ?? code; }
 
   conceptDescription(row: PayrollCorrectionHistoryItem): string {
+    const loan = this.loanChanges(row.after);
+    if (loan) return `Préstamo #${loan.loan_id} · Abono #${loan.repayment_id}`;
     const worker = this.data.employees.find(employee => employee.id === row.after.employee_id);
     return worker?.concepts.find(line => line.line_key === row.after.line_key)?.description || row.after.line_key;
+  }
+
+  loanChanges(snapshot: PayrollCorrectionSnapshot): PayrollLoanSourceChanges | null {
+    const changes = snapshot.source_changes;
+    return snapshot.concept_code === 'LOAN_PLANNED_DEDUCTION' && changes && 'loan_id' in changes
+      ? changes : null;
+  }
+
+  repaymentStatusLabel(status: PayrollLoanSourceChanges['repayment_status']): string {
+    return status === 'applied' ? 'Aplicado' : 'Revertido';
+  }
+
+  loanStatusLabel(status: PayrollLoanSourceChanges['loan_status']): string {
+    return status === 'settled' ? 'Liquidado' : 'Activo';
   }
 
   netDifference(row: PayrollCorrectionHistoryItem): number {

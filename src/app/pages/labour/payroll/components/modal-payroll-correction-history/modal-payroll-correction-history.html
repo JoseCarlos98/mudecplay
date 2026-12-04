@@ -13,13 +13,13 @@
     </section>
 
     @if (loadFailed) {
-      <div class="c-form-alert c-form-alert--warning" role="alert">
+      <!-- <div class="c-form-alert c-form-alert--warning" role="alert">
         <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
         <div class="c-form-alert__content">
           <strong>No fue posible consultar el historial.</strong>
           <button mat-button type="button" (click)="load()">Reintentar</button>
         </div>
-      </div>
+      </div> -->
     } @else if (!loading) {
       <p class="history-count">{{ rows.length }} {{ rows.length === 1 ? 'corrección registrada' : 'correcciones registradas' }}</p>
       @for (row of rows; track row.id) {
@@ -47,6 +47,31 @@
               </tbody>
             </table>
           </div>
+          @if (loanChanges(row.after); as loanAfter) {
+            @if (loanChanges(row.before); as loanBefore) {
+              <section class="history-loan">
+                <h4><mat-icon>account_balance_wallet</mat-icon> Préstamo y abono vinculados</h4>
+                <p>Préstamo #{{ loanAfter.loan_id }} · Abono #{{ loanAfter.repayment_id }} · {{ loanAfter.source_reference }}</p>
+                <div class="history-table-wrap">
+                  <table aria-label="Saldos históricos del préstamo antes y después">
+                    <thead><tr><th>Concepto</th><th>Anterior</th><th>Corregido</th></tr></thead>
+                    <tbody>
+                      <tr><th>Abono efectivo</th><td>{{ (loanBefore.repayment_status === 'applied' ? loanBefore.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ (loanAfter.repayment_status === 'applied' ? loanAfter.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th>Estado del abono</th><td>{{ repaymentStatusLabel(loanBefore.repayment_status) }}</td><td>{{ repaymentStatusLabel(loanAfter.repayment_status) }}</td></tr>
+                      <tr><th>Saldo real</th><td>{{ loanBefore.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th>Reservado en otras nóminas</th><td>{{ loanBefore.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th>Saldo disponible</th><td>{{ loanBefore.available_balance | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.available_balance | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th>Estado del préstamo</th><td>{{ loanStatusLabel(loanBefore.loan_status) }}</td><td>{{ loanStatusLabel(loanAfter.loan_status) }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                @if (loanAfter.repayment_status === 'reversed') {
+                  <p class="history-loan__note">El abono revertido conserva su último importe registrado ({{ loanAfter.repayment_amount | currency:'MXN':'symbol':'1.2-2' }}) como evidencia; su importe efectivo es cero.</p>
+                }
+                <p class="history-loan__note">Saldos registrados al momento de esta corrección, no saldos actuales.</p>
+              </section>
+            }
+          }
           <section class="history-reason"><span>Motivo</span><p>{{ row.reason || 'Sin motivo registrado' }}</p></section>
           <footer class="history-actor"><mat-icon>person</mat-icon> Registrado por: usuario #{{ row.performed_by_user_id }}</footer>
         </article>

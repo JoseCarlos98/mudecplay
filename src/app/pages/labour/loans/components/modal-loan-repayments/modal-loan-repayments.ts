@@ -5,7 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { finalize, Subscription, take } from 'rxjs';
+import { catchError, finalize, forkJoin, of, Subscription, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../../shared/ui/module-header/interfaces/module-header-interface';
@@ -34,6 +34,7 @@ import {
   RepaymentStatus,
   RepaymentsFilters,
   RepaymentsSummary,
+  parseLoanBalance,
 } from '../../interfaces/loans-interfaces';
 
 interface RepaymentRow extends LoanRepaymentDto {
@@ -85,6 +86,13 @@ export class ModalLoanRepayments implements OnInit {
   readonly summary = signal<RepaymentsSummary>({ ...EMPTY_SUMMARY });
   readonly currentBalance = signal(Number(this.data.loan.remaining_balance ?? 0));
   readonly currentStatus = signal<LoanStatus>(this.data.loan.status);
+  readonly currentReserved = signal<number | null>(null);
+  readonly currentAvailable = signal<number | null>(null);
+  readonly balancesFresh = signal(false);
+  readonly canRegisterManual = computed(() =>
+    this.balancesFresh() && this.currentStatus() === 'active' &&
+    (this.currentAvailable() ?? 0) > 0,
+  );
 
   // El mismo componente muestra el formulario ÚNICAMENTE al pulsar "Nuevo".
   // No se crean otros modales ni carpetas en este paso.
@@ -93,7 +101,7 @@ export class ModalLoanRepayments implements OnInit {
 
   readonly headerConfig = computed<ModuleHeaderConfig>(() => ({
     modal: true,
-    showNew: this.currentStatus() === 'active' && !this.showingNewRepayment(),
+    showNew: this.canRegisterManual() && !this.showingNewRepayment(),
     newRoles: ['PRESTAMOS_EDITOR'],
   }));
 
@@ -144,7 +152,7 @@ export class ModalLoanRepayments implements OnInit {
   });
 
   readonly newRepaymentForm = this.fb.nonNullable.group({
-    amount: [null, [Validators.required, Validators.min(0.01), Validators.max(9999999999.99)]],
+    amount: this.fb.control<number | null>(null, [Validators.required, Validators.min(0.01), Validators.max(9999999999.99)]),
     applied_on: [localDate(), Validators.required],
     source_reference: ['', [Validators.required, Validators.minLength(3), Validators.maxLength(120)]],
   });
@@ -188,10 +196,32 @@ export class ModalLoanRepayments implements OnInit {
   private loadRepayments(): void {
     this.listSubscription?.unsubscribe();
     this.loading.set(true);
-    this.listSubscription = this.loans.getRepayments(this.data.loan.id, this.filters)
+    this.balancesFresh.set(false);
+    this.listSubscription = forkJoin({
+      response: this.loans.getRepayments(this.data.loan.id, this.filters),
+      loan: this.loans.getLoanSnapshot(this.data.loan.id, this.data.loan.employee_id)
+        .pipe(catchError(error => {
+          console.error('No se pudo consultar el saldo del préstamo:', error);
+          return of(null);
+        })),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
       .subscribe({
-        next: (response) => {
+        next: ({ response, loan }) => {
+          const real = parseLoanBalance(loan?.remaining_balance);
+          const reserved = parseLoanBalance(loan?.reserved_amount);
+          const available = parseLoanBalance(loan?.available_balance);
+          if (loan && real !== null && reserved !== null && available !== null) {
+            this.currentBalance.set(real);
+            this.currentReserved.set(reserved);
+            this.currentAvailable.set(available);
+            this.currentStatus.set(loan.status);
+            this.balancesFresh.set(true);
+          } else {
+            this.currentReserved.set(null);
+            this.currentAvailable.set(null);
+            this.message = this.message || 'No se pudieron confirmar los saldos. Actualiza el historial antes de registrar un abono.';
+          }
           const lastPage = Math.max(1, Math.ceil(response.meta.total / this.filters.limit));
           if (this.filters.page > lastPage) {
             this.filters = { ...this.filters, page: lastPage };
@@ -211,6 +241,12 @@ export class ModalLoanRepayments implements OnInit {
           this.message = this.resolveError(error, 'No se pudo cargar el historial de abonos.');
         },
       });
+  }
+
+  refreshBalances(): void {
+    if (this.loading() || this.saving()) return;
+    this.message = '';
+    this.loadRepayments();
   }
 
   onHeaderAction(action: string): void {
@@ -283,7 +319,7 @@ export class ModalLoanRepayments implements OnInit {
   }
 
   openNewRepayment(): void {
-    if (this.currentStatus() !== 'active' || this.saving() || this.loading()) return;
+    if (!this.canRegisterManual() || this.saving() || this.loading() || this.reversingRepaymentId) return;
     this.reversingRepaymentId = null;
     this.showingNewRepayment.set(true);
     this.message = '';
@@ -313,7 +349,7 @@ export class ModalLoanRepayments implements OnInit {
 
   confirmReverse(): void {
     const repaymentId = this.reversingRepaymentId;
-    if (!repaymentId || this.saving() || this.reversalForm.invalid ||
+    if (!repaymentId || this.saving() || this.loading() || this.reversalForm.invalid ||
       this.reversalForm.controls.reason.value.trim().length < 5) {
       this.reversalForm.markAllAsTouched();
       return;
@@ -328,27 +364,25 @@ export class ModalLoanRepayments implements OnInit {
     )
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false)))
       .subscribe({
-        next: (response) => {
+        next: () => {
           this.changed = true;
-          this.currentStatus.set('active');
-          if (response.remaining_balance != null) {
-            this.currentBalance.set(Number(response.remaining_balance));
-          }
+          this.balancesFresh.set(false);
           this.reversingRepaymentId = null;
           this.loadRepayments();
         },
         error: (error) => {
           console.error('No se pudo revertir el abono:', error);
           this.message = this.resolveError(error, 'No se pudo revertir el abono.');
+          this.loadRepayments();
         },
       });
   }
 
   addRepayment(): void {
     this.message = '';
-    if (this.saving() || this.currentStatus() !== 'active' || this.newRepaymentForm.invalid) {
+    if (this.saving() || this.loading() || !this.canRegisterManual() || this.newRepaymentForm.invalid) {
       this.newRepaymentForm.markAllAsTouched();
-      this.message = 'Revisa los datos. Solo los préstamos activos admiten abonos manuales.';
+      this.message = 'Revisa los datos. El préstamo debe estar activo y tener saldo disponible confirmado.';
       return;
     }
 
@@ -357,9 +391,9 @@ export class ModalLoanRepayments implements OnInit {
     if (
       !Number.isFinite(amount) || amount <= 0 ||
       Math.abs(Math.round(amount * 100) - amount * 100) > 1e-7 ||
-      amount > this.currentBalance() || v.source_reference.trim().length < 3
+      amount > (this.currentAvailable() ?? 0) || v.source_reference.trim().length < 3
     ) {
-      this.message = 'Monto inválido, saldo insuficiente o referencia menor de 3 caracteres.';
+      this.message = 'Monto inválido, supera el saldo disponible o la referencia tiene menos de 3 caracteres.';
       return;
     }
     if (!this.data.loan.disbursed_on || !v.applied_on || v.applied_on < this.data.loan.disbursed_on) {
@@ -375,14 +409,9 @@ export class ModalLoanRepayments implements OnInit {
     })
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false)))
       .subscribe({
-        next: (response) => {
+        next: () => {
           this.changed = true;
-          if (response.remaining_balance != null) {
-            this.currentBalance.set(Number(response.remaining_balance));
-          }
-          if (response.loan_status === 'settled' || this.currentBalance() === 0) {
-            this.currentStatus.set('settled');
-          }
+          this.balancesFresh.set(false);
           this.newRepaymentForm.reset({ amount: null, applied_on: localDate(), source_reference: '' });
           this.showingNewRepayment.set(false);
           this.loadRepayments();
@@ -390,6 +419,7 @@ export class ModalLoanRepayments implements OnInit {
         error: (error) => {
           console.error('No se pudo registrar el abono:', error);
           this.message = this.resolveError(error, 'No se pudo registrar el abono.');
+          this.loadRepayments();
         },
       });
   }

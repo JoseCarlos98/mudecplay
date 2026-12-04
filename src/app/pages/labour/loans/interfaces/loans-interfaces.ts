@@ -11,6 +11,7 @@ export interface LoansFilters {
   page: number;
   limit: number;
   employee_ids?: number[];
+  employee_id?: number;
   employee_name?: string;
   status?: LoanStatus;
   requested_from?: string;
@@ -40,6 +41,9 @@ export interface EmployeeLoanDto {
   disbursed_on: string | null;
   principal_amount: string; // DECIMAL(12,2) proveniente de TypeORM
   remaining_balance: string;
+  /** Saldos calculados por NestJS. Ausentes en respuestas antiguas. */
+  reserved_amount?: string;
+  available_balance?: string;
   reason: string;
   status: LoanStatus;
   approved_by_user_id: number | null;
@@ -99,8 +103,17 @@ export interface FinanceActionResponse {
   status: string;
   message: string;
   remaining_balance?: string;
+  reserved_amount?: string;
+  available_balance?: string;
   loan_status?: LoanStatus;
   repeated?: boolean;
 }
 export type LoansPagedResponse = FinancePagedResponse<EmployeeLoanDto, LoansSummary>;
 export type RepaymentsPagedResponse = FinancePagedResponse<LoanRepaymentDto, RepaymentsSummary>;
+
+/** No interpretar un saldo ausente como cero. */
+export function parseLoanBalance(value: unknown): number | null {
+  if (typeof value !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(value)) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}

@@ -136,6 +136,8 @@ export interface PayrollPreviewConcept {
   description: string | null;
   quantity: number | string | null;
   line_key: string;
+  loan_is_provisional?: boolean | null;
+  loan_repayment_id?: string | null;
 }
 
 
@@ -180,12 +182,16 @@ export interface ApprovePayrollRunDto {
 
 export interface ApprovePayrollRunResponse {
   id: string;
-  status: 'approved';
+  status: 'closed';
+  period_status: 'closed';
   approved_by_user_id: number;
   approved_by_employee_id: number;
   approved_by_name_snapshot: string;
   approved_at: string;
+  closed_by_user_id: number;
+  closed_at: string;
   source_claims: number;
+  loan_repayments: { count: number; total_amount: string };
   message: string;
 }
 
@@ -251,9 +257,29 @@ export interface PayrollCompensationSourceChanges {
   updated_by_user_id: number | null;
 }
 
+export interface PayrollLoanSourceChanges {
+  loan_id: string;
+  employee_id: number;
+  repayment_id: string;
+  source_reference: string;
+  repayment_amount: string;
+  repayment_status: 'applied' | 'reversed';
+  applied_on: string;
+  reversed_at: string | null;
+  reversed_by_user_id: number | null;
+  reversal_reason: string | null;
+  remaining_balance: string;
+  reserved_other_runs: string;
+  available_balance: string;
+  loan_status: 'active' | 'settled';
+  updated_by_user_id: number | null;
+  deduction_amount: string;
+}
+
 export type PayrollCorrectionSourceChanges =
   | PayrollLabourExtraSourceChanges
-  | PayrollCompensationSourceChanges;
+  | PayrollCompensationSourceChanges
+  | PayrollLoanSourceChanges;
 
 export interface CorrectPayrollConceptDto {
   employee_id: number;

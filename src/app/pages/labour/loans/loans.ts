@@ -22,7 +22,7 @@ import { DialogService } from '../../../shared/services/dialog.service';
 import { LocalStorageService } from '../../../shared/services/local-storage.service';
 import { AuthService } from '../../../auth/services/auth.service';
 import { LoansService } from './services/loans.service';
-import { EmployeeLoanDto, FinanceSortItem, LoanStatus, LoansFilters, LoansSummary } from './interfaces/loans-interfaces';
+import { EmployeeLoanDto, FinanceSortItem, LoanStatus, LoansFilters, LoansSummary, parseLoanBalance } from './interfaces/loans-interfaces';
 import { ModalLoanForm } from './components/modal-loan-form/modal-loan-form';
 import { ModalLoanDisburse } from './components/modal-loan-disburse/modal-loan-disburse';
 import { ModalLoanReason } from './components/modal-loan-reason/modal-loan-reason';
@@ -41,6 +41,8 @@ interface LoanRow extends EmployeeLoanDto {
   status_label: string;
   principal_amount_value: number;
   remaining_balance_value: number;
+  reserved_amount_value: number | null;
+  available_balance_value: number | null;
   employee_display: string;
 }
 const FILTERS_KEY = 'mp_employee_finance_loans_filters_v1';
@@ -107,7 +109,9 @@ export class Loans implements OnInit {
     { key: 'requested_on', label: 'Solicitud', type: 'date', sortable: true, sortKey: 'requested_on' },
     { key: 'disbursed_on', label: 'Entregado', type: 'date', fallback: '—', sortable: true, sortKey: 'disbursed_on' },
     { key: 'principal_amount_value', label: 'Principal', type: 'money', align: 'right', sortable: true, sortKey: 'principal_amount' },
-    { key: 'remaining_balance_value', label: 'Saldo', type: 'money', align: 'right', sortable: true, sortKey: 'remaining_balance' },
+    { key: 'remaining_balance_value', label: 'Saldo real', type: 'money', align: 'right', sortable: true, sortKey: 'remaining_balance' },
+    { key: 'reserved_amount_value', label: 'Reservado', type: 'money', align: 'right', fallback: '—' },
+    { key: 'available_balance_value', label: 'Disponible', type: 'money', align: 'right', fallback: '—' },
     {
       key: 'status_label', label: 'Estatus', type: 'chip', sortable: true, sortKey: 'status',
       variantResolver: (row: LoanRow): ColumnVariant => this.statusVariant(row.status),
@@ -181,6 +185,8 @@ export class Loans implements OnInit {
       employee_display: record.employee_name ?? `Empleado #${record.employee_id}`,
       principal_amount_value: Number(record.principal_amount ?? 0),
       remaining_balance_value: Number(record.remaining_balance ?? 0),
+      reserved_amount_value: parseLoanBalance(record.reserved_amount),
+      available_balance_value: parseLoanBalance(record.available_balance),
       status_label: this.statusLabel(record.status),
     };
   }
@@ -269,7 +275,7 @@ export class Loans implements OnInit {
     } else if (event.type === 'repayments') {
       this.dialogs.open(ModalLoanRepayments, { loan: row }, 'large').afterClosed()
         .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-        .subscribe((changed) => { if (changed === true) this.loadLoans(); });
+        .subscribe(() => this.loadLoans());
     }
   }
   private persistFilters(): void {

@@ -188,10 +188,10 @@ export class ModalPayrollPreview implements OnInit {
       return;
     }
     this.loanPanelOpen = true;
-    this.reloadDraftLoans();
+    this.loadDraftLoans();
   }
 
-  reloadDraftLoans(): void {
+  private loadDraftLoans(): void {
     const runId = this.preview?.run.id;
     const employee = this.selected;
     if (!runId || !employee || !this.canManageDraftLoans || !this.loanPanelOpen || this.loanBusy) return;
@@ -237,7 +237,7 @@ export class ModalPayrollPreview implements OnInit {
     const amount = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
     const max = this.parseLoanCents(loan.max_deduction);
     if (amount === null) return 'Ingresa un importe válido con hasta dos decimales.';
-    if (max === null) return 'No se pudo validar el máximo disponible. Actualiza los préstamos.';
+    if (max === null) return 'No se pudo validar el máximo disponible.';
     if (amount > max) return 'El importe supera el máximo permitido para esta nómina.';
     return '';
   }
@@ -357,10 +357,6 @@ export class ModalPayrollPreview implements OnInit {
       .subscribe(() => { this.historyOpen = false; });
   }
 
-  retryLoad(): void {
-    this.load();
-  }
-
   asWarning(value: unknown): string {
     if (typeof value === 'string') return value;
     if (value && typeof value === 'object') {
@@ -382,9 +378,15 @@ export class ModalPayrollPreview implements OnInit {
     LOAN_PLANNED_DEDUCTION: 'Descuento de préstamo',
   };
 
-  conceptLabel(code: string): string {
-    if (code === 'LOAN_PLANNED_DEDUCTION' && this.isProvisional) return 'Descuento reservado de préstamo';
-    return this.conceptLabels[code] ?? code;
+  conceptLabel(concept: PayrollPreviewConcept): string {
+    if (concept.code === 'LOAN_PLANNED_DEDUCTION') {
+      if (this.isProvisional) return 'Descuento reservado de préstamo';
+      if (concept.loan_is_provisional !== false || !concept.loan_repayment_id) {
+        return 'Descuento de préstamo por conciliar';
+      }
+      return Number(concept.amount) === 0 ? 'Descuento de préstamo anulado' : 'Descuento aplicado de préstamo';
+    }
+    return this.conceptLabels[concept.code] ?? concept.code;
   }
 
   directionLabel(direction: string): string {

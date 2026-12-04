@@ -20,8 +20,7 @@
         <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
         <div class="c-form-alert__content">
           <strong>No se pudo actualizar el detalle de nómina.</strong>
-          <p>Consulta nuevamente los importes antes de realizar otra corrección.</p>
-          <button mat-button type="button" (click)="retryLoad()" [disabled]="loading">Reintentar</button>
+          <p>No se pueden modificar los importes mientras el detalle no esté disponible.</p>
         </div>
       </div>
     }
@@ -58,7 +57,7 @@
 
       @if (canViewCorrectionHistory) {
         <div class="flex justify-end">
-          <button mat-stroked-button type="button" color="primary" (click)="openCorrectionHistory()">
+          <button type="button" class="btn-outline" (click)="openCorrectionHistory()">
             <mat-icon>history</mat-icon>
             Historial de correcciones
           </button>
@@ -105,7 +104,7 @@
           <p>Salario semanal registrado: {{ worker.weekly_salary | currency:'MXN':'symbol':'1.2-2' }} · Días pagados: {{ worker.paid_days }}</p>
           @if (canManageDraftLoans) {
             <div class="payroll-preview-modal__loan-toolbar">
-              <button mat-stroked-button type="button" color="primary" (click)="toggleLoanPanel()" [disabled]="loanBusy"
+              <button type="button" class="btn-outline" (click)="toggleLoanPanel()" [disabled]="loanBusy"
                 [attr.aria-expanded]="loanPanelOpen" aria-controls="draft-loan-panel">
                 <mat-icon>{{ loanPanelOpen ? 'expand_less' : 'account_balance_wallet' }}</mat-icon>
                 {{ loanPanelOpen ? 'Ocultar préstamos' : 'Gestionar descuentos de préstamos' }}
@@ -120,8 +119,7 @@
                 @if (loanLoading || loading) {
                   <p role="status">Consultando préstamos y saldos...</p>
                 } @else if (loanLoadFailed) {
-                  <p role="alert">No fue posible consultar los préstamos. No se pueden modificar descuentos hasta actualizar los saldos.</p>
-                  <button mat-stroked-button type="button" (click)="reloadDraftLoans()" [disabled]="loanBusy">Reintentar</button>
+                  <p class="payroll-preview-modal__loan-error" role="alert">No fue posible consultar los préstamos. No se pueden modificar descuentos mientras los saldos no estén disponibles.</p>
                 } @else {
                   @for (loan of loans; track loan.id) {
                     <article class="payroll-preview-modal__loan-card">
@@ -144,11 +142,11 @@
                             (input)="updateLoanAmount(loan.id, loanAmount.value)" [disabled]="loanBusy"
                             [attr.aria-invalid]="!!loanAmountError(loan)" />
                         </label>
-                        <button mat-flat-button type="button" color="primary" [disabled]="!canSaveLoan(loan)" (click)="saveLoanDeduction(loan)">
+                        <button type="button" class="btn-primary" [disabled]="!canSaveLoan(loan)" (click)="saveLoanDeduction(loan)">
                           <mat-icon>save</mat-icon> Guardar descuento
                         </button>
                         @if (hasLoanDeduction(loan)) {
-                          <button mat-stroked-button type="button" color="warn" [disabled]="loanBusy" (click)="removeLoanDeduction(loan.id)">
+                          <button type="button" class="btn-outline" [disabled]="loanBusy" (click)="removeLoanDeduction(loan.id)">
                             <mat-icon>remove_circle_outline</mat-icon> Retirar
                           </button>
                         }
@@ -164,7 +162,7 @@
                     <article class="payroll-preview-modal__loan-card">
                       <strong>Préstamo #{{ concept.source_record_id }} · Reserva existente</strong>
                       <p>Importe: {{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}. El préstamo ya no aparece como elegible; sólo se permite intentar retirar la reserva.</p>
-                      <button mat-stroked-button type="button" color="warn" [disabled]="loanBusy" (click)="removeLoanDeduction(concept.source_record_id!)">Retirar reserva</button>
+                      <button type="button" class="btn-outline" [disabled]="loanBusy" (click)="removeLoanDeduction(concept.source_record_id!)">Retirar reserva</button>
                     </article>
                   }
                 }
@@ -173,7 +171,7 @@
             }
           }
           @if (canCorrectClosedRun) {
-            <p>Las correcciones administrativas requieren un motivo y quedan registradas en el historial. Las horas extra y domingos trabajados también actualizan el gasto y el costo del proyecto; las compensaciones actualizan su registro de origen sin afectar proyectos. Los demás conceptos habilitados solo modifican la nómina.</p>
+            <p>Las correcciones administrativas requieren un motivo y quedan registradas en el historial. Las horas extra y domingos trabajados actualizan el gasto y costo del proyecto; las compensaciones actualizan su registro de origen sin afectar proyectos; los préstamos actualizan el abono y su saldo. Los demás conceptos habilitados solo modifican la nómina.</p>
           }
           <div class="payroll-preview-modal__concept-scroll">
             <table>
@@ -186,7 +184,7 @@
               <tbody>
                 @for (concept of worker.concepts; track concept.line_key) {
                   <tr>
-                    <td>{{ conceptLabel(concept.code) }}</td>
+                    <td>{{ conceptLabel(concept) }}</td>
                     <td>{{ concept.description || '—' }}</td>
                     <td>{{ directionLabel(concept.direction) }}</td>
                     <td class="payroll-preview-modal__amount">{{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}</td>
@@ -198,7 +196,7 @@
                             (click)="openCorrection(concept)">
                             <mat-icon>edit</mat-icon>
                           </button>
-                        } @else { <span title="Requiere validaciones adicionales">—</span> }
+                        } @else { <span [title]="concept.code === 'LOAN_PLANNED_DEDUCTION' ? 'Descuento sin vínculo de abono confirmado; requiere conciliación' : 'Requiere validaciones adicionales'">—</span> }
                       </td>
                     }
                   </tr>

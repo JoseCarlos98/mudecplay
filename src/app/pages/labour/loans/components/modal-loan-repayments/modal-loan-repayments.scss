@@ -247,3 +247,10 @@
     &__footer { padding-inline: 0.75rem; }
   }
 }
+
+.loan-repayments-modal {
+  &__summary-card--reserved > mat-icon { background: #fffbeb; color: #b45309; }
+  &__summary-card--available > mat-icon { background: #ecfdf5; color: #047857; }
+  &__balance-note { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+  &__balance-note p { flex: 1 1 240px; margin: 0; font-size: 0.76rem; color: #64748b; line-height: 1.5; }
+}
