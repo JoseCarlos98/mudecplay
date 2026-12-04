@@ -65,3 +65,30 @@
   .payroll-preview-modal__body { padding-inline: 0.75rem; }
   .payroll-preview-modal__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Gestión de reservas: mantiene el scroll único del modal. */
+.payroll-preview-modal {
+  &__loan-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.55rem 0 0.75rem; }
+  &__loan-panel { display: grid; gap: 0.7rem; border: 1px solid #dbe4ee; border-radius: 9px; padding: 0.8rem; margin-bottom: 0.8rem; background: #f8fafc; }
+  &__loan-panel h3, &__loan-panel p { margin: 0; }
+  &__loan-card { display: grid; gap: 0.65rem; padding: 0.75rem; border: 1px solid #dbe4ee; background: #fff; border-radius: 8px; min-width: 0; }
+  &__loan-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem; font-size: 0.84rem; }
+  &__loan-title span { font-size: 0.72rem; color: #64748b; }
+  &__loan-balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.45rem; }
+  &__loan-balances > div { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; min-width: 0; }
+  &__loan-balances span { font-size: 0.7rem; color: #64748b; }
+  &__loan-balances strong { font-size: 0.84rem; color: #0f172a; overflow-wrap: anywhere; }
+  &__loan-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+  &__loan-edit label { display: grid; gap: 0.3rem; color: #334155; font-size: 0.75rem; font-weight: 600; min-width: 0; }
+  &__loan-edit input { box-sizing: border-box; width: 150px; max-width: 100%; padding: 0.55rem; border: 1px solid #94a3b8; border-radius: 6px; background: #fff; color: #0f172a; font: inherit; font-size: 0.84rem; }
+  &__loan-edit input:focus { outline: 2px solid #0284c7; outline-offset: 1px; }
+  &__loan-edit input[aria-invalid='true'] { border-color: #b91c1c; }
+  &__loan-error { color: #b91c1c !important; font-size: 0.75rem; }
+  &__loan-success { color: #166534 !important; font-size: 0.75rem; }
+}
+@media (max-width: 600px) {
+  .payroll-preview-modal__loan-balances { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payroll-preview-modal__loan-edit { align-items: stretch; }
+  .payroll-preview-modal__loan-edit label { flex: 1 1 100%; }
+  .payroll-preview-modal__loan-edit input { width: 100%; }
+}

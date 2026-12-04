@@ -21,6 +21,7 @@ import {
   TableActionPermissions,
 } from '../../../../../shared/ui/data-table/interfaces/table-interfaces';
 import {
+  PayrollLoanForDeduction,
   PayrollPeriodDto,
   PayrollPreviewConcept,
   PayrollPreviewEmployee,
@@ -84,6 +85,14 @@ export class ModalPayrollPreview implements OnInit {
   loadFailed = false;
   correctionOpen = false;
   historyOpen = false;
+  loanPanelOpen = false;
+  loanLoading = false;
+  loanSaving = false;
+  loanLoadFailed = false;
+  loans: PayrollLoanForDeduction[] = [];
+  loanAmounts: Record<string, string> = {};
+  loanMessage = '';
+  loanError = '';
   private currentRunId: string | undefined;
 
   get period(): PayrollPeriodDto { return this.preview?.period ?? this.data.period; }
@@ -125,6 +134,13 @@ export class ModalPayrollPreview implements OnInit {
             net_value: Number(employee.net ?? 0),
           }));
           this.selected = this.employees.find(employee => employee.id === employeeId) ?? null;
+          if (this.loanPanelOpen) {
+            if (this.selected && this.canManageDraftLoans) {
+              this.fetchDraftLoans(String(preview!.run.id), this.selected.id);
+            } else {
+              this.resetLoanPanel();
+            }
+          }
         },
         error: error => {
           this.loadFailed = true;
@@ -132,6 +148,7 @@ export class ModalPayrollPreview implements OnInit {
           this.preview = null;
           this.employees = [];
           this.selected = null;
+          this.resetLoanPanel();
           console.error('No fue posible consultar el detalle de nómina:', error);
           // El interceptor existente muestra el error del backend.
         },
@@ -139,7 +156,153 @@ export class ModalPayrollPreview implements OnInit {
   }
 
   onEmployeeAction(event: DataTableActionEvent<PreviewEmployeeRow>): void {
-    if (!this.loading && !this.correctionOpen && !this.historyOpen && event.type === 'concepts') this.selected = event.row;
+    if (this.loading || this.loanLoading || this.loanSaving || this.correctionOpen || this.historyOpen || event.type !== 'concepts') return;
+    if (this.selected?.id !== event.row.id) this.resetLoanPanel();
+    this.selected = event.row;
+  }
+
+  // Las reservas sólo se editan en borradores de períodos abiertos.
+  get canManageDraftLoans(): boolean {
+    return !this.loadFailed && !this.correctionOpen && !this.historyOpen &&
+      !!this.selected && this.preview?.run.status === 'draft' && this.period.status === 'open' &&
+      (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
+  }
+
+  get loanBusy(): boolean {
+    return this.loading || this.loanLoading || this.loanSaving;
+  }
+
+  private resetLoanPanel(): void {
+    this.loanPanelOpen = false;
+    this.loanLoadFailed = false;
+    this.loans = [];
+    this.loanAmounts = {};
+    this.loanMessage = '';
+    this.loanError = '';
+  }
+
+  toggleLoanPanel(): void {
+    if (!this.canManageDraftLoans || this.loanBusy) return;
+    if (this.loanPanelOpen) {
+      this.resetLoanPanel();
+      return;
+    }
+    this.loanPanelOpen = true;
+    this.reloadDraftLoans();
+  }
+
+  reloadDraftLoans(): void {
+    const runId = this.preview?.run.id;
+    const employee = this.selected;
+    if (!runId || !employee || !this.canManageDraftLoans || !this.loanPanelOpen || this.loanBusy) return;
+    this.loanError = '';
+    this.loanMessage = '';
+    this.fetchDraftLoans(String(runId), employee.id);
+  }
+
+  private fetchDraftLoans(runId: string, employeeId: number): void {
+    this.loanLoading = true;
+    this.loanLoadFailed = false;
+    this.loans = [];
+    this.loanAmounts = {};
+    this.service.getActiveLoansForRun(runId, employeeId)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loanLoading = false; }))
+      .subscribe({
+        next: loans => {
+          this.loans = loans;
+          this.loanAmounts = Object.fromEntries(loans.map(loan => [String(loan.id), loan.current_deduction]));
+        },
+        error: error => {
+          this.loanLoadFailed = true;
+          console.error('No fue posible consultar los préstamos del borrador:', error);
+        },
+      });
+  }
+
+  private parseLoanCents(value: string): number | null {
+    const match = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(String(value ?? '').trim());
+    if (!match) return null;
+    const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+    return Number.isSafeInteger(cents) && cents <= 999_999_999_999 ? cents : null;
+  }
+
+  updateLoanAmount(loanId: string, value: string): void {
+    if (this.loanBusy) return;
+    this.loanAmounts = { ...this.loanAmounts, [loanId]: value };
+    this.loanError = '';
+    this.loanMessage = '';
+  }
+
+  loanAmountError(loan: PayrollLoanForDeduction): string {
+    const amount = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
+    const max = this.parseLoanCents(loan.max_deduction);
+    if (amount === null) return 'Ingresa un importe válido con hasta dos decimales.';
+    if (max === null) return 'No se pudo validar el máximo disponible. Actualiza los préstamos.';
+    if (amount > max) return 'El importe supera el máximo permitido para esta nómina.';
+    return '';
+  }
+
+  hasLoanDeduction(loan: PayrollLoanForDeduction): boolean {
+    return (this.parseLoanCents(loan.current_deduction) ?? 0) > 0;
+  }
+
+  canSaveLoan(loan: PayrollLoanForDeduction): boolean {
+    const amount = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
+    return this.canManageDraftLoans && this.loanPanelOpen && !this.loanBusy && !this.loanLoadFailed &&
+      !this.loanAmountError(loan) && amount !== this.parseLoanCents(loan.current_deduction);
+  }
+
+  saveLoanDeduction(loan: PayrollLoanForDeduction): void {
+    if (!this.canSaveLoan(loan)) return;
+    const cents = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
+    if (cents === null) return;
+    this.submitLoanDeduction(String(loan.id), `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`);
+  }
+
+  // Una reserva puede seguir existiendo aunque el préstamo ya no figure como elegible.
+  // En ese caso se permite solicitar su retiro, nunca aumentar su importe.
+  get unavailableLoanConcepts(): PayrollPreviewConcept[] {
+    if (!this.loanPanelOpen || this.loanBusy || this.loanLoadFailed) return [];
+    return (this.selected?.concepts ?? []).filter(concept =>
+      concept.code === 'LOAN_PLANNED_DEDUCTION' && concept.source_module === 'employee_loans' &&
+      !!concept.source_record_id && Number(concept.amount) > 0 &&
+      !this.loans.some(loan => String(loan.id) === String(concept.source_record_id)));
+  }
+
+  removeLoanDeduction(loanId: string): void {
+    const exists = this.loans.some(loan => String(loan.id) === loanId && Number(loan.current_deduction) > 0) ||
+      this.unavailableLoanConcepts.some(concept => String(concept.source_record_id) === loanId);
+    if (!exists) return;
+    this.submitLoanDeduction(loanId, '0.00');
+  }
+
+  private submitLoanDeduction(loanId: string, amount: string): void {
+    const runId = this.preview?.run.id;
+    const employee = this.selected;
+    if (!runId || !employee || !this.canManageDraftLoans || !this.loanPanelOpen || this.loanBusy || this.loanLoadFailed) return;
+    this.loanSaving = true;
+    this.loanError = '';
+    this.loanMessage = '';
+    const previousDisableClose = this.dialogRef.disableClose;
+    this.dialogRef.disableClose = true;
+    this.service.setLoanDeduction(String(runId), { employee_id: employee.id, loan_id: loanId, amount })
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => {
+        this.loanSaving = false;
+        this.dialogRef.disableClose = previousDisableClose;
+      }))
+      .subscribe({
+        next: response => {
+          this.loanMessage = response.message;
+          // El backend recalcula el borrador; volver a consultar ambos saldos y conceptos.
+          this.load(employee.id, String(runId));
+        },
+        error: error => {
+          const message = error?.error?.message;
+          this.loanError = typeof message === 'string' ? message : 'No se pudo confirmar el descuento. Se consultarán nuevamente los importes.';
+          // Una respuesta perdida no garantiza que la operación no se haya guardado.
+          this.load(employee.id, String(runId));
+        },
+      });
   }
 
   get canCorrectClosedRun(): boolean {
@@ -216,10 +379,11 @@ export class ModalPayrollPreview implements OnInit {
     OVERTIME: 'Horas extras',
     SUNDAY_WORKED: 'Domingo trabajado',
     COMPENSATION: 'Compensación',
-    LOAN_PLANNED_DEDUCTION: 'Descuento previsto de préstamo',
+    LOAN_PLANNED_DEDUCTION: 'Descuento de préstamo',
   };
 
   conceptLabel(code: string): string {
+    if (code === 'LOAN_PLANNED_DEDUCTION' && this.isProvisional) return 'Descuento reservado de préstamo';
     return this.conceptLabels[code] ?? code;
   }
 
@@ -238,6 +402,6 @@ export class ModalPayrollPreview implements OnInit {
   }
 
   close(): void {
-    if (!this.correctionOpen && !this.historyOpen) this.dialogRef.close();
+    if (!this.correctionOpen && !this.historyOpen && !this.loanSaving) this.dialogRef.close();
   }
 }

@@ -145,6 +145,11 @@ export interface PayrollLoanForDeduction {
   employee_id: number;
   principal_amount: string;
   remaining_balance: string;
+  reserved_amount: string;
+  reserved_other_runs: string;
+  available_balance: string;
+  current_deduction: string;
+  max_deduction: string;
   disbursed_on: string | null;
 }
 
@@ -159,6 +164,10 @@ export interface SetPayrollLoanDeductionResponse {
   run_id: string;
   loan_id: string;
   planned_deduction: string;
+  previous_deduction: string;
+  remaining_balance: string;
+  reserved_amount: string;
+  available_balance: string;
   message: string;
 }
 

@@ -70,7 +70,7 @@
           <mat-icon class="c-form-alert__icon">info</mat-icon>
           <div class="c-form-alert__content">
             <strong>Cálculo provisional; no representa un pago.</strong>
-            <p>Puedes revisar los conceptos y advertencias. No autorizaremos ni cerraremos desde esta vista.</p>
+            <p>Los descuentos de préstamos reservan saldo disponible sin generar abonos definitivos. Puedes gestionarlos al seleccionar un empleado. La autorización y el cierre se realizan fuera de esta vista.</p>
           </div>
         </div>
       }
@@ -103,6 +103,75 @@
         <section class="payroll-preview-modal__concepts">
           <h3>{{ worker.employee_name }} · Conceptos</h3>
           <p>Salario semanal registrado: {{ worker.weekly_salary | currency:'MXN':'symbol':'1.2-2' }} · Días pagados: {{ worker.paid_days }}</p>
+          @if (canManageDraftLoans) {
+            <div class="payroll-preview-modal__loan-toolbar">
+              <button mat-stroked-button type="button" color="primary" (click)="toggleLoanPanel()" [disabled]="loanBusy"
+                [attr.aria-expanded]="loanPanelOpen" aria-controls="draft-loan-panel">
+                <mat-icon>{{ loanPanelOpen ? 'expand_less' : 'account_balance_wallet' }}</mat-icon>
+                {{ loanPanelOpen ? 'Ocultar préstamos' : 'Gestionar descuentos de préstamos' }}
+              </button>
+            </div>
+            @if (loanPanelOpen) {
+              <section id="draft-loan-panel" class="payroll-preview-modal__loan-panel" aria-label="Descuentos de préstamos del empleado">
+                <h3>Préstamos de {{ worker.employee_name }}</h3>
+                <p>El saldo disponible excluye todas las reservas. El máximo para esta nómina incluye el descuento que ya tiene reservado. Guardar sustituye el importe anterior; retirar libera la reserva.</p>
+                @if (loanMessage) { <p class="payroll-preview-modal__loan-success" role="status">{{ loanMessage }}</p> }
+                @if (loanError) { <p class="payroll-preview-modal__loan-error" role="alert">{{ loanError }}</p> }
+                @if (loanLoading || loading) {
+                  <p role="status">Consultando préstamos y saldos...</p>
+                } @else if (loanLoadFailed) {
+                  <p role="alert">No fue posible consultar los préstamos. No se pueden modificar descuentos hasta actualizar los saldos.</p>
+                  <button mat-stroked-button type="button" (click)="reloadDraftLoans()" [disabled]="loanBusy">Reintentar</button>
+                } @else {
+                  @for (loan of loans; track loan.id) {
+                    <article class="payroll-preview-modal__loan-card">
+                      <div class="payroll-preview-modal__loan-title">
+                        <strong>Préstamo #{{ loan.id }}</strong>
+                        <span>Entrega: {{ loan.disbursed_on ? (loan.disbursed_on | date:'dd/MM/yyyy':'UTC') : '—' }} · Principal: {{ loan.principal_amount | currency:'MXN':'symbol':'1.2-2' }}</span>
+                      </div>
+                      <div class="payroll-preview-modal__loan-balances">
+                        <div><span>Saldo real</span><strong>{{ loan.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Reservado total</span><strong>{{ loan.reserved_amount | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Saldo disponible</span><strong>{{ loan.available_balance | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Reservado en esta nómina</span><strong>{{ loan.current_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Reservado en otras nóminas</span><strong>{{ loan.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Máximo para esta nómina</span><strong>{{ loan.max_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                      </div>
+                      <div class="payroll-preview-modal__loan-edit">
+                        <label [attr.for]="'payroll-loan-amount-' + loan.id">Descuento (MXN)
+                          <input #loanAmount type="text" inputmode="decimal" autocomplete="off" maxlength="13"
+                            [id]="'payroll-loan-amount-' + loan.id" [value]="loanAmounts[loan.id] ?? ''"
+                            (input)="updateLoanAmount(loan.id, loanAmount.value)" [disabled]="loanBusy"
+                            [attr.aria-invalid]="!!loanAmountError(loan)" />
+                        </label>
+                        <button mat-flat-button type="button" color="primary" [disabled]="!canSaveLoan(loan)" (click)="saveLoanDeduction(loan)">
+                          <mat-icon>save</mat-icon> Guardar descuento
+                        </button>
+                        @if (hasLoanDeduction(loan)) {
+                          <button mat-stroked-button type="button" color="warn" [disabled]="loanBusy" (click)="removeLoanDeduction(loan.id)">
+                            <mat-icon>remove_circle_outline</mat-icon> Retirar
+                          </button>
+                        }
+                      </div>
+                      @if (loanAmountError(loan); as amountError) {
+                        <p class="payroll-preview-modal__loan-error" role="status">{{ amountError }}</p>
+                      }
+                    </article>
+                  } @empty {
+                    <p>No hay préstamos activos elegibles para este trabajador en la semana seleccionada.</p>
+                  }
+                  @for (concept of unavailableLoanConcepts; track concept.line_key) {
+                    <article class="payroll-preview-modal__loan-card">
+                      <strong>Préstamo #{{ concept.source_record_id }} · Reserva existente</strong>
+                      <p>Importe: {{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}. El préstamo ya no aparece como elegible; sólo se permite intentar retirar la reserva.</p>
+                      <button mat-stroked-button type="button" color="warn" [disabled]="loanBusy" (click)="removeLoanDeduction(concept.source_record_id!)">Retirar reserva</button>
+                    </article>
+                  }
+                }
+                @if (loanSaving) { <p role="status">Guardando descuento...</p> }
+              </section>
+            }
+          }
           @if (canCorrectClosedRun) {
             <p>Las correcciones administrativas requieren un motivo y quedan registradas en el historial. Las horas extra y domingos trabajados también actualizan el gasto y el costo del proyecto; las compensaciones actualizan su registro de origen sin afectar proyectos. Los demás conceptos habilitados solo modifican la nómina.</p>
           }

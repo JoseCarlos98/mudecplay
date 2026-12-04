@@ -84,7 +84,7 @@ export class PayrollService {
     );
   }
 
-  /** Actualiza una propuesta del borrador; NO genera abono ni pago. */
+  /** Sustituye o retira una reserva del borrador; no genera un abono definitivo ni pago. */
   setLoanDeduction(
     runId: string,
     dto: SetPayrollLoanDeductionDto,
@@ -95,7 +95,7 @@ export class PayrollService {
     );
   }
 
-  /** Autoriza el borrador revisado; NO cierra el período ni genera pagos. */
+  /** Autoriza y cierra el borrador en una transacción; aplica abonos de préstamos sin movimientos bancarios. */
   approveRun(
     runId: string,
     dto: ApprovePayrollRunDto,
