@@ -75,6 +75,11 @@ export class ModalPayrollCorrectionHistory implements OnInit {
     return this.data.employees.find(employee => employee.id === id)?.name || `Empleado #${id}`;
   }
 
+  operationLabel(row: PayrollCorrectionHistoryItem): string {
+    const operation = row.operation ?? row.after.operation;
+    return operation === 'add' ? 'Incorporación' : operation === 'remove' ? 'Retiro' : 'Corrección';
+  }
+
   conceptLabel(code: string): string { return this.labels[code] ?? code; }
 
   conceptDescription(row: PayrollCorrectionHistoryItem): string {
@@ -86,12 +91,12 @@ export class ModalPayrollCorrectionHistory implements OnInit {
 
   loanChanges(snapshot: PayrollCorrectionSnapshot): PayrollLoanSourceChanges | null {
     const changes = snapshot.source_changes;
-    return snapshot.concept_code === 'LOAN_PLANNED_DEDUCTION' && changes && 'loan_id' in changes
+    return snapshot.concept_code === 'LOAN_PLANNED_DEDUCTION' && changes && 'loan_id' in changes && 'repayment_status' in changes
       ? changes : null;
   }
 
   repaymentStatusLabel(status: PayrollLoanSourceChanges['repayment_status']): string {
-    return status === 'applied' ? 'Aplicado' : 'Revertido';
+    return status === 'applied' ? 'Aplicado' : status === 'reversed' ? 'Revertido' : 'Sin abono';
   }
 
   loanStatusLabel(status: PayrollLoanSourceChanges['loan_status']): string {

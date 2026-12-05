@@ -171,6 +171,9 @@
             }
           }
           @if (canCorrectClosedRun) {
+            <div class="flex justify-end">
+              <button type="button" class="btn-primary" (click)="openAddConcept()"><mat-icon>add</mat-icon> Agregar concepto</button>
+            </div>
             <p>Las correcciones administrativas requieren un motivo y quedan registradas en el historial. Las horas extra y domingos trabajados actualizan el gasto y costo del proyecto; las compensaciones actualizan su registro de origen sin afectar proyectos; los préstamos actualizan el abono y su saldo. Los demás conceptos habilitados solo modifican la nómina.</p>
           }
           <div class="payroll-preview-modal__concept-scroll">
@@ -184,7 +187,7 @@
               <tbody>
                 @for (concept of worker.concepts; track concept.line_key) {
                   <tr>
-                    <td>{{ conceptLabel(concept) }}</td>
+                    <td>{{ conceptLabel(concept) }} @if (concept.is_removed) { <small class="payroll-preview-modal__removed">Retirado</small> }</td>
                     <td>{{ concept.description || '—' }}</td>
                     <td>{{ directionLabel(concept.direction) }}</td>
                     <td class="payroll-preview-modal__amount">{{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}</td>
@@ -196,7 +199,10 @@
                             (click)="openCorrection(concept)">
                             <mat-icon>edit</mat-icon>
                           </button>
-                        } @else { <span [title]="concept.code === 'LOAN_PLANNED_DEDUCTION' ? 'Descuento sin vínculo de abono confirmado; requiere conciliación' : 'Requiere validaciones adicionales'">—</span> }
+                        } @else if (!concept.is_removed) { <span [title]="concept.code === 'LOAN_PLANNED_DEDUCTION' ? 'Descuento sin vínculo de abono confirmado; requiere conciliación' : 'Requiere validaciones adicionales'">—</span> }
+                        @if (canRemoveConcept(concept)) {
+                          <button mat-icon-button type="button" title="Retirar concepto" aria-label="Retirar concepto" (click)="openRemoveConcept(concept)"><mat-icon>remove_circle_outline</mat-icon></button>
+                        }
                       </td>
                     }
                   </tr>

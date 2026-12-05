@@ -1,0 +1,50 @@
+<div class="c-modal concept-change">
+  <app-module-header [title]="removing ? 'Retirar concepto' : 'Agregar concepto'" [config]="headerConfig" (action)="onAction($event)"></app-module-header>
+  <div class="concept-change__body">
+    <section class="concept-change__identity"><mat-icon>lock</mat-icon><div><small>Nómina #{{ data.runId }} · Cerrada</small><strong>{{ data.employee.name }}</strong></div></section>
+    @if (!allowed) { <p role="alert">No tienes permiso o el concepto no puede retirarse.</p> }
+    @else if (!loading && !loadFailed) {
+      @if (removing) {
+        <section class="concept-change__identity"><div><small>Concepto a retirar</small><strong>{{ label(concept?.code || '') }} · {{ concept?.amount | currency:'MXN':'symbol':'1.2-2' }}</strong><p>{{ concept?.description }}</p></div></section>
+      } @else {
+        @if (warnings.length) { <div class="c-form-alert c-form-alert--warning"><mat-icon>warning_amber</mat-icon><div>@for (warning of warnings; track $index) { <p>{{ warning }}</p> }</div></div> }
+        @if (!candidates.length) { <p>No hay registros de origen elegibles para agregar. Registra y autoriza el concepto en su módulo de origen cuando corresponda.</p> }
+        <label class="concept-change__field">Tipo de concepto
+          <select [ngModel]="code" (ngModelChange)="changeType($event)" [disabled]="saving || writeFailed">
+            <option value="">Selecciona el concepto</option>
+            @for (type of types; track type.code) { <option [value]="type.code" [disabled]="count(type.code) === 0">{{ type.label }} ({{ count(type.code) }})</option> }
+          </select>
+        </label>
+        @if (code) {
+          <label class="concept-change__field">Registro de origen
+            <select [ngModel]="selectedKey" (ngModelChange)="changeCandidate($event)" [disabled]="saving || writeFailed">
+              <option value="">Selecciona el registro</option>
+              @for (item of filtered; track key(item)) { <option [value]="key(item)">{{ item.source_date || '' }} {{ item.description }}{{ item.amount ? ' · $' + item.amount : '' }}</option> }
+            </select>
+          </label>
+          @if (selected; as item) {
+            <p class="concept-change__description">{{ item.description }} @if (item.source_record_id) { · Origen #{{ item.source_record_id }} }</p>
+            <label class="concept-change__field">Importe {{ isLoan ? 'del descuento' : 'del registro' }} (MXN)
+              <input type="text" inputmode="decimal" maxlength="15" [(ngModel)]="amount" [readonly]="!isLoan" [disabled]="saving || writeFailed" (ngModelChange)="confirmed = false" />
+            </label>
+            @if (isLoan) { <small>Máximo disponible: {{ item.max_amount | currency:'MXN':'symbol':'1.2-2' }}</small> }
+          }
+        }
+      }
+      @if (removing || selected) {
+        <div class="c-form-alert c-form-alert--warning" role="note"><mat-icon>warning_amber</mat-icon><div><strong>{{ removing ? 'Retiro administrativo' : 'Incorporación administrativa' }}</strong><p>{{ impact }}</p><p>La autorización original y el historial se conservan. No se generan pagos bancarios. Verifica cualquier pago externo.</p></div></div>
+        <label class="concept-change__field">Motivo obligatorio
+          <textarea rows="3" maxlength="500" [(ngModel)]="reason" [disabled]="saving || writeFailed" (ngModelChange)="confirmed = false" placeholder="Explica el motivo de esta operación."></textarea>
+          <small>{{ reason.length }}/500</small>
+        </label>
+        @if (projection; as totals) {
+          <section class="concept-change__metrics"><div><small>Ingresos</small><strong>{{ totals.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Descuentos</small><strong>{{ totals.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Neto anterior</small><strong>{{ data.employee.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Neto estimado</small><strong>{{ totals.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div></section>
+        } @else { <p role="status">Verifica el importe, el límite disponible y que el neto no resulte negativo.</p> }
+        <label class="concept-change__confirm"><input type="checkbox" [(ngModel)]="confirmed" [disabled]="saving || writeFailed" /> Confirmo el alcance y el impacto de esta operación.</label>
+      }
+    }
+    @if (errorMessage) { <p class="concept-change__error" role="alert">{{ errorMessage }}</p> }
+  </div>
+  <div class="concept-change__footer"><app-btns-section type="save" cancelLabel="Volver" [saveLabel]="removing ? 'Confirmar retiro' : 'Agregar concepto'" [cancelDisabled]="saving" [saveDisabled]="!canSave" (action)="onAction($event)"></app-btns-section></div>
+  <app-loading-overlay [visible]="loading || saving" [fullscreen]="false" [text]="saving ? 'Registrando operación...' : 'Consultando conceptos disponibles...'"></app-loading-overlay>
+</div>

@@ -38,6 +38,8 @@ import {
 
 import { ModalPayrollCorrectionHistory, PayrollCorrectionHistoryDialogData } from '../modal-payroll-correction-history/modal-payroll-correction-history';
 
+import { ModalPayrollConceptChange, PayrollConceptChangeData } from '../modal-payroll-concept-change/modal-payroll-concept-change';
+
 interface PreviewEmployeeRow extends PayrollPreviewEmployee {
   employee_name: string;
   paid_days_value: number;
@@ -314,6 +316,26 @@ export class ModalPayrollPreview implements OnInit {
   canCorrectConcept(concept: PayrollPreviewConcept): boolean {
     if (!this.canCorrectClosedRun) return false;
     return getPayrollCorrectionScope(concept) !== null;
+  }
+
+  canRemoveConcept(concept: PayrollPreviewConcept): boolean {
+    return this.canCorrectConcept(concept) && concept.code !== 'WEEK_BASE' && !concept.is_removed && Number(concept.amount) > 0;
+  }
+
+  openAddConcept(): void { this.openConceptChange(); }
+  openRemoveConcept(concept: PayrollPreviewConcept): void {
+    if (this.canRemoveConcept(concept)) this.openConceptChange(concept);
+  }
+  private openConceptChange(concept?: PayrollPreviewConcept): void {
+    const employee = this.selected;
+    const run = this.preview?.run;
+    if (!employee || !run || !this.canCorrectClosedRun ||
+        (concept && !employee.concepts.some(line => line.line_key === concept.line_key))) return;
+    const data: PayrollConceptChangeData = { runId: String(run.id), employee, mode: concept ? 'remove' : 'add', concept };
+    this.correctionOpen = true;
+    this.dialogs.open(ModalPayrollConceptChange, data, 'medium').afterClosed()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => { this.correctionOpen = false; this.load(employee.id, String(run.id)); });
   }
 
   openCorrection(concept: PayrollPreviewConcept): void {

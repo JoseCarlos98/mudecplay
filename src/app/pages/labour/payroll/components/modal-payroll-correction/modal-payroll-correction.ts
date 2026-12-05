@@ -48,6 +48,7 @@ const EDITABLE_CONCEPTS: Readonly<Record<string, {
 
 /** Regla compartida entre el detalle y el modal; el backend conserva la autoridad final. */
 export function getPayrollCorrectionScope(concept: PayrollPreviewConcept): PayrollCorrectionScope | null {
+  if (concept.is_removed && concept.code !== 'LOAN_PLANNED_DEDUCTION') return null;
   if (!Object.prototype.hasOwnProperty.call(EDITABLE_CONCEPTS, concept.code)) return null;
   const rule = EDITABLE_CONCEPTS[concept.code];
   if (!rule || rule.direction !== concept.direction) return null;
@@ -100,6 +101,7 @@ export class ModalPayrollCorrection {
   });
 
   saving = false;
+  writeFailed = false;
   errorMessage = '';
   private lastRequest: CorrectPayrollConceptDto | null = null;
 
@@ -160,7 +162,7 @@ export class ModalPayrollCorrection {
   }
 
   get canSave(): boolean {
-    return !this.saving && this.isAllowed && this.form.valid &&
+    return !this.saving && !this.writeFailed && this.isAllowed && this.form.valid &&
       this.oldAmount !== null && this.newAmount !== null &&
       this.oldAmount !== this.newAmount && !this.linkedAmountInvalid && this.projection !== null;
   }
@@ -206,6 +208,8 @@ export class ModalPayrollCorrection {
     this.lastRequest = dto;
     this.errorMessage = '';
     this.saving = true;
+    const previousDisableClose = this.dialogRef.disableClose;
+    this.dialogRef.disableClose = true;
     this.form.disable({ emitEvent: false });
 
     this.service.correctConcept(this.data.runId, dto).pipe(
@@ -213,17 +217,19 @@ export class ModalPayrollCorrection {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.saving = false;
+        this.dialogRef.disableClose = previousDisableClose;
         this.form.enable({ emitEvent: false });
       }),
     ).subscribe({
       next: response => this.dialogRef.close({ run_id: response.run_id, employee_id: response.employee_id }),
       error: (error: HttpErrorResponse) => {
+        this.writeFailed = true;
         console.error('No se pudo corregir el concepto de nómina:', error);
         const detail = error.error?.message;
         if (error.status === 409) {
           this.errorMessage = typeof detail === 'string' ? detail : 'Conflicto al corregir. Vuelve al detalle para consultar los importes vigentes.';
         } else if (error.status === 0 || error.status >= 500) {
-          this.errorMessage = 'No se pudo confirmar el resultado. Puedes reintentar sin cambiar los datos; al volver al detalle se deberá actualizar la nómina.';
+          this.errorMessage = 'No se pudo confirmar el resultado. Cierra este formulario para consultar el estado actual antes de hacer otro cambio.';
         } else {
           this.errorMessage = typeof detail === 'string' ? detail : 'No se pudo registrar la corrección.';
         }

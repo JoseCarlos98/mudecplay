@@ -22,6 +22,9 @@ import {
   CorrectPayrollConceptDto,
   CorrectPayrollConceptResponse,
   PayrollCorrectionHistoryItem,
+  PayrollClosedConceptCandidates,
+  AddClosedPayrollConceptDto,
+  RemoveClosedPayrollConceptDto,
 } from '../interfaces/payroll-interfaces';
 
 @Injectable({ providedIn: 'root' })
@@ -132,6 +135,19 @@ export class PayrollService {
       `${this.url}/runs/${encodeURIComponent(runId)}/correct-concept`,
       dto,
     );
+  }
+
+  getClosedConceptCandidates(runId: string, employeeId: number): Observable<PayrollClosedConceptCandidates> {
+    const params = new HttpParams().set('employee_id', String(employeeId));
+    return this.http.get<PayrollClosedConceptCandidates>(`${this.url}/runs/${encodeURIComponent(runId)}/concept-candidates`, { params });
+  }
+
+  addClosedConcept(runId: string, dto: AddClosedPayrollConceptDto): Observable<CorrectPayrollConceptResponse> {
+    return this.http.post<CorrectPayrollConceptResponse>(`${this.url}/runs/${encodeURIComponent(runId)}/add-concept`, dto);
+  }
+
+  removeClosedConcept(runId: string, dto: RemoveClosedPayrollConceptDto): Observable<CorrectPayrollConceptResponse> {
+    return this.http.patch<CorrectPayrollConceptResponse>(`${this.url}/runs/${encodeURIComponent(runId)}/remove-concept`, dto);
   }
 
   /** Consulta el historial de correcciones administrativas. */

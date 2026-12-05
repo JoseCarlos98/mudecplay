@@ -136,6 +136,7 @@ export interface PayrollPreviewConcept {
   description: string | null;
   quantity: number | string | null;
   line_key: string;
+  is_removed?: boolean;
   loan_is_provisional?: boolean | null;
   loan_repayment_id?: string | null;
 }
@@ -253,18 +254,18 @@ export interface PayrollCompensationSourceChanges {
   compensation_amount: string;
   employee_id: number;
   effective_date: string;
-  status: 'approved';
+  status: 'approved' | 'cancelled';
   updated_by_user_id: number | null;
 }
 
 export interface PayrollLoanSourceChanges {
   loan_id: string;
   employee_id: number;
-  repayment_id: string;
+  repayment_id: string | null;
   source_reference: string;
   repayment_amount: string;
-  repayment_status: 'applied' | 'reversed';
-  applied_on: string;
+  repayment_status: 'applied' | 'reversed' | 'none';
+  applied_on: string | null;
   reversed_at: string | null;
   reversed_by_user_id: number | null;
   reversal_reason: string | null;
@@ -294,13 +295,15 @@ export interface CorrectPayrollConceptDto {
 export interface PayrollCorrectionSnapshot {
   employee_id: number;
   result_id: string;
-  line_id: string;
+  line_id: string | null;
   line_key: string;
   concept_code: string;
   amount: string;
   earnings: string;
   deductions: string;
   net: string;
+  operation?: PayrollConceptOperation;
+  paid_days?: string | number;
   correction_scope?: PayrollCorrectionScope;
   source_changes?: PayrollCorrectionSourceChanges | null;
 }
@@ -321,6 +324,7 @@ export interface CorrectPayrollConceptResponse
 }
 
 export interface PayrollCorrectionHistoryItem {
+  operation?: PayrollConceptOperation;
   id: string;
   run_id: string;
   reason: string;
@@ -328,4 +332,35 @@ export interface PayrollCorrectionHistoryItem {
   after: PayrollCorrectionResult;
   performed_by_user_id: number;
   created_at: string;
+}
+
+export type PayrollConceptOperation = 'add' | 'update' | 'remove';
+export type PayrollAddConceptCode = 'COMPENSATION' | 'OVERTIME' | 'SUNDAY_WORKED' | 'LOAN_PLANNED_DEDUCTION' | 'TARDINESS_DEDUCTION' | 'ABSENCE_DEDUCTION';
+export interface PayrollClosedConceptCandidate {
+  concept_code: PayrollAddConceptCode;
+  source_record_id: string | null;
+  description: string;
+  source_date: string | null;
+  amount: string | null;
+  max_amount: string | null;
+}
+export interface PayrollClosedConceptCandidates {
+  candidates: PayrollClosedConceptCandidate[];
+  warnings: string[];
+}
+export interface AddClosedPayrollConceptDto {
+  employee_id: number;
+  concept_code: PayrollAddConceptCode;
+  source_record_id?: string;
+  amount: string;
+  reason: string;
+  request_id: string;
+}
+export interface RemoveClosedPayrollConceptDto {
+  employee_id: number;
+  line_key: string;
+  expected_amount: string;
+  correction_scope: PayrollCorrectionScope;
+  reason: string;
+  request_id: string;
 }

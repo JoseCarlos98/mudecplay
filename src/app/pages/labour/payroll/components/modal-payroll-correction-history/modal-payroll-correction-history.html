@@ -13,20 +13,14 @@
     </section>
 
     @if (loadFailed) {
-      <!-- <div class="c-form-alert c-form-alert--warning" role="alert">
-        <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
-        <div class="c-form-alert__content">
-          <strong>No fue posible consultar el historial.</strong>
-          <button mat-button type="button" (click)="load()">Reintentar</button>
-        </div>
-      </div> -->
+      <p role="alert">No fue posible consultar el historial de correcciones.</p>
     } @else if (!loading) {
       <p class="history-count">{{ rows.length }} {{ rows.length === 1 ? 'corrección registrada' : 'correcciones registradas' }}</p>
       @for (row of rows; track row.id) {
         <article class="history-item">
           <header class="history-item__header">
             <div>
-              <span>Corrección #{{ row.id }} · {{ row.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+              <span>{{ operationLabel(row) }} #{{ row.id }} · {{ row.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
               <h3>{{ employeeName(row.after.employee_id) }}</h3>
               <strong>{{ conceptLabel(row.after.concept_code) }}</strong>
               <p>{{ conceptDescription(row) }}</p>
@@ -38,11 +32,12 @@
           </header>
           <div class="history-table-wrap">
             <table aria-label="Importes antes y después de la corrección">
-              <thead><tr><th>Importe</th><th>Anterior</th><th>Corregido</th></tr></thead>
+              <thead><tr><th>Importe</th><th>Anterior</th><th>Posterior</th></tr></thead>
               <tbody>
                 <tr><th>Concepto</th><td>{{ row.before.amount | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.amount | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
                 <tr><th>Ingresos</th><td>{{ row.before.earnings | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.earnings | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
                 <tr><th>Descuentos</th><td>{{ row.before.deductions | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.deductions | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                @if (row.before.paid_days != null && row.after.paid_days != null) { <tr><th>Días pagados</th><td>{{ row.before.paid_days }}</td><td>{{ row.after.paid_days }}</td></tr> }
                 <tr class="history-net"><th>Neto</th><td>{{ row.before.net | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.net | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
               </tbody>
             </table>
@@ -54,7 +49,7 @@
                 <p>Préstamo #{{ loanAfter.loan_id }} · Abono #{{ loanAfter.repayment_id }} · {{ loanAfter.source_reference }}</p>
                 <div class="history-table-wrap">
                   <table aria-label="Saldos históricos del préstamo antes y después">
-                    <thead><tr><th>Concepto</th><th>Anterior</th><th>Corregido</th></tr></thead>
+                    <thead><tr><th>Concepto</th><th>Anterior</th><th>Posterior</th></tr></thead>
                     <tbody>
                       <tr><th>Abono efectivo</th><td>{{ (loanBefore.repayment_status === 'applied' ? loanBefore.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ (loanAfter.repayment_status === 'applied' ? loanAfter.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
                       <tr><th>Estado del abono</th><td>{{ repaymentStatusLabel(loanBefore.repayment_status) }}</td><td>{{ repaymentStatusLabel(loanAfter.repayment_status) }}</td></tr>
