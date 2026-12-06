@@ -2,14 +2,17 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { finalize, take } from 'rxjs';
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { BtnsSection } from '../../../../../shared/ui/btns-section/btns-section';
 import { LoadingOverlay } from '../../../../../shared/ui/loading-overlay/loading-overlay';
+import { InputSelect, SelectCatalogOption } from '../../../../../shared/ui/input-select/input-select';
+import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { AuthService } from '../../../../../auth/services/auth.service';
 import { PayrollService } from '../../services/payroll.service';
 import { PayrollAddConceptCode, PayrollClosedConceptCandidate, PayrollPreviewConcept, PayrollPreviewEmployee } from '../../interfaces/payroll-interfaces';
@@ -33,7 +36,7 @@ function money(value: number): string { return `${Math.floor(value / 100)}.${Str
 
 @Component({
   selector: 'app-modal-payroll-concept-change', standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ModuleHeader, BtnsSection, LoadingOverlay],
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule, MatCheckboxModule, ModuleHeader, BtnsSection, LoadingOverlay, InputSelect, InputField],
   templateUrl: './modal-payroll-concept-change.html', styleUrl: './modal-payroll-concept-change.scss',
 })
 export class ModalPayrollConceptChange implements OnInit {
@@ -42,15 +45,25 @@ export class ModalPayrollConceptChange implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly dialogRef = inject(MatDialogRef<ModalPayrollConceptChange>);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly fb = inject(FormBuilder);
   readonly headerConfig: ModuleHeaderConfig = { modal: true };
   readonly types = (Object.keys(LABELS) as PayrollAddConceptCode[]).map(code => ({ code, label: LABELS[code] }));
   candidates: PayrollClosedConceptCandidate[] = [];
   warnings: string[] = [];
-  code: PayrollAddConceptCode | '' = '';
-  selectedKey = '';
-  amount = '';
-  reason = '';
-  confirmed = false;
+  readonly form = this.fb.group({
+    code: this.fb.nonNullable.control<PayrollAddConceptCode | ''>(''),
+    selectedKey: this.fb.nonNullable.control(''),
+    amount: this.fb.control<number | null>(null),
+    reason: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)]),
+    confirmed: this.fb.nonNullable.control(false, Validators.requiredTrue),
+  });
+  typeOptions: SelectCatalogOption[] = [];
+  candidateOptions: SelectCatalogOption[] = [];
+  get code(): PayrollAddConceptCode | '' { return this.form.controls.code.value || ''; }
+  get selectedKey(): string { return String(this.form.controls.selectedKey.value ?? ''); }
+  get amount(): string { return this.isLoan ? String(this.form.controls.amount.value ?? '') : String(this.selected?.amount ?? ''); }
+  get reason(): string { return String(this.form.controls.reason.value ?? ''); }
+  get confirmed(): boolean { return this.form.controls.confirmed.value === true; }
   loading = false;
   saving = false;
   loadFailed = false;
@@ -70,15 +83,33 @@ export class ModalPayrollConceptChange implements OnInit {
   get allowed(): boolean { return this.auth.hasRole('ADMIN_GENERAL') && (!this.removing || this.validRemoval); }
   ngOnInit(): void {
     if (!this.allowed) { this.loadFailed = true; return; }
+    const resetConfirmation = () => this.form.controls.confirmed.setValue(false, { emitEvent: false });
+    this.form.controls.code.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.form.controls.selectedKey.reset('', { emitEvent: false });
+      this.form.controls.amount.reset(null, { emitEvent: false });
+      this.candidateOptions = this.filtered.map(item => ({
+        id: this.key(item),
+        name: [item.source_date, item.description, item.amount ? '$' + item.amount : null].filter(Boolean).join(' · '),
+      }));
+      resetConfirmation();
+    });
+    this.form.controls.selectedKey.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.form.controls.amount.reset(null, { emitEvent: false });
+      resetConfirmation();
+    });
+    this.form.controls.amount.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(resetConfirmation);
+    this.form.controls.reason.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(resetConfirmation);
     if (this.removing) return;
     this.loading = true;
     this.service.getClosedConceptCandidates(this.data.runId, this.data.employee.id)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loading = false; }))
-      .subscribe({ next: response => { this.candidates = response.candidates; this.warnings = response.warnings; },
+      .subscribe({ next: response => {
+          this.candidates = response.candidates;
+          this.warnings = response.warnings;
+          this.typeOptions = this.types.map(type => ({ id: type.code, name: `${type.label} (${this.count(type.code)})` }));
+        },
         error: () => { this.loadFailed = true; this.errorMessage = 'No fue posible consultar los registros disponibles. Cierra el formulario para actualizar el detalle.'; } });
   }
-  changeType(code: PayrollAddConceptCode | ''): void { this.code = code; this.selectedKey = ''; this.amount = ''; this.confirmed = false; }
-  changeCandidate(key: string): void { this.selectedKey = key; this.amount = this.selected?.amount ?? ''; this.confirmed = false; }
   get projection(): { earnings: number; deductions: number; net: number } | null {
     const employee = this.data.employee;
     const e = cents(employee.earnings), d = cents(employee.deductions), n = cents(employee.net);
@@ -116,6 +147,7 @@ export class ModalPayrollConceptChange implements OnInit {
       : !this.removing && selected ? this.service.addClosedConcept(this.data.runId, { ...common, concept_code: selected.concept_code, ...(selected.source_record_id ? { source_record_id: selected.source_record_id } : {}), amount: money(value) }) : null;
     if (!request) return;
     this.saving = true;
+    this.form.disable({ emitEvent: false });
     const priorDisable = this.dialogRef.disableClose;
     this.dialogRef.disableClose = true;
     request.pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.saving = false; this.dialogRef.disableClose = priorDisable; }))

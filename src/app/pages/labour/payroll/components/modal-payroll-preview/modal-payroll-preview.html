@@ -5,7 +5,7 @@
     (action)="onHeaderAction($event)">
   </app-module-header>
 
-  <div class="payroll-preview-modal__body">
+  <div #previewBody class="payroll-preview-modal__body">
     <section class="payroll-preview-modal__identity">
       <mat-icon>receipt_long</mat-icon>
       <div>
@@ -99,7 +99,7 @@
       </section>
 
       @if (selected; as worker) {
-        <section class="payroll-preview-modal__concepts">
+        <section #employeeConcepts class="payroll-preview-modal__concepts">
           <h3>{{ worker.employee_name }} · Conceptos</h3>
           <p>Salario semanal registrado: {{ worker.weekly_salary | currency:'MXN':'symbol':'1.2-2' }} · Días pagados: {{ worker.paid_days }}</p>
           @if (canManageDraftLoans) {
@@ -232,9 +232,11 @@
     </app-btns-section>
   </div>
 
-  <app-loading-overlay
-    [visible]="loading"
-    [fullscreen]="false"
-    text="Consultando detalle de nómina...">
-  </app-loading-overlay>
+  @if (loading) {
+    <app-loading-overlay
+      [visible]="loading"
+      [fullscreen]="false"
+      text="Consultando detalle de nómina...">
+    </app-loading-overlay>
+  }
 </div>

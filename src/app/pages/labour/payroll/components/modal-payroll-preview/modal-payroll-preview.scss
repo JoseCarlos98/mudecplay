@@ -2,22 +2,25 @@
 
 .payroll-preview-modal {
   position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
-  max-height: 90dvh;
-  overflow: hidden;
 
-  // Único scroll vertical del modal: cabecera y pie permanecen fijos.
+  // Único scroll vertical: los bloques conservan su altura natural.
   &__body {
+    flex: 1 1 auto;
     min-height: 0;
+    min-width: 0;
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
     padding: 0.8rem 1rem 1rem;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.85rem;
-    align-content: start;
+
+    > * { flex-shrink: 0; }
+    &::-webkit-scrollbar { width: 6px; }
+    &::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    &::-webkit-scrollbar-track { background: transparent; }
   }
   &__identity { display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.8rem; border: 1px solid #dbe4ee; border-radius: 10px; background: #f8fafc; }
   &__identity > mat-icon { color: #0284c7; padding: 0.25rem; box-sizing: content-box; border-radius: 6px; background: #e0f2fe; }
@@ -61,7 +64,6 @@
 }
 
 @media (max-width: 600px) {
-  .payroll-preview-modal { max-height: 94dvh; }
   .payroll-preview-modal__body { padding-inline: 0.75rem; }
   .payroll-preview-modal__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -94,3 +96,29 @@
 }
 
 .payroll-preview-modal__removed { display: block; color: #64748b; font-size: 11px; font-weight: 600; }
+
+// El contenedor compartido c-modal no debe determinar el scroll de este detalle.
+.c-modal.payroll-preview-modal {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  max-height: min(90dvh, calc(100dvh - 48px));
+  overflow: hidden;
+
+  > app-module-header,
+  > .payroll-preview-modal__footer { flex: 0 0 auto; }
+
+  > app-loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+  }
+}
+
+@media (max-width: 600px) {
+  .c-modal.payroll-preview-modal {
+    max-height: min(94dvh, calc(100dvh - 32px));
+  }
+}

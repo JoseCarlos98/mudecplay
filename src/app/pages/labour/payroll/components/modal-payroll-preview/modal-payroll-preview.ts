@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -64,6 +64,12 @@ export class ModalPayrollPreview implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly dialogs = inject(DialogService);
+  private readonly injector = inject(Injector);
+
+  @ViewChild('previewBody', { read: ElementRef })
+  private previewBody?: ElementRef<HTMLDivElement>;
+  @ViewChild('employeeConcepts', { read: ElementRef })
+  private employeeConcepts?: ElementRef<HTMLElement>;
 
   readonly headerConfig = HEADER_CONFIG;
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
@@ -161,6 +167,17 @@ export class ModalPayrollPreview implements OnInit {
     if (this.loading || this.loanLoading || this.loanSaving || this.correctionOpen || this.historyOpen || event.type !== 'concepts') return;
     if (this.selected?.id !== event.row.id) this.resetLoanPanel();
     this.selected = event.row;
+
+    // Esperar a que Angular renderice el detalle; desplazar sólo el cuerpo del modal.
+    afterNextRender(() => {
+      if (this.selected?.id !== event.row.id) return;
+      const body = this.previewBody?.nativeElement;
+      const section = this.employeeConcepts?.nativeElement;
+      if (!body || !section) return;
+      const top = body.scrollTop + section.getBoundingClientRect().top
+        - body.getBoundingClientRect().top - 8;
+      body.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+    }, { injector: this.injector });
   }
 
   // Las reservas sólo se editan en borradores de períodos abiertos.

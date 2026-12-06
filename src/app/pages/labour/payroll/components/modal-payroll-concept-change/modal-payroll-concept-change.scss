@@ -3,18 +3,15 @@
 .concept-change__body { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 14px 3px; }
 .concept-change__body > * { flex-shrink: 0; }
 .concept-change__identity { display: flex; gap: 10px; align-items: center; border: 1px solid #dbe4ed; background: #f7f9fc; border-radius: 8px; padding: 12px; }
-.concept-change__identity div, .concept-change__field, .concept-change__metrics div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.concept-change__identity div, .concept-change__metrics div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .concept-change__identity mat-icon { color: #167fa5; }
 .concept-change__body p { margin: 4px 0; overflow-wrap: anywhere; }
-.concept-change__field { font-weight: 600; font-size: 13px; }
-.concept-change__field select, .concept-change__field input, .concept-change__field textarea { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; background: #fff; color: #172b3a; border-radius: 6px; font: inherit; padding: 9px; }
-.concept-change__field input[readonly] { background: #f1f5f9; }
-.concept-change__field textarea { resize: vertical; }
 .concept-change__body small { color: #64748b; font-weight: 400; font-size: 12px; }
 .concept-change__metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .concept-change__metrics div { border: 1px solid #dbe4ed; border-radius: 6px; padding: 10px; background: #f7f9fc; }
 .concept-change__metrics div:last-child { background: #eef6fb; color: #146889; }
-.concept-change__confirm { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
 .concept-change__error { color: #b91c1c; }
 .concept-change__footer { border-top: 1px solid #dbe4ed; padding-top: 10px; }
 @media (max-width: 440px) { .concept-change { max-height: 94dvh; } .concept-change__metrics { grid-template-columns: 1fr; } }
+.concept-change__empty { color: #64748b; font-size: 13px; }
+.concept-change__body app-input-select, .concept-change__body app-input-field { display: block; min-width: 0; }
