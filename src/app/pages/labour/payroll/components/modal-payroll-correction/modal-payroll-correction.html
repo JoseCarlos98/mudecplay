@@ -56,12 +56,16 @@
     } @else {
       <form class="c-form correction-form" [formGroup]="form" (ngSubmit)="save()">
         <div class="correction-field">
-          <label for="correction-amount">Nuevo importe (MXN) <span>*</span></label>
-          <input id="correction-amount" type="text" inputmode="decimal" autocomplete="off"
-            formControlName="new_amount" maxlength="15" placeholder="0.00" />
-          @if (form.controls.new_amount.touched && form.controls.new_amount.invalid) {
-            <small class="correction-error">Escribe un importe válido, sin comas y con máximo dos decimales.</small>
-          } @else if (linkedAmountInvalid) {
+          <app-input-field
+            formControlName="new_amount"
+            label="Nuevo importe (MXN)"
+            type="money"
+            prefix="$"
+            [decimals]="2"
+            [strictMoney]="true"
+            errorMessage="Escribe un importe válido con máximo 12 dígitos enteros y dos decimales.">
+          </app-input-field>
+          @if (linkedAmountInvalid) {
             <small class="correction-error">{{ isLinkedLoan ? 'El importe debe ser igual o mayor a $0.00' : 'El importe debe ser mayor a $0.00' }} y no superar {{ linkedAmountLimit | currency:'MXN':'symbol':'1.2-2' }}.</small>
           } @else if (oldAmount === newAmount && newAmount !== null) {
             <small>El importe debe ser diferente al actual.</small>
@@ -69,10 +73,14 @@
             <small>Se revertirá el abono y se devolverá su importe al saldo del préstamo.</small>
           }
         </div>
-        <div class="correction-field">
-          <label for="correction-reason">Motivo de la corrección <span>*</span></label>
-          <textarea id="correction-reason" formControlName="reason" rows="3" maxlength="500"
-            placeholder="Describe por qué se modifica este concepto."></textarea>
+        <div class="correction-field c-input">
+          <app-input-field
+            formControlName="reason"
+            label="Motivo de la corrección"
+            type="text"
+            placeholder="Describe por qué se modifica este concepto."
+            errorMessage="Escribe un motivo válido.">
+          </app-input-field>
           <div class="correction-field__meta">
             @if (form.controls.reason.touched && form.controls.reason.invalid) {
               <small class="correction-error">El motivo es obligatorio.</small>

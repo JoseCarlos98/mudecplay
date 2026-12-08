@@ -14,10 +14,7 @@
 .correction-current strong { font-size: 18px; }
 .correction-form { display: flex; flex-direction: column; gap: 14px; }
 .correction-field { display: flex; flex-direction: column; gap: 6px; }
-.correction-field label { font-size: 13px; font-weight: 600; }
-.correction-field label span { color: #b91c1c; }
-.correction-field input, .correction-field textarea { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; color: #172b3a; font: inherit; padding: 10px 12px; }
-.correction-field input:focus, .correction-field textarea:focus { outline: 2px solid #167fa5; outline-offset: 1px; }
+.correction-field.c-input { margin: 0; }
 .correction-field textarea { resize: vertical; min-height: 76px; }
 .correction-field__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .correction-field small, .correction-summary small { font-size: 11px; color: #64748b; }

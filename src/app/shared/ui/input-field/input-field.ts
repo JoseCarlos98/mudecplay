@@ -37,6 +37,8 @@ export class InputField implements ControlValueAccessor {
   /** MONEY */
   @Input() prefix: string = '$';
   @Input() decimals: number = 2;
+  /** Opt-in: acepta formato es-MX y rechaza importes ambiguos o inválidos sin truncarlos. */
+  @Input() strictMoney: boolean = false;
   @Input() numberDecimals?: number;
 
   /** PHONE */
@@ -175,7 +177,9 @@ export class InputField implements ControlValueAccessor {
     this.isFocused = true;
 
     if (this.type === 'money') {
-      this.displayValue = this._value !== null ? String(this._value) : '';
+      if (!this.strictMoney || this._value !== null) {
+        this.displayValue = this._value !== null ? String(this._value) : '';
+      }
       return;
     }
 
@@ -192,7 +196,8 @@ export class InputField implements ControlValueAccessor {
     this.onTouched();
 
     if (this.type === 'money') {
-      this.displayValue = this.formatMoney(this._value);
+      // Conserva la captura inválida visible para que el usuario pueda corregirla.
+      if (!this.strictMoney || this._value !== null) this.displayValue = this.formatMoney(this._value);
       return;
     }
 
@@ -290,7 +295,12 @@ export class InputField implements ControlValueAccessor {
     const control = this.ngControl?.control;
     const errors = control?.errors;
     if (!errors) return '';
-    if (errors['required']) return 'Este campo es obligatorio';
+    if (errors['required']) {
+      if (this.type === 'money' && this.strictMoney && this.displayValue.trim()) {
+        return this.errorMessage;
+      }
+      return 'Este campo es obligatorio';
+    }
     if (errors['blank']) return 'No se permiten solo espacios';
     if (errors['min']) return 'El valor es muy pequeño';
     if (errors['max']) return 'El valor es muy grande';
@@ -346,6 +356,12 @@ export class InputField implements ControlValueAccessor {
   }
 
   private handleInputMoney(v: string) {
+    if (this.strictMoney) {
+      this.displayValue = v;
+      this._value = this.parseStrictMoney(v);
+      this.onChange(this._value);
+      return;
+    }
     let s = v.replace(/\s+/g, '').replace(/,/g, '.');
     s = s.replace(/[^0-9.]/g, '');
     const firstDot = s.indexOf('.');
@@ -358,6 +374,19 @@ export class InputField implements ControlValueAccessor {
     this._value = normalizeMoney(s);
     this.displayValue = s;
     this.onChange(this._value);
+  }
+
+  private parseStrictMoney(value: string): number | null {
+    // es-MX: coma para miles y punto para decimales. No convertir 5,500.00 en 5.50.
+    const raw = value.trim().replace(/^\$\s*/, '');
+    if (!Number.isInteger(this.decimals) || this.decimals < 0 || this.decimals > 6) return null;
+    const match = /^(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d+))?$/.exec(raw);
+    if (!match || (match[2]?.length ?? 0) > this.decimals) return null;
+    const whole = match[1].replace(/,/g, '');
+    const fraction = (match[2] ?? '').padEnd(this.decimals, '0');
+    const minorUnits = Number(whole + fraction);
+    if (!Number.isSafeInteger(minorUnits)) return null;
+    return minorUnits / (10 ** this.decimals);
   }
 
   private handleInputPhone(v: string) {
@@ -431,6 +460,7 @@ export class InputField implements ControlValueAccessor {
     const key = event.key;
     if (key >= '0' && key <= '9') return;
     if (key === '.' || key === ',') {
+      if (this.strictMoney) return;
       const v = (event.target as HTMLInputElement).value;
       if (!/[.,]/.test(v)) return;
     }

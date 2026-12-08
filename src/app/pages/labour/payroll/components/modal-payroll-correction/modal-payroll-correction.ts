@@ -4,12 +4,15 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { finalize, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { BtnsSection } from '../../../../../shared/ui/btns-section/btns-section';
+import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { LoadingOverlay } from '../../../../../shared/ui/loading-overlay/loading-overlay';
 import { AuthService } from '../../../../../auth/services/auth.service';
 import {
@@ -82,7 +85,7 @@ function decimal(cents: number): string {
 @Component({
   selector: 'app-modal-payroll-correction',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatIconModule, ModuleHeader, BtnsSection, LoadingOverlay],
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule, MatFormFieldModule, MatInputModule, ModuleHeader, BtnsSection, LoadingOverlay, InputField],
   templateUrl: './modal-payroll-correction.html',
   styleUrl: './modal-payroll-correction.scss',
 })
@@ -96,7 +99,10 @@ export class ModalPayrollCorrection {
 
   readonly headerConfig: ModuleHeaderConfig = { modal: true };
   readonly form = this.fb.nonNullable.group({
-    new_amount: [this.data.concept.amount, [Validators.required, Validators.pattern(AMOUNT_PATTERN)]],
+    new_amount: this.fb.control<number | null>(
+      toCents(this.data.concept.amount) === null ? null : Number(this.data.concept.amount),
+      [Validators.required, Validators.pattern(AMOUNT_PATTERN)],
+    ),
     reason: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)]],
   });
 
@@ -140,7 +146,7 @@ export class ModalPayrollCorrection {
   }
 
   get oldAmount(): number | null { return toCents(this.concept.amount); }
-  get newAmount(): number | null { return toCents(this.form.controls.new_amount.value); }
+  get newAmount(): number | null { return toCents(String(this.form.controls.new_amount.value ?? '')); }
 
   get projection(): { earnings: number; deductions: number; net: number; difference: number } | null {
     const old = this.oldAmount;
