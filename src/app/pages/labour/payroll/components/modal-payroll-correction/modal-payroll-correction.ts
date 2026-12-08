@@ -4,8 +4,6 @@ import { Component, DestroyRef, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { finalize, take } from 'rxjs';
 
@@ -85,7 +83,7 @@ function decimal(cents: number): string {
 @Component({
   selector: 'app-modal-payroll-correction',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatIconModule, MatFormFieldModule, MatInputModule, ModuleHeader, BtnsSection, LoadingOverlay, InputField],
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule, ModuleHeader, BtnsSection, LoadingOverlay, InputField],
   templateUrl: './modal-payroll-correction.html',
   styleUrl: './modal-payroll-correction.scss',
 })

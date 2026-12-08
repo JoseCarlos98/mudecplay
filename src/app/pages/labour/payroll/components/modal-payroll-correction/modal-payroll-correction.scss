@@ -14,9 +14,6 @@
 .correction-current strong { font-size: 18px; }
 .correction-form { display: flex; flex-direction: column; gap: 14px; }
 .correction-field { display: flex; flex-direction: column; gap: 6px; }
-.correction-field.c-input { margin: 0; }
-.correction-field textarea { resize: vertical; min-height: 76px; }
-.correction-field__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .correction-field small, .correction-summary small { font-size: 11px; color: #64748b; }
 .correction-summary h3 { margin: 0 0 10px; font-size: 14px; }
 .correction-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -34,3 +31,5 @@ p.correction-error { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
   .correction-metrics { grid-template-columns: 1fr; }
   .correction-concept__header, .correction-current { align-items: flex-start; flex-wrap: wrap; }
 }
+
+.correction-reason-hint { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }

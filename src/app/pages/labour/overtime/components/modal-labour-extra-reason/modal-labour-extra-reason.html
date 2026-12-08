@@ -23,11 +23,8 @@
     }
 
     <form [formGroup]="form" (ngSubmit)="onBtnsSectionAction('save')">
-      <label class="labour-reason-dialog__label" for="labour-extra-reason">
-        Motivo obligatorio (5–255 caracteres)
-      </label>
-      <textarea id="labour-extra-reason" formControlName="reason" rows="4" maxlength="255"
-        placeholder="Explica por qué se requiere esta operación"></textarea>
+      <app-input-field formControlName="reason" label="Motivo obligatorio" type="text"
+        placeholder="Explica por qué se requiere esta operación" errorMessage="El motivo debe tener entre 5 y 255 caracteres."></app-input-field>
       <div class="labour-reason-dialog__length">{{ reasonLength }} / 255 caracteres</div>
     </form>
   </div>

@@ -279,7 +279,7 @@ export class DailyAssistance implements OnInit {
     return (
       this.selectedEmployees.length > 0 &&
       !!this.selectedProjectId &&
-      hours > 0 &&
+      hours >= 0.25 &&
       hours <= this.selectedMinAvailableHours &&
       !this.isSaving
     );
@@ -313,7 +313,7 @@ export class DailyAssistance implements OnInit {
     return (
       !!this.editingAttendance &&
       !!this.selectedProjectId &&
-      hours > 0 &&
+      hours >= 0.25 &&
       hours <= this.maxEditingHours &&
       !this.isSaving
     );

@@ -29,7 +29,7 @@
       }
       @if (removing || selected) {
         <div class="c-form-alert c-form-alert--warning" role="note"><mat-icon>warning_amber</mat-icon><div><strong>{{ removing ? 'Retiro administrativo' : 'Incorporación administrativa' }}</strong><p>{{ impact }}</p><p>La autorización original y el historial se conservan. No se generan pagos bancarios. Verifica cualquier pago externo.</p></div></div>
-        <app-input-field formControlName="reason" label="Motivo obligatorio" type="text" placeholder="Explica el motivo de esta operación."></app-input-field>
+        <app-input-field formControlName="reason" label="Motivo obligatorio" type="text" placeholder="Explica el motivo de esta operación." [maxLength]="500"></app-input-field>
         <small>{{ reason.length }}/500</small>
         @if (projection; as totals) {
           <section class="concept-change__metrics"><div><small>Ingresos</small><strong>{{ totals.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Descuentos</small><strong>{{ totals.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Neto anterior</small><strong>{{ data.employee.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Neto estimado</small><strong>{{ totals.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div></section>

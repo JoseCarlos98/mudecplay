@@ -1,3 +1,4 @@
+import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -19,7 +20,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
 @Component({
   selector: 'app-modal-labour-extra-reason',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ModuleHeader, BtnsSection],
+  imports: [InputField, CommonModule, ReactiveFormsModule, ModuleHeader, BtnsSection],
   templateUrl: './modal-labour-extra-reason.html',
   styleUrl: './modal-labour-extra-reason.scss',
 })

@@ -30,33 +30,6 @@
     line-height: 1.4;
   }
 
-  &__label {
-    display: block;
-    margin-bottom: 0.45rem;
-    color: #374151;
-    font-size: 0.9rem;
-    font-weight: 600;
-  }
-
-  textarea {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    resize: vertical;
-    border: 1px solid #cbd5e1;
-    border-radius: 0.5rem;
-    padding: 0.7rem;
-    font: inherit;
-    color: #111827;
-    background: #fff;
-
-    &:focus-visible {
-      border-color: #2563eb;
-      outline: 2px solid rgba(37, 99, 235, 0.3);
-      outline-offset: 1px;
-    }
-  }
-
   &__length {
     margin-top: 0.35rem;
     color: #64748b;

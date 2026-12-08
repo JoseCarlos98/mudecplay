@@ -85,8 +85,8 @@ export class ModalPayrollCorrectionHistory implements OnInit {
   conceptDescription(row: PayrollCorrectionHistoryItem): string {
     const loan = this.loanChanges(row.after);
     if (loan) return `Préstamo #${loan.loan_id} · Abono #${loan.repayment_id}`;
-    const worker = this.data.employees.find(employee => employee.id === row.after.employee_id);
-    return worker?.concepts.find(line => line.line_key === row.after.line_key)?.description || row.after.line_key;
+    return row.after.line_snapshot?.description?.trim() ||
+      row.before.line_snapshot?.description?.trim() || this.conceptLabel(row.after.concept_code);
   }
 
   loanChanges(snapshot: PayrollCorrectionSnapshot): PayrollLoanSourceChanges | null {

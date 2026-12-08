@@ -391,12 +391,11 @@
         @if (bulkCandidates().length > 0) {
         <div class="clock-import-bulk__items">
           @for (row of bulkCandidates(); track row.id) {
-          <label class="clock-import-bulk__item">
-            <input type="checkbox" [checked]="bulkSelectedIds().includes(row.id)" [disabled]="loading()"
-              (change)="toggleBulkRow(row.id, $any($event.target).checked)" />
+          <mat-checkbox class="clock-import-bulk__item" color="primary" [checked]="bulkSelectedIds().includes(row.id)"
+            [disabled]="loading()" (change)="toggleBulkRow(row.id, $event.checked)">
             <span><strong>#{{ row.row_index }}</strong> · {{ row.worker_label }} ·
               {{ formatApiDate(row.work_date || '') }} · {{ row.original_arrival_time }}</span>
-          </label>
+          </mat-checkbox>
           }
         </div>
         } @else {

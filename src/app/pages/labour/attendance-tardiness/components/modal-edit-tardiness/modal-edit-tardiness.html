@@ -23,23 +23,8 @@
 
     <form [formGroup]="form" (ngSubmit)="save()">
       <div class="field">
-        <label>Hora de llegada</label>
-        <input type="text" [value]="data.arrival_time ?? ''" readonly aria-label="Hora de llegada (no editable)" />
-      </div>
-
-      <div class="field">
-        <label for="tardinessMinutes">Minutos de retardo <span>*</span></label>
-        <input
-          id="tardinessMinutes"
-          type="number"
-          formControlName="tardinessMinutes"
-          min="0"
-          max="1439"
-          step="1"
-          autocomplete="off" />
-        @if (form.controls.tardinessMinutes.invalid && form.controls.tardinessMinutes.touched) {
-          <small class="field-error">Ingresa un número entero de 0 a 1439.</small>
-        }
+        <app-input-field formControlName="tardinessMinutes" label="Minutos de retardo" type="number" [strictNumber]="true"
+          errorMessage="Ingresa un número entero de 0 a 1439."></app-input-field>
       </div>
 
       <div class="attendance-preview" [class.attendance-preview--success]="tardinessMinutes === 0">
@@ -49,16 +34,8 @@
       </div>
 
       <div class="field">
-        <label for="tardinessReason">Motivo del ajuste <span>*</span></label>
-        <textarea
-          id="tardinessReason"
-          formControlName="reason"
-          rows="3"
-          maxlength="255"
-          placeholder="Explica por qué se modifica el retardo"></textarea>
-        @if (form.controls.reason.invalid && form.controls.reason.touched) {
-          <small class="field-error">El motivo debe tener entre 5 y 255 caracteres.</small>
-        }
+        <app-input-field formControlName="reason" label="Motivo del ajuste" type="text"
+          placeholder="Explica por qué se modifica el retardo" errorMessage="El motivo debe tener entre 5 y 255 caracteres."></app-input-field>
       </div>
     </form>
 

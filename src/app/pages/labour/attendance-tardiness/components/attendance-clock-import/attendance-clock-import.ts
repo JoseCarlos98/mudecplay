@@ -1,3 +1,4 @@
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
@@ -58,6 +59,7 @@ const STATUS_LABELS: Record<string, string> = {
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    MatCheckboxModule,
     ModuleHeader,
     LoadingOverlay,
     MatIconModule,

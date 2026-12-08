@@ -108,7 +108,7 @@
         </p>
         <app-input-field formControlName="reason" label="Motivo de autorización de advertencias" type="text"
           placeholder="Describe por qué autorizas las advertencias"
-          errorMessage="Escribe un motivo de 5 a 500 caracteres.">
+          errorMessage="Escribe un motivo de 5 a 500 caracteres." [maxLength]="500">
         </app-input-field>
         <mat-checkbox formControlName="confirmWarnings" color="primary">
           Revisé las advertencias y confirmo su aceptación.

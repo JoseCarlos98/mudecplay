@@ -1,3 +1,4 @@
+import { InputField } from '../../../../../../../shared/ui/input-field/input-field';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -24,7 +25,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
 @Component({
   selector: 'app-modal-clock-decision',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatIconModule, ModuleHeader, BtnsSection, InputSelect],
+  imports: [InputField, CommonModule, ReactiveFormsModule, MatIconModule, ModuleHeader, BtnsSection, InputSelect],
   templateUrl: './modal-clock-decision.html',
   styleUrl: './modal-clock-decision.scss',
 })

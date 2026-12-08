@@ -30,28 +30,6 @@
     display: grid;
     gap: 0.35rem;
 
-    label { color: #0284c7; font-size: 0.9rem; font-weight: 600; }
-    label span { color: #dc2626; }
-
-    input, textarea {
-      width: 100%;
-      min-width: 0;
-      border: 1px solid #9ca3af;
-      border-radius: 0.35rem;
-      padding: 0.55rem 0.7rem;
-      background: #fff;
-      color: #374151;
-      font: inherit;
-      outline: none;
-    }
-
-    input:focus, textarea:focus {
-      border-color: #0284c7;
-      box-shadow: 0 0 0 2px rgb(2 132 199 / 10%);
-    }
-
-    input[readonly] { background: #f3f4f6; color: #6b7280; }
-    .field-error { color: #b91c1c; font-size: 0.78rem; }
   }
 
   .attendance-preview {

@@ -16,15 +16,6 @@
   &__form { display: grid; gap: 13px; }
   &__field {
     display: grid; gap: 5px;
-    label { font-size: 12px; font-weight: 600; color: #374151; }
-    select, textarea {
-      width: 100%; min-width: 0; box-sizing: border-box;
-      background: #fff; color: #374151;
-      border: 1px solid #cbd5e1; border-radius: 8px;
-      padding: 9px 10px; font: inherit; font-size: 13px;
-      &:focus { outline: 2px solid rgba(30, 134, 177, .35); border-color: var(--color-primary-strong); }
-    }
-    textarea { resize: vertical; }
     small { color: #64748b; font-size: 11px; }
   }
   &__hint {

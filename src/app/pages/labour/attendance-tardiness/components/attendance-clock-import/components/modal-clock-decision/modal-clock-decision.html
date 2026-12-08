@@ -25,22 +25,16 @@
 
     @if (manualArrival) {
       <div class="clock-decision-modal__field">
-        <label for="clockApprovedArrival">Marcaje elegido como llegada *</label>
-        <select id="clockApprovedArrival" formControlName="approvedArrivalTime">
-          <option [ngValue]="null">Selecciona una hora original</option>
-          @for (item of arrivalOptions; track item.id) {
-            <option [ngValue]="item.id">{{ item.name }}</option>
-          }
-        </select>
+        <app-input-select label="Marcaje elegido como llegada *" formControlName="approvedArrivalTime"
+          [options]="arrivalOptions" placeholder="Selecciona una hora original"></app-input-select>
         <small>Solo puedes elegir una hora que aparezca en el Excel.</small>
       </div>
     }
 
     @if (selectedDecision) {
       <div class="clock-decision-modal__field">
-        <label for="clockResolutionReason">Motivo / observaciones {{ needsReason ? '*' : '(opcional)' }}</label>
-        <textarea id="clockResolutionReason" rows="3" maxlength="500"
-          formControlName="reason" placeholder="Describe por qué tomas esta decisión..."></textarea>
+        <app-input-field [label]="needsReason ? 'Motivo / observaciones *' : 'Motivo / observaciones (opcional)'"
+          type="text" formControlName="reason" [maxLength]="500" placeholder="Describe por qué tomas esta decisión"></app-input-field>
         @if (needsReason) {
           <small>Mínimo 5 caracteres. Se guardará para auditoría.</small>
         }

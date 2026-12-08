@@ -135,13 +135,10 @@
                         <div><span>Reservado en otras nóminas</span><strong>{{ loan.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
                         <div><span>Máximo para esta nómina</span><strong>{{ loan.max_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
                       </div>
-                      <div class="payroll-preview-modal__loan-edit">
-                        <label [attr.for]="'payroll-loan-amount-' + loan.id">Descuento (MXN)
-                          <input #loanAmount type="text" inputmode="decimal" autocomplete="off" maxlength="13"
-                            [id]="'payroll-loan-amount-' + loan.id" [value]="loanAmounts[loan.id] ?? ''"
-                            (input)="updateLoanAmount(loan.id, loanAmount.value)" [disabled]="loanBusy"
-                            [attr.aria-invalid]="!!loanAmountError(loan)" />
-                        </label>
+                      <div class="payroll-preview-modal__loan-edit" [attr.inert]="loanBusy ? '' : null">
+                        <app-input-field [formControl]="loanAmountControls[loan.id]" label="Descuento (MXN)"
+                          type="money" [decimals]="2"
+                          errorMessage="Ingresa un importe válido."></app-input-field>
                         <button type="button" class="btn-primary" [disabled]="!canSaveLoan(loan)" (click)="saveLoanDeduction(loan)">
                           <mat-icon>save</mat-icon> Guardar descuento
                         </button>

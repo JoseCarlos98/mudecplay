@@ -62,7 +62,6 @@
             type="money"
             prefix="$"
             [decimals]="2"
-            [strictMoney]="true"
             errorMessage="Escribe un importe válido con máximo 12 dígitos enteros y dos decimales.">
           </app-input-field>
           @if (linkedAmountInvalid) {
@@ -73,20 +72,15 @@
             <small>Se revertirá el abono y se devolverá su importe al saldo del préstamo.</small>
           }
         </div>
-        <div class="correction-field c-input">
+        <div class="correction-field">
           <app-input-field
             formControlName="reason"
             label="Motivo de la corrección"
             type="text"
             placeholder="Describe por qué se modifica este concepto."
-            errorMessage="Escribe un motivo válido.">
+            errorMessage="Escribe un motivo válido." [maxLength]="500">
           </app-input-field>
-          <div class="correction-field__meta">
-            @if (form.controls.reason.touched && form.controls.reason.invalid) {
-              <small class="correction-error">El motivo es obligatorio.</small>
-            } @else { <small>Se guardará en el historial de auditoría.</small> }
-            <small>{{ form.controls.reason.value.length }}/500</small>
-          </div>
+          <div class="correction-reason-hint"><small>Se guardará en el historial de auditoría.</small><small>{{ form.controls.reason.value.length }}/500</small></div>
         </div>
       </form>
 

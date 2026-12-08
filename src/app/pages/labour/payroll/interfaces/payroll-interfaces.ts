@@ -306,6 +306,7 @@ export interface PayrollCorrectionSnapshot {
   paid_days?: string | number;
   correction_scope?: PayrollCorrectionScope;
   source_changes?: PayrollCorrectionSourceChanges | null;
+  line_snapshot?: { description?: string } | null;
 }
 
 export interface PayrollCorrectionResult

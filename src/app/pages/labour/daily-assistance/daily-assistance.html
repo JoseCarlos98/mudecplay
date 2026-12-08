@@ -989,22 +989,8 @@
                 </strong>
               </div>
 
-              <label class="daily-hours-field">
-                <span>
-                  Horas asignadas
-                </span>
-
-                <input
-                  class="daily-hours-input"
-                  type="number"
-                  min="0.25"
-                  step="0.25"
-                  [max]="maxEditingHours"
-                  [(ngModel)]="editingHours"
-                  [ngModelOptions]="{
-                    standalone: true
-                  }">
-              </label>
+              <app-input-field label="Horas asignadas" type="number" [numberDecimals]="2" [strictNumber]="true"
+                [(ngModel)]="editingHours" [ngModelOptions]="{ standalone: true }"></app-input-field>
 
               <div class="daily-action-buttons">
                 <button
@@ -1054,14 +1040,9 @@
                 </span>
               </div>
 
-              <textarea
-                class="daily-textarea"
-                [(ngModel)]="cancellationReason"
-                [ngModelOptions]="{
-                  standalone: true
-                }"
-                placeholder="Ejemplo: Se asignó al proyecto equivocado.">
-              </textarea>
+              <app-input-field type="text" label="Motivo de cancelación" [(ngModel)]="cancellationReason"
+                [ngModelOptions]="{ standalone: true }" [maxLength]="255"
+                placeholder="Ejemplo: Se asignó al proyecto equivocado."></app-input-field>
 
               <div class="daily-action-buttons">
                 <button
@@ -1188,13 +1169,9 @@
                 <span>Fecha: {{ formatWorkDate(currentDate) }}</span>
                 <span>Se marcará al trabajador de vacaciones solo en esta fecha, sin generar horas ni gastos.</span>
               </div>
-              <textarea
-                class="daily-textarea"
-                [(ngModel)]="vacationReason"
-                [ngModelOptions]="{ standalone: true }"
-                maxlength="255"
-                placeholder="Ejemplo: Vacaciones autorizadas.">
-              </textarea>
+              <app-input-field type="text" label="Motivo de vacaciones" [(ngModel)]="vacationReason"
+                [ngModelOptions]="{ standalone: true }" [maxLength]="255"
+                placeholder="Ejemplo: Vacaciones autorizadas."></app-input-field>
               <div class="daily-action-buttons">
                 <button
                   type="button"
@@ -1237,14 +1214,9 @@
                 </span>
               </div>
 
-              <textarea
-                class="daily-textarea"
-                [(ngModel)]="absenceReason"
-                [ngModelOptions]="{
-                  standalone: true
-                }"
-                placeholder="Ejemplo: No asistió.">
-              </textarea>
+              <app-input-field type="text" label="Motivo de falta" [(ngModel)]="absenceReason"
+                [ngModelOptions]="{ standalone: true }" [maxLength]="255"
+                placeholder="Ejemplo: No asistió."></app-input-field>
 
               <div class="daily-action-buttons">
                 <button
@@ -1306,25 +1278,8 @@
                 </strong>
               </div>
 
-              <label class="daily-hours-field">
-                <span>
-                  Horas a asignar
-                </span>
-
-                <input
-                  class="daily-hours-input"
-                  type="number"
-                  min="0.25"
-                  step="0.25"
-                  [max]="
-                    selectedMinAvailableHours ||
-                    8
-                  "
-                  [(ngModel)]="assignmentHours"
-                  [ngModelOptions]="{
-                    standalone: true
-                  }">
-              </label>
+              <app-input-field label="Horas a asignar" type="number" [numberDecimals]="2" [strictNumber]="true"
+                [(ngModel)]="assignmentHours" [ngModelOptions]="{ standalone: true }"></app-input-field>
 
               <div class="daily-action-detail">
                 <span>

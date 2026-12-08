@@ -107,7 +107,7 @@
               </app-input-field>
             </div>
             <div class="c-form-grid__field loan-repayments-modal__full-field">
-              <app-input-field formControlName="source_reference" label="Referencia única del abono" type="text" placeholder="Ej. RECIBO-2026-001">
+              <app-input-field formControlName="source_reference" [maxLength]="120" label="Referencia única del abono" type="text" placeholder="Ej. RECIBO-2026-001">
               </app-input-field>
               <small>Usa la misma referencia al reintentar si hubo un error de conexión.</small>
             </div>

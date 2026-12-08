@@ -1,10 +1,12 @@
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-import { finalize, of, switchMap, take } from 'rxjs';
+import { finalize, of, Subscription, switchMap, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import {
@@ -53,7 +55,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
 @Component({
   selector: 'app-modal-payroll-preview',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatButtonModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
+  imports: [CommonModule, ReactiveFormsModule, InputField, MatIconModule, MatButtonModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
   templateUrl: './modal-payroll-preview.html',
   styleUrl: './modal-payroll-preview.scss',
 })
@@ -98,7 +100,8 @@ export class ModalPayrollPreview implements OnInit {
   loanSaving = false;
   loanLoadFailed = false;
   loans: PayrollLoanForDeduction[] = [];
-  loanAmounts: Record<string, string> = {};
+  loanAmountControls: Record<string, FormControl<number | null>> = {};
+  private loanControlChanges = new Subscription();
   loanMessage = '';
   loanError = '';
   private currentRunId: string | undefined;
@@ -107,6 +110,7 @@ export class ModalPayrollPreview implements OnInit {
   get isProvisional(): boolean { return this.preview?.run.status === 'draft'; }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.loanControlChanges.unsubscribe());
     this.load();
   }
 
@@ -195,7 +199,7 @@ export class ModalPayrollPreview implements OnInit {
     this.loanPanelOpen = false;
     this.loanLoadFailed = false;
     this.loans = [];
-    this.loanAmounts = {};
+    this.clearLoanControls();
     this.loanMessage = '';
     this.loanError = '';
   }
@@ -223,13 +227,23 @@ export class ModalPayrollPreview implements OnInit {
     this.loanLoading = true;
     this.loanLoadFailed = false;
     this.loans = [];
-    this.loanAmounts = {};
+    this.clearLoanControls();
     this.service.getActiveLoansForRun(runId, employeeId)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loanLoading = false; }))
       .subscribe({
         next: loans => {
           this.loans = loans;
-          this.loanAmounts = Object.fromEntries(loans.map(loan => [String(loan.id), loan.current_deduction]));
+          this.loanAmountControls = Object.fromEntries(loans.map(loan => {
+            const cents = this.parseLoanCents(loan.current_deduction);
+            return [String(loan.id), new FormControl<number | null>(cents === null ? null : cents / 100)];
+          }));
+          for (const control of Object.values(this.loanAmountControls)) {
+            this.loanControlChanges.add(control.valueChanges.subscribe(() => {
+              if (this.loanBusy) return;
+              this.loanError = '';
+              this.loanMessage = '';
+            }));
+          }
         },
         error: error => {
           this.loanLoadFailed = true;
@@ -245,15 +259,25 @@ export class ModalPayrollPreview implements OnInit {
     return Number.isSafeInteger(cents) && cents <= 999_999_999_999 ? cents : null;
   }
 
-  updateLoanAmount(loanId: string, value: string): void {
-    if (this.loanBusy) return;
-    this.loanAmounts = { ...this.loanAmounts, [loanId]: value };
-    this.loanError = '';
-    this.loanMessage = '';
+  private clearLoanControls(): void {
+    this.loanControlChanges.unsubscribe();
+    this.loanControlChanges = new Subscription();
+    this.loanAmountControls = {};
+  }
+
+  private loanDraftValue(loanId: string): string {
+    return String(this.loanAmountControls[loanId]?.value ?? '');
+  }
+
+  private setLoanControlsDisabled(disabled: boolean): void {
+    for (const control of Object.values(this.loanAmountControls)) {
+      if (disabled) control.disable({ emitEvent: false });
+      else control.enable({ emitEvent: false });
+    }
   }
 
   loanAmountError(loan: PayrollLoanForDeduction): string {
-    const amount = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
+    const amount = this.parseLoanCents(this.loanDraftValue(loan.id));
     const max = this.parseLoanCents(loan.max_deduction);
     if (amount === null) return 'Ingresa un importe válido con hasta dos decimales.';
     if (max === null) return 'No se pudo validar el máximo disponible.';
@@ -266,14 +290,14 @@ export class ModalPayrollPreview implements OnInit {
   }
 
   canSaveLoan(loan: PayrollLoanForDeduction): boolean {
-    const amount = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
+    const amount = this.parseLoanCents(this.loanDraftValue(loan.id));
     return this.canManageDraftLoans && this.loanPanelOpen && !this.loanBusy && !this.loanLoadFailed &&
       !this.loanAmountError(loan) && amount !== this.parseLoanCents(loan.current_deduction);
   }
 
   saveLoanDeduction(loan: PayrollLoanForDeduction): void {
     if (!this.canSaveLoan(loan)) return;
-    const cents = this.parseLoanCents(this.loanAmounts[loan.id] ?? '');
+    const cents = this.parseLoanCents(this.loanDraftValue(loan.id));
     if (cents === null) return;
     this.submitLoanDeduction(String(loan.id), `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`);
   }
@@ -300,6 +324,7 @@ export class ModalPayrollPreview implements OnInit {
     const employee = this.selected;
     if (!runId || !employee || !this.canManageDraftLoans || !this.loanPanelOpen || this.loanBusy || this.loanLoadFailed) return;
     this.loanSaving = true;
+    this.setLoanControlsDisabled(true);
     this.loanError = '';
     this.loanMessage = '';
     const previousDisableClose = this.dialogRef.disableClose;
@@ -307,6 +332,7 @@ export class ModalPayrollPreview implements OnInit {
     this.service.setLoanDeduction(String(runId), { employee_id: employee.id, loan_id: loanId, amount })
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => {
         this.loanSaving = false;
+        this.setLoanControlsDisabled(false);
         this.dialogRef.disableClose = previousDisableClose;
       }))
       .subscribe({

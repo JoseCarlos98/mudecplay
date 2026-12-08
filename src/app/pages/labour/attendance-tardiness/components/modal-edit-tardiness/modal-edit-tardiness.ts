@@ -1,3 +1,4 @@
+import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -29,7 +30,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
 @Component({
   selector: 'app-modal-edit-tardiness',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ModuleHeader, BtnsSection],
+  imports: [InputField, CommonModule, ReactiveFormsModule, ModuleHeader, BtnsSection],
   templateUrl: './modal-edit-tardiness.html',
   styleUrl: './modal-edit-tardiness.scss',
 })
