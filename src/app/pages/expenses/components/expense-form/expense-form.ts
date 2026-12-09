@@ -996,6 +996,13 @@ export class ExpenseForm implements OnInit {
         if (this.isTreasuryLockedExpense) {
           this.applyActiveTreasuryPaymentLocking();
         }
+
+        // El acceso directo por URL también debe quedar de solo lectura.
+        if (this.isLaborAuto) {
+          this.form.disable({ emitEvent: false });
+          this.bulkProjectCtrl.disable({ emitEvent: false });
+          this.bulkAmountCtrl.disable({ emitEvent: false });
+        }
       },
       error: (err) => console.error('Error al cargar gastos:', err),
     });
@@ -1283,6 +1290,7 @@ export class ExpenseForm implements OnInit {
    * Actualiza un gasto existente.
    */
   updateData(): void {
+    if (this.isLaborAuto) return;
     /*
      * Con pagos activos solamente se actualiza el proveedor.
      */
@@ -1393,6 +1401,7 @@ export class ExpenseForm implements OnInit {
    * Decide si crea o actualiza según exista expenseId.
    */
   private submitForm(): void {
+    if (this.isLaborAuto) return;
     if (this.expenseId) {
       this.updateData();
       return;

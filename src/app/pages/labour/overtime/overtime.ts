@@ -108,6 +108,8 @@ const EMPTY_SUMMARY: LabourExtraSummary = {
   authorized_count: 0,
   registered_count: 0,
   registered_minutes: 0,
+  non_cancelled_count: 0,
+  non_cancelled_minutes: 0,
   amount_total: 0,
 };
 
@@ -322,8 +324,8 @@ export class Overtime implements OnInit {
   readonly totalAmount = computed(() => this.summary().amount_total);
   readonly totalRegisteredLabel = computed(() =>
     this.activeTab() === 'sunday'
-      ? String(this.summary().registered_count)
-      : `${(this.summary().registered_minutes / 60).toFixed(1)} h`,
+      ? String(this.summary().non_cancelled_count)
+      : `${(this.summary().non_cancelled_minutes / 60).toFixed(1)} h`,
   );
 
   ngOnInit(): void {

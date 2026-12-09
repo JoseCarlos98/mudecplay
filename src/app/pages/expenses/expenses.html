@@ -54,7 +54,7 @@
 
     <app-data-table [data]="expensesTableData.data" [columnsConfig]="columnsConfig"
       [displayedColumns]="displayedColumns" [extraActions]="extraActions" [canDelete]="canDeleteRow"
-      [deleteTooltip]="deleteTooltip" [sorts]="sorts" [actionPermissions]="{
+      [deleteTooltip]="deleteTooltip" [canEdit]="canEditRow" [editTooltip]="editTooltip" [sorts]="sorts" [actionPermissions]="{
     editRoles: ['GASTOS_EDITOR']
   }" (sortChange)="onSortChange($event)" (action)="onTableAction($event)">
     </app-data-table>

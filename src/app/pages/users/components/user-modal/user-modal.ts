@@ -131,8 +131,6 @@ export class UserModal {
       password: v.password,
     };
 
-    console.log(payload);
-    
     this.usersService
       .create(payload)
       .subscribe({

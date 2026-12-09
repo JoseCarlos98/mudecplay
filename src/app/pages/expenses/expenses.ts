@@ -301,13 +301,36 @@ export class Expenses implements OnInit {
   // ==========================
   //  ACCIONES BASE
   // ==========================
+  private isLaborAutoExpense(row: entity.ExpenseResponseDto): boolean {
+    return row.origin_type === 'labor_auto';
+  }
+
+  private readonly laborAutoMessage =
+    'Este gasto se genera desde Mano de Obra. Realiza la corrección en su módulo de origen.';
+
+  canEditRow = (row: entity.ExpenseResponseDto): boolean => !this.isLaborAutoExpense(row);
+
+  editTooltip = (row: entity.ExpenseResponseDto): string | null =>
+    this.isLaborAutoExpense(row) ? this.laborAutoMessage : null;
+
+  private showLaborAutoLockedDialog(): void {
+    this.dialogService.confirm({
+      title: 'Acción no disponible',
+      message: this.laborAutoMessage,
+      confirmText: 'OK',
+      cancelText: '',
+    }).subscribe();
+  }
+
   canDeleteRow = (row: entity.ExpenseResponseDto) => {
+    if (this.isLaborAutoExpense(row)) return false;
     if (this.isPurchaseOrderLinkedExpense(row)) return false;
     if (this.isWarehouseExpense(row)) return false;
     return !row.cfdi_uuid;
   };
 
   deleteTooltip = (row: entity.ExpenseResponseDto) => {
+    if (this.isLaborAutoExpense(row)) return this.laborAutoMessage;
     if (this.isPurchaseOrderLinkedExpense(row)) {
       return this.getPurchaseOrderLockedMessage(row, 'eliminar');
     }
@@ -370,6 +393,7 @@ export class Expenses implements OnInit {
   };
 
   getArchiveTooltip = (row: entity.ExpenseResponseDto): string => {
+    if (this.isLaborAutoExpense(row)) return this.laborAutoMessage;
     return row.can_generate_receipt && !row.is_archived ? 'Archivar gasto' : '';
   };
 
@@ -473,7 +497,7 @@ export class Expenses implements OnInit {
       icon: 'delete_forever',
       tooltip: this.getCancelWarehouseExpenseTooltip,
       popoverContent: this.getCancelWarehouseExpensePopover,
-      visible: (row) => this.isWarehouseExpense(row),
+      visible: (row) => this.isWarehouseExpense(row) && !this.isLaborAutoExpense(row),
       disabled: (row) => this.isPurchaseOrderLinkedExpense(row),
     },
   ];
@@ -765,6 +789,10 @@ export class Expenses implements OnInit {
   onTableAction(ev: DataTableActionEvent<entity.ExpenseResponseDto>): void {
     switch (ev.type) {
       case 'edit':
+        if (this.isLaborAutoExpense(ev.row)) {
+          this.showLaborAutoLockedDialog();
+          return;
+        }
         this.router.navigate(['/gastos/editar', ev.row.id], {
           queryParams: {
             returnUrl: '/gastos',
@@ -841,6 +869,10 @@ export class Expenses implements OnInit {
   }
 
   onDelete(expense: entity.ExpenseResponseDto): void {
+    if (this.isLaborAutoExpense(expense)) {
+      this.showLaborAutoLockedDialog();
+      return;
+    }
     if (this.isPurchaseOrderLinkedExpense(expense)) {
       this.showPurchaseOrderLockedDialog(expense, 'eliminar');
       return;
@@ -869,6 +901,10 @@ export class Expenses implements OnInit {
   }
 
   private openCancelWarehouseExpenseModal(expense: entity.ExpenseResponseDto): void {
+    if (this.isLaborAutoExpense(expense)) {
+      this.showLaborAutoLockedDialog();
+      return;
+    }
     if (!this.isWarehouseExpense(expense)) return;
 
     if (this.isPurchaseOrderLinkedExpense(expense)) {
@@ -1157,6 +1193,10 @@ export class Expenses implements OnInit {
   }
 
   private openArchiveExpenseModal(expense: entity.ExpenseResponseDto): void {
+    if (this.isLaborAutoExpense(expense)) {
+      this.showLaborAutoLockedDialog();
+      return;
+    }
     this.dialogService
       .open(ModalArchive, expense, 'mini')
       .afterClosed()

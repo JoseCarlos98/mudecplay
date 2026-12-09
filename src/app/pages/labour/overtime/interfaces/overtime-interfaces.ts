@@ -27,6 +27,8 @@ export interface LabourExtraSummary {
   authorized_count: number;
   registered_count: number;
   registered_minutes: number;
+  non_cancelled_count: number;
+  non_cancelled_minutes: number;
   amount_total: number;
 }
 

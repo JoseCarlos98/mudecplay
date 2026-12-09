@@ -1,6 +1,6 @@
 <div class="card-content-form">
   <app-module-header
-    [title]="expenseId ? 'Editar gasto' : (isXmlImport ? 'Registrar gasto desde XML' : 'Registrar gasto')"
+    [title]="expenseId ? (isLaborAuto ? 'Consultar gasto' : 'Editar gasto') : (isXmlImport ? 'Registrar gasto desde XML' : 'Registrar gasto')"
     [config]="headerConfig" (action)="onHeaderAction($event)">
   </app-module-header>
 
@@ -48,10 +48,9 @@
     </div>
 
     <p class="c-form-status__description">
-      Este gasto fue generado automáticamente desde asistencia. El
-      <strong>proveedor</strong> corresponde al empleado y el
-      <strong>producto</strong> corresponde al área del empleado, por lo que
-      no pueden modificarse aquí.
+      Este gasto fue generado automáticamente desde Mano de Obra.
+      Puedes consultar su información aquí. Realiza cualquier corrección en Asistencia diaria,
+      Horas extra, Domingo trabajado o Nómina, según el origen.
     </p>
   </div>
   }
@@ -186,7 +185,7 @@
         <!-- Barra masiva -->
         <div class="form-dinamic-bulk" *ngIf="
     itemsFA.length > 0 &&
-    !isTreasuryLockedExpense
+    !isTreasuryLockedExpense && !isLaborAuto
   ">
           <div class="bulk-check">
             <mat-checkbox color="primary" class="bulk-checkbox" [checked]="allSelected"
@@ -239,7 +238,7 @@
             <!-- Header del item -->
             <div class="expense-item-card__top">
               <div class="expense-item-card__left">
-                @if (!isTreasuryLockedExpense) {
+                @if (!isTreasuryLockedExpense && !isLaborAuto) {
                 <mat-checkbox color="primary" formControlName="selected">
                 </mat-checkbox>
                 }
@@ -463,9 +462,9 @@
   </form>
 
   <app-btns-section [saveDisabled]="
-    isTreasuryLockedExpense
+    isLaborAuto || (isTreasuryLockedExpense
       ? !canSaveTreasurySupplierCorrection
-      : !form.valid
+      : !form.valid)
   " (action)="onFooterAction($event)">
   </app-btns-section>
 </div>
