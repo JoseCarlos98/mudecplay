@@ -92,8 +92,7 @@
     } @else if (loadError()) {
     <div class="treasury-pending-purchase-orders__message" role="alert">
       <p>No fue posible consultar las órdenes de compra.</p>
-      <button type="button" class="treasury-pending-purchase-orders__action"
-        (click)="loadPendingPurchaseOrders()">Reintentar</button>
+      
     </div>
     } @else if (tableData().data.length === 0) {
     <p class="treasury-pending-purchase-orders__message">No hay órdenes de compra que coincidan con los filtros.</p>

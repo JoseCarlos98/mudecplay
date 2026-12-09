@@ -47,8 +47,17 @@
   &__concept-scroll th { background: #f8fafc; color: #334155; }
   &__amount { text-align: right !important; font-weight: 600; }
   // Las advertencias participan del scroll único del contenido.
-  &__warnings { margin: 0; padding: 0 0 0 1.5rem; }
-  &__warnings li { padding: 0.3rem 0; color: #9a3412; font-size: 0.75rem; }
+  &__warnings { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+  &__warnings li { display: flex; align-items: flex-start; gap: 0.55rem; padding: 0.65rem; border: 1px solid #dbe4ee; border-radius: 7px; background: #f8fafc; color: #334155; font-size: 0.75rem; }
+  &__warnings li > mat-icon { flex: 0 0 22px; font-size: 20px; color: #0284c7; }
+  &__warnings li.payroll-preview-modal__warning--blocking { border-color: #fed7aa; background: #fffaf5; }
+  &__warnings li.payroll-preview-modal__warning--blocking > mat-icon { color: #b45309; }
+  &__warning-content { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+  &__warning-content p { margin: 0.25rem 0 0.4rem; color: inherit; }
+  &__warning-content small { display: block; color: #64748b; }
+  &__warning-content button, &__external-link { max-width: 100%; white-space: normal; }
+  &__external-link { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; cursor: pointer; }
+  &__external-link[aria-disabled='true'] { pointer-events: none; opacity: 0.55; cursor: default; }
   &__footer {
     border-top: 1px solid #e2e8f0;
     background: #fff;

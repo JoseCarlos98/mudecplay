@@ -1,3 +1,4 @@
+import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { Component, OnInit, inject, signal } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
@@ -279,6 +280,7 @@ export class AttendanceTardiness implements OnInit {
   private readonly router = inject(Router);
 
   private readonly route = inject(ActivatedRoute);
+  private incidentEmployee: { id: number; name: string } | null = null;
 
   readonly headerConfig = HEADER_CONFIG;
 
@@ -472,6 +474,14 @@ export class AttendanceTardiness implements OnInit {
 
     this.loadEmployeeAreasCatalog();
 
+    const incident = consumePayrollIncident(this.route, this.router);
+    if (incident?.date) {
+      this.incidentEmployee = { id: incident.employeeId, name: incident.employeeName };
+      this.sorts = [];
+      this.formFilters.patchValue({ workDate: incident.date, employeeName: incident.employeeName, employeeAreaId: null, status: 'tardy' }, { emitEvent: false });
+      this.searchWithFilters();
+      return;
+    }
     this.restoreFiltersFromStorage();
 
   }
@@ -504,7 +514,8 @@ export class AttendanceTardiness implements OnInit {
 
       work_date: ui.workDate ?? null,
 
-      employee_name: ui.employeeName?.trim() || null,
+      employee_name: this.incidentEmployee ? null : ui.employeeName?.trim() || null,
+      employee_id: this.incidentEmployee?.id ?? null,
 
       employee_area_id: ui.employeeAreaId ?? null,
 
@@ -563,12 +574,14 @@ export class AttendanceTardiness implements OnInit {
   searchWithFilters(): void {
 
     const value = this.formFilters.getRawValue();
+    if (this.incidentEmployee && value.employeeName !== this.incidentEmployee.name) this.incidentEmployee = null;
 
     const uiState: entity.AttendanceTardinessUiFilters = {
 
       workDate: value.workDate ?? this.getTodayApiDate(),
 
       employeeName: value.employeeName ?? '',
+      employeeId: this.incidentEmployee?.id ?? null,
 
       employeeAreaId: value.employeeAreaId ?? null,
 
@@ -682,7 +695,7 @@ export class AttendanceTardiness implements OnInit {
 
     this.filters.limit = event.pageSize;
 
-    this.saveFiltersToStorage();
+    this.saveFiltersToStorage(this.filters);
 
     this.loadAttendanceTardiness();
 
@@ -975,6 +988,7 @@ export class AttendanceTardiness implements OnInit {
 
     };
 
+    this.incidentEmployee = null;
     this.storage.removeItem(ATTENDANCE_TARDINESS_FILTERS_KEY);
 
     this.saveFiltersToStorage(this.filters);
@@ -1042,6 +1056,9 @@ export class AttendanceTardiness implements OnInit {
     }
 
     this.sorts = [...(saved.sorts ?? [])];
+    const savedId = saved.employeeId;
+    this.incidentEmployee = typeof savedId === 'number' && Number.isSafeInteger(savedId) && savedId > 0 && saved.employeeName?.trim()
+      ? { id: savedId, name: saved.employeeName } : null;
 
     this.formFilters.patchValue(
 
@@ -1090,6 +1107,7 @@ export class AttendanceTardiness implements OnInit {
         workDate: value.workDate ?? this.getTodayApiDate(),
 
         employeeName: value.employeeName ?? '',
+        employeeId: this.incidentEmployee?.id ?? null,
 
         employeeAreaId: value.employeeAreaId ?? null,
 

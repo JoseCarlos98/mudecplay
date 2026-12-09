@@ -74,11 +74,8 @@
     </section>
 
     <div class="loan-repayments-modal__balance-note">
-      <p>El saldo real es la deuda pendiente; el reservado corresponde a descuentos de nómina aún no aplicados (incluye reservas históricas pendientes de conciliación). Solo puedes abonar el saldo disponible. Los abonos de Nómina se corrigen desde Nómina, no desde este historial.</p>
-      <button type="button" class="btn-primary loan-repayments-modal__new-button"
-        [disabled]="loading() || saving()" (click)="refreshBalances()">
-        <mat-icon>refresh</mat-icon> Actualizar
-      </button>
+      <p>El saldo pendiente es lo que aún debe el empleado. El saldo disponible para abonos manuales descuenta los importes apartados en nóminas y los descuentos históricos por conciliar. Los abonos de nómina se corrigen desde Nómina.</p>
+      
     </div>
     @if (balancesFresh() && currentStatus() === 'active' && currentAvailable() === 0) {
       <p class="loan-repayments-modal__error" role="note">No hay saldo disponible para abonos manuales.</p>

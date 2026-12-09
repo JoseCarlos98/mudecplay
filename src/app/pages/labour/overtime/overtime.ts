@@ -1,3 +1,5 @@
+import { ActivatedRoute, Router } from '@angular/router';
+import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
@@ -202,6 +204,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
 export class Overtime implements OnInit {
 
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -324,6 +328,19 @@ export class Overtime implements OnInit {
 
   ngOnInit(): void {
     this.restoreFiltersFromStorage();
+    const incident = consumePayrollIncident(this.route, this.router);
+    if (incident?.date && (incident.tab === 'overtime' || incident.tab === 'sunday')) {
+      this.activeTab.set(incident.tab);
+      this.sorts = [];
+      this.formFilters.patchValue({
+        workDate: incident.date, employee: [{ id: incident.employeeId, name: incident.employeeName }],
+        area: null, project: [], status: incident.status === 'pending' || incident.status === 'authorized' ? incident.status : null,
+      }, { emitEvent: false });
+      this.setTableConfig();
+      this.loadCatalogs();
+      this.searchWithFilters();
+      return;
+    }
     this.setTableConfig();
     this.loadCatalogs();
     this.loadRecords();
@@ -441,7 +458,7 @@ export class Overtime implements OnInit {
       status: item.status,
       status_label: this.statusLabel(item.status),
       authorized_by: item.authorized_by_user_id == null
-        ? null : `Usuario #${item.authorized_by_user_id}`,
+        ? null : (item.authorized_by_user_name || 'Nombre no disponible'),
     };
   }
 

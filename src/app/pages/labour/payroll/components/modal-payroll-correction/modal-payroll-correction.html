@@ -43,7 +43,7 @@
         } @else if (isLinkedLoan) {
           <strong>Corrección sincronizada de nómina y préstamo</strong>
           <p>Se actualizarán el descuento, el abono existente y el saldo del préstamo. Un importe de $0.00 revierte el abono; puedes restablecerlo posteriormente. Se conservan los demás abonos y la autorización original.</p>
-          <p>El backend verificará el saldo y las reservas de otras nóminas. No se generan movimientos bancarios. Revisa cualquier pago externo antes de confirmar.</p>
+          <p>El sistema verificará el saldo y las reservas de otras nóminas. No se generan movimientos bancarios. Revisa cualquier pago externo antes de confirmar.</p>
         } @else {
           <strong>Corrección de una nómina cerrada</strong>
           <p>Solo se modifica el importe de este concepto. La autorización y los registros de origen se conservan. No se registran pagos ni se modifican costos por proyecto. El motivo quedará en el historial.</p>
@@ -112,9 +112,9 @@
               <span>Variación estimada del saldo del préstamo</span>
               <strong>{{ totals.difference > 0 ? '+' : '' }}{{ totals.difference | currency:'MXN':'symbol':'1.2-2' }}</strong>
             </div>
-            <small>El saldo final y el máximo permitido se validan en el backend al guardar.</small>
+            <small>El saldo final y el máximo permitido se validan en el sistema al guardar.</small>
           } @else {
-            <small>El backend verificará y recalculará los importes antes de guardar.</small>
+            <small>El sistema verificará y recalculará los importes antes de guardar.</small>
           }
         </section>
       } @else if (newAmount !== null && !linkedAmountInvalid) {

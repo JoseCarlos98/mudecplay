@@ -132,7 +132,7 @@ export class ModalPayrollConceptChange implements OnInit {
     if (code === 'COMPENSATION') return this.removing ? 'Se cancelará la compensación de origen. No afecta proyectos. No uses esta operación para trasladar una compensación válida.' : 'Se incorporará la compensación aprobada, sin afectar proyectos.';
     if (code === 'OVERTIME' || code === 'SUNDAY_WORKED') return this.removing ? 'Se cancelará el registro de Mano de Obra y se desactivará su gasto. No uses esta operación si el trabajo fue válido o tiene pagos externos.' : 'Se utilizará el registro autorizado y su gasto existente, sin generar otro.';
     if (code === 'LOAN_PLANNED_DEDUCTION') return this.removing ? 'Se revertirá el abono y se restaurará el saldo real del préstamo.' : 'Se aplicará un abono definitivo al préstamo, respetando las demás reservas.';
-    if (code === 'ABSENCE_DEDUCTION') return this.removing ? 'Se retirará el descuento agrupado completo y se restaurarán los días pagados del snapshot. No se modifican asistencias.' : 'Se incorporarán las faltas confirmadas adicionales y se ajustarán los días pagados históricos.';
+    if (code === 'ABSENCE_DEDUCTION') return this.removing ? 'Se retirará el descuento agrupado completo y se restaurarán los días pagados registrados en la nómina. No se modifican asistencias.' : 'Se incorporarán las faltas confirmadas adicionales y se ajustarán los días pagados históricos.';
     return 'Se modifica únicamente la nómina; no se cambia la asistencia de origen.';
   }
   onAction(action: string): void { if (action === 'save') this.save(); else if (action === 'cancel' || action === 'close') this.close(); }

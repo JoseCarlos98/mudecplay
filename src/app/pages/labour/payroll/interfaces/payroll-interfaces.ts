@@ -97,6 +97,7 @@ export interface PayrollRunPreview {
     version: number;
     status: PayrollRunStatus;
     approved_by_user_id: number | null;
+    approved_by_user_name?: string | null;
     approved_by_employee_id: number | null;
     approved_by_name_snapshot: string | null;
     approved_at: string | null;
@@ -123,6 +124,7 @@ export interface PayrollPreviewEmployee {
   deductions: string;
   net: string;
   warnings: unknown[];
+  warning_details?: PayrollWarningView[];
   concepts: PayrollPreviewConcept[];
 }
 
@@ -332,6 +334,7 @@ export interface PayrollCorrectionHistoryItem {
   before: PayrollCorrectionSnapshot;
   after: PayrollCorrectionResult;
   performed_by_user_id: number;
+  performed_by_user_name?: string | null;
   created_at: string;
 }
 
@@ -364,4 +367,22 @@ export interface RemoveClosedPayrollConceptDto {
   correction_scope: PayrollCorrectionScope;
   reason: string;
   request_id: string;
+}
+
+export type PayrollWarningTarget = 'attendance' | 'tardiness' | 'overtime' | 'sunday' | 'compensation' | 'employee';
+export interface PayrollWarningAction {
+  target: PayrollWarningTarget;
+  date?: string;
+  status?: 'pending' | 'authorized';
+  view?: 'unassigned' | 'cancelled';
+  record_id?: string;
+}
+export interface PayrollWarningView {
+  code: string;
+  severity: 'blocking' | 'info';
+  message: string;
+  date?: string;
+  action?: PayrollWarningAction;
+  future?: boolean;
+  needs_recalculation?: boolean;
 }

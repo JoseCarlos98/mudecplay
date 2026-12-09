@@ -751,7 +751,7 @@ export class AttendanceClockImport implements OnInit {
       }),
     ).subscribe({
       error: (err: HttpErrorResponse) => this.errorMessage.set(mappingSaved
-        ? `La vinculación se guardó, pero no se pudo actualizar la revisión automáticamente. ${this.errorText(err)} Usa «Actualizar revisión» para reintentar.`
+        ? `La vinculación se guardó, pero no se pudo actualizar la revisión automáticamente. ${this.errorText(err)} Vuelve al historial y abre nuevamente esta importación en revisión.`
         : this.errorText(err)),
     });
   }
@@ -834,7 +834,7 @@ export class AttendanceClockImport implements OnInit {
     this.mappingControls.clear();
     this.bulkSelectedIds.set([]);
     this.activeImportId.set(importId);
-    this.loadReviewPage(1, 20);
+    this.loadReviewPage(1, 20, true);
   }
 
   onPageChange(event: PageEvent): void {
@@ -842,13 +842,20 @@ export class AttendanceClockImport implements OnInit {
     this.loadReviewPage(event.pageIndex + 1, event.pageSize);
   }
 
-  private loadReviewPage(page: number, limit: number): void {
+  private loadReviewPage(page: number, limit: number, reconcileOnOpen = false): void {
     const importId = this.activeImportId();
     if (!importId || this.loading()) return;
     this.errorMessage.set(null);
     this.loading.set(true);
     this.importService.getRows(importId, page, limit)
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(
+        switchMap(result => reconcileOnOpen && result.status === 'processing'
+          ? this.importService.reconcile(importId).pipe(
+              switchMap(() => this.importService.getRows(importId, page, limit)),
+            )
+          : of(result)),
+        finalize(() => this.loading.set(false)),
+      )
       .subscribe({
         next: (result) => {
           this.setStagedResult(result);

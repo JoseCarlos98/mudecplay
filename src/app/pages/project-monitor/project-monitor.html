@@ -68,42 +68,7 @@
         }
 
 
-        <button
-          type="button"
-          class="
-            btn-primary
-          "
-          [disabled]="loading()"
-          (click)="refreshNow()">
-
-
-          <mat-icon
-            [class.project-monitor__refresh-icon--loading]="
-              loading()
-            ">
-
-            refresh
-
-          </mat-icon>
-
-
-          <span>
-
-            @if (
-              loading()
-            ) {
-
-              Actualizando...
-
-            } @else {
-
-              Actualizar ahora
-
-            }
-
-          </span>
-
-        </button>
+        
 
       </div>
 

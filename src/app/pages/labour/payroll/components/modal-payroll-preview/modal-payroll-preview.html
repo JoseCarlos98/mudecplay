@@ -46,7 +46,7 @@
           <mat-icon class="c-form-alert__icon">verified_user</mat-icon>
           <div class="c-form-alert__content">
             <strong>Autorizó: {{ result.run.approved_by_name_snapshot || 'Sin empleado registrado (histórico)' }}</strong>
-            <p>Registrado por: usuario {{ result.run.approved_by_user_id ?? '—' }}
+            <p>Registrado por: {{ result.run.approved_by_user_name || 'Nombre no disponible' }}
               @if (result.run.approved_at) {
                 · {{ result.run.approved_at | date:'dd/MM/yyyy HH:mm' }}
               }
@@ -69,7 +69,7 @@
           <mat-icon class="c-form-alert__icon">info</mat-icon>
           <div class="c-form-alert__content">
             <strong>Cálculo provisional; no representa un pago.</strong>
-            <p>Los descuentos de préstamos reservan saldo disponible sin generar abonos definitivos. Puedes gestionarlos al seleccionar un empleado. La autorización y el cierre se realizan fuera de esta vista.</p>
+            <p>Selecciona un empleado para revisar sus conceptos y preparar descuentos de préstamos. Los descuentos se aplicarán al saldo al autorizar y cerrar la nómina; este borrador no registra un pago.</p>
           </div>
         </div>
       }
@@ -112,8 +112,8 @@
             </div>
             @if (loanPanelOpen) {
               <section id="draft-loan-panel" class="payroll-preview-modal__loan-panel" aria-label="Descuentos de préstamos del empleado">
-                <h3>Préstamos de {{ worker.employee_name }}</h3>
-                <p>El saldo disponible excluye todas las reservas. El máximo para esta nómina incluye el descuento que ya tiene reservado. Guardar sustituye el importe anterior; retirar libera la reserva.</p>
+                <h3>Descuentos de préstamos — {{ worker.employee_name }}</h3>
+                <p>Indica cuánto se descontará esta semana. El importe disponible para esta nómina incluye el descuento que ya apartaste. Puedes cambiarlo o retirarlo antes del cierre; el descuento se aplicará al saldo al autorizar y cerrar la nómina.</p>
                 @if (loanMessage) { <p class="payroll-preview-modal__loan-success" role="status">{{ loanMessage }}</p> }
                 @if (loanError) { <p class="payroll-preview-modal__loan-error" role="alert">{{ loanError }}</p> }
                 @if (loanLoading || loading) {
@@ -125,15 +125,18 @@
                     <article class="payroll-preview-modal__loan-card">
                       <div class="payroll-preview-modal__loan-title">
                         <strong>Préstamo #{{ loan.id }}</strong>
+                        @if (loanHistoryUrl(worker, loan.id); as url) {
+                          <a class="btn-outline payroll-preview-modal__external-link" [href]="url" target="_blank" rel="noopener noreferrer" title="Abrir historial en otra pestaña">Ver préstamo <mat-icon>open_in_new</mat-icon></a>
+                        }
                         <span>Entrega: {{ loan.disbursed_on ? (loan.disbursed_on | date:'dd/MM/yyyy':'UTC') : '—' }} · Principal: {{ loan.principal_amount | currency:'MXN':'symbol':'1.2-2' }}</span>
                       </div>
                       <div class="payroll-preview-modal__loan-balances">
-                        <div><span>Saldo real</span><strong>{{ loan.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-                        <div><span>Reservado total</span><strong>{{ loan.reserved_amount | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-                        <div><span>Saldo disponible</span><strong>{{ loan.available_balance | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-                        <div><span>Reservado en esta nómina</span><strong>{{ loan.current_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Saldo pendiente</span><strong>{{ loan.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        
+                        
+                        <div><span>Descuento de esta semana</span><strong>{{ loan.current_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
                         <div><span>Reservado en otras nóminas</span><strong>{{ loan.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
-                        <div><span>Máximo para esta nómina</span><strong>{{ loan.max_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+                        <div><span>Disponible para esta nómina</span><strong>{{ loan.max_deduction | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
                       </div>
                       <div class="payroll-preview-modal__loan-edit" [attr.inert]="loanBusy ? '' : null">
                         <app-input-field [formControl]="loanAmountControls[loan.id]" label="Descuento (MXN)"
@@ -153,13 +156,16 @@
                       }
                     </article>
                   } @empty {
-                    <p>No hay préstamos activos elegibles para este trabajador en la semana seleccionada.</p>
+                    <p>Este empleado no tiene préstamos disponibles para descontar en la semana seleccionada.</p>
                   }
                   @for (concept of unavailableLoanConcepts; track concept.line_key) {
                     <article class="payroll-preview-modal__loan-card">
                       <strong>Préstamo #{{ concept.source_record_id }} · Reserva existente</strong>
-                      <p>Importe: {{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}. El préstamo ya no aparece como elegible; sólo se permite intentar retirar la reserva.</p>
-                      <button type="button" class="btn-outline" [disabled]="loanBusy" (click)="removeLoanDeduction(concept.source_record_id!)">Retirar reserva</button>
+                      @if (loanHistoryUrl(worker, concept.source_record_id); as url) {
+                        <a class="btn-outline payroll-preview-modal__external-link" [href]="url" target="_blank" rel="noopener noreferrer" title="Abrir historial en otra pestaña">Ver préstamo <mat-icon>open_in_new</mat-icon></a>
+                      }
+                      <p>Importe: {{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}. Este préstamo ya no está disponible para nuevos descuentos. Puedes retirar el descuento preparado.</p>
+                      <button type="button" class="btn-outline" [disabled]="loanBusy" (click)="removeLoanDeduction(concept.source_record_id!)">Retirar descuento</button>
                     </article>
                   }
                 }
@@ -209,13 +215,36 @@
               </tbody>
             </table>
           </div>
-          <h3>Advertencias del empleado ({{ worker.warnings.length }})</h3>
-          @if (worker.warnings.length) {
+          <h3>Incidencias del empleado ({{ worker.warningViews.length }})</h3>
+          @if (worker.warningViews.length) {
+            @if (canNavigateIncidents) {
+              <p>Abre las incidencias en otra pestaña, corrígelas en su módulo y regresa a nómina para recalcular antes de autorizar.</p>
+            } @else {
+              <p>Observaciones registradas durante el cálculo. No modifican la nómina histórica.</p>
+            }
             <ul class="payroll-preview-modal__warnings">
-              @for (warning of worker.warnings; track $index) { <li>{{ asWarning(warning) }}</li> }
+              @for (warning of worker.warningViews; track $index) {
+                <li [class.payroll-preview-modal__warning--blocking]="warning.severity === 'blocking'">
+                  <mat-icon>{{ warning.severity === 'blocking' ? 'warning_amber' : 'info_outline' }}</mat-icon>
+                  <div class="payroll-preview-modal__warning-content">
+                    <strong>{{ warning.severity === 'blocking' ? (canNavigateIncidents ? 'Bloqueante' : 'Bloqueo registrado') : 'Informativa' }}</strong>
+                    @if (warning.date) { <span> · {{ warning.date | date:'dd/MM/yyyy':'UTC' }}</span> }
+                    <p>{{ warning.message }}</p>
+                    @if (warning.future) { <small>Fecha futura. Registra la información cuando corresponda y vuelve a calcular.</small> }
+                    @else if (warning.needs_recalculation) { <small>El registro original cambió de estado. Vuelve a calcular para comprobar si sigue pendiente.</small> }
+                    @else if (incidentLabel(warning); as label) {
+                      <a class="btn-outline payroll-preview-modal__external-link" [href]="incidentUrl(worker, warning)"
+                        [attr.aria-disabled]="incidentUrl(worker, warning) ? null : 'true'" target="_blank" rel="noopener noreferrer"
+                        title="Abrir en otra pestaña">
+                        {{ label }} <mat-icon>open_in_new</mat-icon>
+                      </a>
+                    } @else if (canNavigateIncidents && warning.action) { <small>Solicita la revisión a un responsable con acceso al módulo.</small> }
+                  </div>
+                </li>
+              }
             </ul>
           } @else {
-            <p>Sin advertencias registradas para este empleado.</p>
+            <p>Sin incidencias registradas para este empleado.</p>
           }
         </section>
       }

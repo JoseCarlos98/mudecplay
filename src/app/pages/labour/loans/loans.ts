@@ -1,3 +1,5 @@
+import { ActivatedRoute, Router } from '@angular/router';
+import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -77,6 +79,10 @@ export class Loans implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly storage = inject(LocalStorageService);
   private subscription?: Subscription;
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private initialLoanLookup?: Subscription;
+  initialLoanError = '';
   readonly loadingTable = signal(false);
   readonly summary = signal<LoansSummary>({ ...EMPTY_SUMMARY });
   readonly headerConfig: ModuleHeaderConfig = { showNew: true, newRoles: ['PRESTAMOS_EDITOR'] };
@@ -134,6 +140,22 @@ export class Loans implements OnInit {
 
   ngOnInit(): void {
     this.restoreFilters();
+    const incident = consumePayrollIncident(this.route, this.router);
+    if (incident) {
+      this.sorts = [];
+      this.formFilters.patchValue({ employees: [{ id: incident.employeeId, name: incident.employeeName }],
+        status: null, dateRange: null }, { emitEvent: false });
+      this.searchWithFilters();
+      if (incident.loanId && this.auth.hasRole('PRESTAMOS_EDITOR')) {
+        this.initialLoanLookup = this.service.getLoanSnapshot(incident.loanId, incident.employeeId)
+          .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+          .subscribe({
+            next: loan => this.openLoanHistory(loan),
+            error: () => { this.initialLoanError = 'No fue posible abrir el préstamo solicitado. Puedes consultar los préstamos del empleado en la tabla.'; },
+          });
+      }
+      return;
+    }
     this.loadLoans();
   }
   get hasActiveFilters(): boolean {
@@ -207,6 +229,7 @@ export class Loans implements OnInit {
     }
   }
   searchWithFilters(): void {
+    this.cancelInitialLoanLookup();
     const v = this.formFilters.getRawValue();
     // El datepicker entrega { startDate, endDate } como YYYY-MM-DD | null.
     // NestJS mantiene sus campos existentes requested_from/requested_to.
@@ -226,6 +249,7 @@ export class Loans implements OnInit {
     this.loadLoans();
   }
   clearFilters(): void {
+    this.cancelInitialLoanLookup();
     this.sorts = [];
     this.formFilters.reset({ employees: [], status: null, dateRange: null }, { emitEvent: false });
     this.filters = {
@@ -240,6 +264,7 @@ export class Loans implements OnInit {
     if (action === 'clean') this.clearFilters();
   }
   onSortChange(event: DataTableSortEvent): void {
+    this.cancelInitialLoanLookup();
     const allowed = new Set(['employee_name', 'requested_on', 'disbursed_on',
       'principal_amount', 'remaining_balance', 'status', 'created_at', 'id']);
     this.sorts = event.sorts.filter((item) => allowed.has(item.key))
@@ -250,18 +275,21 @@ export class Loans implements OnInit {
     this.loadLoans();
   }
   onPageChange(event: PageEvent): void {
+    this.cancelInitialLoanLookup();
     this.filters.page = event.pageIndex + 1;
     this.filters.limit = event.pageSize;
     this.persistFilters();
     this.loadLoans();
   }
   onHeaderAction(action: string): void {
+    this.cancelInitialLoanLookup();
     if (action !== 'new' || !this.auth.hasRole('PRESTAMOS_EDITOR')) return;
     this.dialogs.open(ModalLoanForm, undefined, 'medium').afterClosed()
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((changed) => { if (changed === true) this.loadLoans(); });
   }
   onTableAction(event: DataTableActionEvent<LoanRow>): void {
+    this.cancelInitialLoanLookup();
     if (this.loadingTable() || !this.auth.hasRole('PRESTAMOS_EDITOR')) return;
     const row = event.row;
     if (event.type === 'disburse' && row.status === 'pending') {
@@ -273,11 +301,21 @@ export class Loans implements OnInit {
         .pipe(take(1), takeUntilDestroyed(this.destroyRef))
         .subscribe((changed) => { if (changed === true) this.loadLoans(); });
     } else if (event.type === 'repayments') {
-      this.dialogs.open(ModalLoanRepayments, { loan: row }, 'large').afterClosed()
-        .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-        .subscribe(() => this.loadLoans());
+      this.openLoanHistory(row);
     }
   }
+  private cancelInitialLoanLookup(): void {
+    this.initialLoanLookup?.unsubscribe();
+    this.initialLoanError = '';
+  }
+
+  private openLoanHistory(loan: EmployeeLoanDto): void {
+    if (!this.auth.hasRole('PRESTAMOS_EDITOR')) return;
+    this.dialogs.open(ModalLoanRepayments, { loan: this.toRow(loan) }, 'large').afterClosed()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.loadLoans());
+  }
+
   private persistFilters(): void {
     this.storage.setItem(FILTERS_KEY, {
       ...this.filters,

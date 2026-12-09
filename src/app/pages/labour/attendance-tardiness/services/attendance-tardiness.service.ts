@@ -52,6 +52,8 @@ export class AttendanceTardinessService {
 
       }
 
+      if (filters.employee_id != null) params = params.set('employee_id', String(filters.employee_id));
+
       if (filters.employee_name?.trim()) {
 
         params = params.set('employee_name', filters.employee_name.trim());

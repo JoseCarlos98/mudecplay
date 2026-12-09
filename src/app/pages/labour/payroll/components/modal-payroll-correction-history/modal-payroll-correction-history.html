@@ -68,7 +68,7 @@
             }
           }
           <section class="history-reason"><span>Motivo</span><p>{{ row.reason || 'Sin motivo registrado' }}</p></section>
-          <footer class="history-actor"><mat-icon>person</mat-icon> Registrado por: usuario #{{ row.performed_by_user_id }}</footer>
+          <footer class="history-actor"><mat-icon>person</mat-icon> Registrado por: {{ row.performed_by_user_name || 'Nombre no disponible' }}</footer>
         </article>
       } @empty {
         <div class="history-empty"><mat-icon>history</mat-icon><strong>Sin correcciones registradas</strong><p>Esta nómina no tiene modificaciones administrativas.</p></div>

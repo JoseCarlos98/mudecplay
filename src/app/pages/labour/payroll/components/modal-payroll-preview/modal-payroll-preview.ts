@@ -1,3 +1,6 @@
+import { Router } from '@angular/router';
+import { Location } from '@angular/common';
+import { payrollDestinationUrl } from '../../utils/payroll-incident-route';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { CommonModule } from '@angular/common';
@@ -28,6 +31,8 @@ import {
   PayrollPreviewConcept,
   PayrollPreviewEmployee,
   PayrollRunPreview,
+  PayrollWarningView,
+  PayrollWarningTarget,
 } from '../../interfaces/payroll-interfaces';
 import { PayrollService } from '../../services/payroll.service';
 import { AuthService } from '../../../../../auth/services/auth.service';
@@ -44,6 +49,7 @@ import { ModalPayrollConceptChange, PayrollConceptChangeData } from '../modal-pa
 
 interface PreviewEmployeeRow extends PayrollPreviewEmployee {
   employee_name: string;
+  warningViews: PayrollWarningView[];
   paid_days_value: number;
   earnings_value: number;
   deductions_value: number;
@@ -67,6 +73,8 @@ export class ModalPayrollPreview implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly dialogs = inject(DialogService);
   private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
 
   @ViewChild('previewBody', { read: ElementRef })
   private previewBody?: ElementRef<HTMLDivElement>;
@@ -139,6 +147,7 @@ export class ModalPayrollPreview implements OnInit {
           this.currentRunId = preview?.run.id ?? runId;
           this.employees = (preview?.employees ?? []).map(employee => ({
             ...employee,
+            warningViews: this.warningViews(employee),
             employee_name: employee.name || `Empleado #${employee.id}`,
             paid_days_value: Number(employee.paid_days ?? 0),
             earnings_value: Number(employee.earnings ?? 0),
@@ -422,15 +431,63 @@ export class ModalPayrollPreview implements OnInit {
       .subscribe(() => { this.historyOpen = false; });
   }
 
-  asWarning(value: unknown): string {
-    if (typeof value === 'string') return value;
-    if (value && typeof value === 'object') {
-      const item = value as Record<string, unknown>;
-      const message = item['message'] ?? item['detail'] ?? item['code'];
-      if (typeof message === 'string') return message;
-      return JSON.stringify(item);
+  private warningViews(employee: PayrollPreviewEmployee): PayrollWarningView[] {
+    // El contrato nuevo es aditivo. Un servidor antiguo conserva avisos legibles, sin enlaces inventados.
+    if (Array.isArray(employee.warning_details) && employee.warning_details.length === employee.warnings.length) {
+      return employee.warning_details;
     }
-    return String(value ?? 'Advertencia sin detalle');
+    return (employee.warnings ?? []).map<PayrollWarningView>(value => {
+      const text = typeof value === 'string' ? value : 'Advertencia sin detalle disponible.';
+      return { code: 'LEGACY', severity: text.startsWith('BLOQUEO:') ? 'blocking' : 'info',
+        message: text.replace(/^BLOQUEO:\s*/, '').replace('Sueldo histórico sin asistencia: se tomó employees.weekly_salary actual.', 'No hay historial salarial en las asistencias. Se utilizó el sueldo semanal actual del empleado.') };
+    });
+  }
+
+  private readonly incidentDestinations: Record<PayrollWarningTarget, { path: string; label: string; roles: string[] }> = {
+    attendance: { path: 'asistencia-diaria', label: 'Ir a asistencias', roles: ['ASISTENCIA_EDITOR'] },
+    tardiness: { path: 'llegadas-retardos', label: 'Ir a retardos', roles: ['LLEGADAS_RETARDOS_EDITOR'] },
+    overtime: { path: 'horas-extras', label: 'Ir a horas extra', roles: ['ASISTENCIA_EDITOR', 'HORAS_EXTRA_AUTORIZADOR'] },
+    sunday: { path: 'horas-extras', label: 'Ir a domingos trabajados', roles: ['ASISTENCIA_EDITOR', 'HORAS_EXTRA_AUTORIZADOR'] },
+    compensation: { path: 'compensaciones', label: 'Ir a compensaciones', roles: ['COMPENSACIONES_EDITOR'] },
+    employee: { path: 'empleados', label: 'Revisar empleado', roles: ['EMPLEADOS_EDITOR'] },
+  };
+
+  get canNavigateIncidents(): boolean {
+    return this.isProvisional && this.period.status === 'open' && !this.loadFailed;
+  }
+
+  incidentLabel(warning: PayrollWarningView): string | null {
+    if (!this.canNavigateIncidents || !warning.action || warning.future || warning.needs_recalculation) return null;
+    const destination = this.incidentDestinations[warning.action.target];
+    return destination && this.auth.hasAnyRole(destination.roles) ? destination.label : null;
+  }
+
+  incidentUrl(worker: PreviewEmployeeRow, warning: PayrollWarningView): string | null {
+    if (!this.incidentLabel(warning) || !warning.action || this.loanBusy || this.correctionOpen || this.historyOpen || this.loading) return null;
+    const action = warning.action;
+    const destination = this.incidentDestinations[action.target];
+    const commands = action.target === 'employee'
+      ? ['/mano-de-obra', destination.path, 'editar', worker.id]
+      : ['/mano-de-obra', destination.path];
+    const queryParams = action.target === 'employee' ? {} : {
+      from: 'payroll', employeeId: worker.id, employeeName: worker.employee_name,
+      ...(action.date ? { date: action.date } : {}),
+      ...(action.status ? { status: action.status } : {}),
+      ...(action.view ? { view: action.view } : {}),
+      ...(action.target === 'overtime' || action.target === 'sunday' ? { tab: action.target } : {}),
+    };
+    return payrollDestinationUrl(this.router, this.location, commands, queryParams);
+  }
+
+  get canViewLoanHistory(): boolean {
+    return this.canManageDraftLoans && this.auth.hasRole('PRESTAMOS_EDITOR');
+  }
+
+  loanHistoryUrl(worker: PreviewEmployeeRow, loanId: string | null | undefined): string | null {
+    if (!this.canViewLoanHistory || this.loanBusy || this.loading || !loanId || !/^[1-9]\d{0,19}$/.test(loanId)) return null;
+    return payrollDestinationUrl(this.router, this.location, ['/mano-de-obra', 'prestamos'], {
+      from: 'payroll', employeeId: worker.id, employeeName: worker.employee_name, loanId,
+    });
   }
 
   readonly conceptLabels: Readonly<Record<string, string>> = {

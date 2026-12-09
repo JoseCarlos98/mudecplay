@@ -1,3 +1,5 @@
+import { ActivatedRoute, Router } from '@angular/router';
+import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -84,6 +86,9 @@ type AttendanceStatusCard = entity.EmployeeAttendanceRow & {
 export class DailyAssistance implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private incidentEmployeeId: number | null = null;
   private readonly dailyAssistanceService = inject(DailyAssistanceService);
   private readonly catalogsService = inject(CatalogsService);
   private readonly dialogService = inject(DialogService);
@@ -136,7 +141,20 @@ export class DailyAssistance implements OnInit {
   isGeneratingSunday = false;
 
   ngOnInit(): void {
+    const incident = consumePayrollIncident(this.route, this.router);
+    if (incident?.date) {
+      this.formFilters.patchValue({ workDate: incident.date }, { emitEvent: false });
+      this.incidentEmployeeId = incident.employeeId;
+      this.employeeSearchTerm = incident.employeeName;
+      this.currentView = incident.view === 'cancelled' ? 'cancelled' : 'unassigned';
+    }
     this.searchWithFilters();
+  }
+
+  onEmployeeSearchChange(value: string | null): void {
+    const next = value ?? '';
+    if (next !== this.employeeSearchTerm) this.incidentEmployeeId = null;
+    this.employeeSearchTerm = next;
   }
 
 
@@ -198,10 +216,11 @@ export class DailyAssistance implements OnInit {
     const value = this.formFilters.getRawValue();
     const today = this.getToday();
 
-    return (value.workDate ?? today) !== today;
+    return (value.workDate ?? today) !== today || this.incidentEmployeeId !== null || !!this.employeeSearchTerm.trim() || !!this.projectSearchTerm.trim();
   }
 
   get displayEmployees(): EmployeeCard[] {
+    if (this.incidentEmployeeId !== null) return this.employees.filter(row => row.id === this.incidentEmployeeId);
     const term = this.normalizeText(this.employeeSearchTerm);
 
     if (!term) return this.employees;
@@ -343,6 +362,9 @@ export class DailyAssistance implements OnInit {
   }
 
   clearFilters(): void {
+    this.employeeSearchTerm = '';
+    this.projectSearchTerm = '';
+    this.incidentEmployeeId = null;
     const today = this.getToday();
 
     this.formFilters.reset(
@@ -932,6 +954,7 @@ export class DailyAssistance implements OnInit {
   }
 
   private filterAssignments(rows: AssignmentCard[]): AssignmentCard[] {
+    if (this.incidentEmployeeId !== null) return rows.filter(row => row.employee_id === this.incidentEmployeeId);
     const term = this.normalizeText(this.employeeSearchTerm);
 
     if (!term) return rows;
@@ -952,6 +975,7 @@ export class DailyAssistance implements OnInit {
   }
 
   private filterAttendanceStatusCards(rows: AttendanceStatusCard[]): AttendanceStatusCard[] {
+    if (this.incidentEmployeeId !== null) return rows.filter(row => row.employee_id === this.incidentEmployeeId);
     const term = this.normalizeText(this.employeeSearchTerm);
 
     if (!term) return rows;

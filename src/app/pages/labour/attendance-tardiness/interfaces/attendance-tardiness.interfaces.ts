@@ -48,6 +48,8 @@ export interface AttendanceTardinessUiFilters {
 
   employeeName: string;
 
+  employeeId?: number | null;
+
   employeeAreaId: number | null;
 
   status: AttendanceArrivalStatus | null;
@@ -69,6 +71,8 @@ export interface AttendanceTardinessFilters {
   work_date: string | null;
 
   employee_name: string | null;
+
+  employee_id?: number | null;
 
   employee_area_id: number | null;
 

@@ -213,9 +213,7 @@
           <h3 id="clock-history-title">Historial de importaciones</h3>
           <p>Continúa una carga anterior por su nombre y fecha, sin recordar el ID ni volver a subir el Excel.</p>
         </div>
-        <button type="button" class="btn-outline" [disabled]="loadingHistory() || loading()" (click)="refreshHistory()">
-          <mat-icon>refresh</mat-icon> Actualizar
-        </button>
+        
       </div>
 
       @if (loadingHistory()) {
@@ -266,9 +264,7 @@
           <h3 id="clock-saved-title">Importación #{{ batch.import_id }}</h3>
           <p>{{ batch.file_name }} · Estado: {{ batch.status }}</p>
         </div>
-        <button type="button" class="btn-outline" [disabled]="loading()" (click)="reconcileImport()">
-          <mat-icon>sync</mat-icon> Actualizar revisión
-        </button>
+        
       </div>
       <div class="clock-import-stats clock-import-stats--review">
         <article class="clock-import-stat"><span>Total</span><strong>{{ batch.total_rows }}</strong></article>
@@ -331,7 +327,7 @@
             Quedan {{ batch.pending_rows }} pendientes
             de revisión. Las filas omitidas y las
             asistencias previamente registradas se
-            conservan según las validaciones del backend.
+            conservan según las reglas del sistema.
           </span>
         </div>
       </section>
@@ -339,8 +335,7 @@
 
       <div class="clock-import-message clock-import-message--info">
         <mat-icon>info_outline</mat-icon>
-        <span>Al vincular un trabajador, la revisión se actualiza automáticamente. Usa «Actualizar revisión» solo si
-          cambiaste vinculaciones desde otra pantalla o necesitas reintentar. Esto no aplica ninguna asistencia.</span>
+        <span>La revisión se actualiza al vincular trabajadores o al volver a abrir una importación en revisión. Esto no registra asistencias.</span>
       </div>
     </section>
 

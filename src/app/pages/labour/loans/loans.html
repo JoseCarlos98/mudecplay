@@ -21,6 +21,7 @@
         <p class="loans-error">La fecha final debe ser igual o posterior a la inicial.</p>
       }
     </form>
+    @if (initialLoanError) { <p class="loans-error" role="alert">{{ initialLoanError }}</p> }
   </section>
 
   <!-- INDICADORES: MISMO ESTILO VISUAL DE HORAS EXTRA -->

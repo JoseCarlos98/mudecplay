@@ -1,3 +1,5 @@
+import { ActivatedRoute, Router } from '@angular/router';
+import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -95,6 +97,8 @@ function validStatus(value: unknown): CompensationStatus | null {
 })
 export class Compensations implements OnInit {
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly service = inject(CompensationsService);
   private readonly storage = inject(LocalStorageService);
@@ -161,6 +165,16 @@ export class Compensations implements OnInit {
 
   ngOnInit(): void {
     this.restoreFilters();
+    const incident = consumePayrollIncident(this.route, this.router);
+    if (incident?.date) {
+      this.sorts = [];
+      this.formFilters.patchValue({ employees: [{ id: incident.employeeId, name: incident.employeeName }],
+        status: incident.status === 'pending' ? 'pending' : null,
+        dateRange: { startDate: incident.date, endDate: incident.date },
+      }, { emitEvent: false });
+      this.searchWithFilters();
+      return;
+    }
     this.loadCompensations();
   }
 

@@ -300,7 +300,8 @@
 
           <div class="daily-board-column__search">
             <app-input-field
-              [(ngModel)]="employeeSearchTerm"
+              [ngModel]="employeeSearchTerm"
+              (ngModelChange)="onEmployeeSearchChange($event)"
               [ngModelOptions]="{ standalone: true }"
               [label]="employeeSearchLabel"
               type="text"

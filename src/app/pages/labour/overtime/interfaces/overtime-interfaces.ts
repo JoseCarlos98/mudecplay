@@ -83,6 +83,8 @@ export interface LabourExtraRecordDto {
 
   authorized_by_user_id: number | null;
 
+  authorized_by_user_name?: string | null;
+
   authorized_at: string | null;
 
 }
