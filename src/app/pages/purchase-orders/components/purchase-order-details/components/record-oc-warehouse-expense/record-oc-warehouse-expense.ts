@@ -1,11 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import {
   CommonModule,
   Location,
 } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 import {
   AbstractControl,
@@ -65,7 +65,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   templateUrl: './record-oc-warehouse-expense.html',
   styleUrl: './record-oc-warehouse-expense.scss',
 })
-export class RecordOcWarehouseExpense implements OnInit {
+export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
+  private readonly itemSubscriptions = new Map<FormGroup, Subscription>();
   private readonly route = inject(ActivatedRoute);
   private readonly location = inject(Location);
   private readonly fb = inject(FormBuilder);
@@ -322,9 +323,28 @@ export class RecordOcWarehouseExpense implements OnInit {
   }
 
   addItem(): void {
-    this.itemsFA.push(
-      this.createItemGroup(),
-    );
+    const group = this.createItemGroup();
+    this.itemsFA.push(group);
+
+    // valueChanges también cubre el botón Limpiar del ControlValueAccessor.
+    const subscription = new Subscription();
+    subscription.add(group.get('quantity')!.valueChanges.subscribe(() => {
+      this.recalculateWarehouseAmount(group);
+      this.syncPaymentDate(group);
+    }));
+    subscription.add(group.get('unit_price')!.valueChanges.subscribe(() => {
+      this.recalculateWarehouseAmount(group);
+      this.syncPaymentDate(group);
+    }));
+    subscription.add(group.get('payment_amount')!.valueChanges.subscribe(() => {
+      this.syncPaymentDate(group);
+    }));
+    this.itemSubscriptions.set(group, subscription);
+  }
+
+  ngOnDestroy(): void {
+    this.itemSubscriptions.forEach((subscription) => subscription.unsubscribe());
+    this.itemSubscriptions.clear();
   }
 
   removeItem(
@@ -337,9 +357,10 @@ export class RecordOcWarehouseExpense implements OnInit {
       return;
     }
 
-    this.itemsFA.removeAt(
-      index,
-    );
+    const group = this.itemsFA.at(index) as FormGroup;
+    this.itemSubscriptions.get(group)?.unsubscribe();
+    this.itemSubscriptions.delete(group);
+    this.itemsFA.removeAt(index);
   }
 
   onProductSelected(
@@ -390,142 +411,31 @@ export class RecordOcWarehouseExpense implements OnInit {
       .updateValueAndValidity();
   }
 
-  onQuantityOrPriceChange(
-    index: number,
-  ): void {
+  private syncPaymentDate(group: FormGroup): void {
+    const quantityCtrl = group.get('quantity');
+    const priceCtrl = group.get('unit_price');
+    const paymentCtrl = group.get('payment_amount');
+    const paymentDateCtrl = group.get('payment_date');
+    if (!quantityCtrl || !priceCtrl || !paymentCtrl || !paymentDateCtrl) return;
 
-    const group =
-      this.itemsFA.at(
-        index,
-      ) as FormGroup;
+    // No tocar un abono ni su fecha mientras el importe o el abono estén inválidos.
+    if (quantityCtrl.invalid || priceCtrl.invalid || paymentCtrl.invalid ||
+        this.getItemAmount(group) <= 0) return;
 
-    if (!group) {
-      return;
-    }
-
-    this.recalculateWarehouseAmount(
-      group,
-    );
-
-    this.onPaymentBlur(
-      index,
-    );
-  }
-
-  onPaymentBlur(
-    index: number,
-  ): void {
-
-    const group =
-      this.itemsFA.at(
-        index,
-      ) as FormGroup;
-
-    if (!group) {
-      return;
-    }
-
-    const amount =
-      this.getItemAmount(
-        group,
-      );
-
-    const paymentCtrl =
-      group.get(
-        'payment_amount',
-      );
-
-    const paymentDateCtrl =
-      group.get(
-        'payment_date',
-      );
-
-    if (
-      !paymentCtrl ||
-      !paymentDateCtrl
-    ) {
-      return;
-    }
-
-    let payment =
-      this.toNumberOrZero(
-        paymentCtrl.value,
-      );
-
-    if (payment < 0) {
-      payment = 0;
-
-      paymentCtrl.setValue(
-        0,
-        {
+    const payment = this.toNumberOrNull(paymentCtrl.value);
+    if (payment !== null && payment > 0) {
+      paymentDateCtrl.enable({ emitEvent: false });
+      if (!paymentDateCtrl.value) {
+        paymentDateCtrl.setValue(this.form.get('date')?.value || this.getToday(), {
           emitEvent: false,
-        },
-      );
-    }
-
-    if (
-      payment >
-      amount
-    ) {
-      payment =
-        amount;
-
-      paymentCtrl.setValue(
-        amount,
-        {
-          emitEvent: false,
-        },
-      );
-    }
-
-    /*
-     * Si existe cualquier abono,
-     * parcial o completo,
-     * se debe capturar fecha.
-     */
-    if (
-      amount > 0 &&
-      payment > 0
-    ) {
-
-      paymentDateCtrl.enable({
-        emitEvent: false,
-      });
-
-      if (
-        !paymentDateCtrl.value
-      ) {
-
-        paymentDateCtrl
-          .setValue(
-            this.form
-              .get(
-                'date',
-              )
-              ?.value ||
-            this.getToday(),
-            {
-              emitEvent:
-                false,
-            },
-          );
+        });
       }
-
+      // Si supera el importe, se conserva la captura y hasValidPayload bloquea el guardado.
       return;
     }
 
-    paymentDateCtrl
-      .setValue(
-        null,
-        {
-          emitEvent: false,
-        },
-      );
-
-    paymentDateCtrl
-      .disable({
-        emitEvent: false,
-      });
+    paymentDateCtrl.setValue(null, { emitEvent: false });
+    paymentDateCtrl.disable({ emitEvent: false });
   }
 
   saveWarehouseExpense():
@@ -1084,81 +994,19 @@ export class RecordOcWarehouseExpense implements OnInit {
       });
   }
 
-  private recalculateWarehouseAmount(
-    group: FormGroup,
-  ): void {
+  private recalculateWarehouseAmount(group: FormGroup): void {
+    const quantityCtrl = group.get('quantity');
+    const priceCtrl = group.get('unit_price');
+    const quantity = this.toNumberOrNull(quantityCtrl?.value);
+    const unitPrice = this.toNumberOrNull(priceCtrl?.value);
 
-    const quantity =
-      this.toNumberOrZero(
-        group
-          .get(
-            'quantity',
-          )
-          ?.value,
-      );
+    const amount = quantityCtrl?.valid && priceCtrl?.valid &&
+      quantity !== null && unitPrice !== null && quantity > 0 && unitPrice > 0
+      ? this.round2(quantity * unitPrice)
+      : null;
 
-    const unitPrice =
-      this.toNumberOrZero(
-        group
-          .get(
-            'unit_price',
-          )
-          ?.value,
-      );
-
-    const amount =
-      quantity > 0 &&
-      unitPrice > 0
-        ? this.round2(
-            quantity *
-            unitPrice,
-          )
-        : 0;
-
-    group
-      .get(
-        'amount',
-      )
-      ?.setValue(
-        amount,
-        {
-          emitEvent: false,
-        },
-      );
-
-    group
-      .get(
-        'amount',
-      )
-      ?.updateValueAndValidity({
-        emitEvent: false,
-      });
-
-    const paymentAmount =
-      this.toNumberOrZero(
-        group
-          .get(
-            'payment_amount',
-          )
-          ?.value,
-      );
-
-    if (
-      paymentAmount >
-      amount
-    ) {
-
-      group
-        .get(
-          'payment_amount',
-        )
-        ?.setValue(
-          amount,
-          {
-            emitEvent: false,
-          },
-        );
-    }
+    group.get('amount')?.setValue(amount, { emitEvent: false });
+    // El abono es una captura independiente: no ajustarlo automáticamente.
   }
 
   private buildPayload():

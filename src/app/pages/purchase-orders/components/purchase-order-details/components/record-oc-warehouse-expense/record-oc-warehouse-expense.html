@@ -490,29 +490,13 @@
                   infoTooltip="Selecciona un concepto homologado de las sugerencias o escribe uno nuevo. Al elegir un producto, el concepto se llena automáticamente y puedes editarlo.">
                 </app-autocomplete>
 
-                <app-input-field formControlName="quantity" [numberDecimals]="4" label="Cantidad" type="number" (input)="
-                      onQuantityOrPriceChange(
-                        i
-                      )
-                    " (blur)="
-                      onQuantityOrPriceChange(
-                        i
-                      )
-                    ">
+                <app-input-field formControlName="quantity" [numberDecimals]="4" label="Cantidad" type="number">
                 </app-input-field>
 
                 <app-input-select formControlName="unit_id" label="Unidad" [options]="measurementUnitsCatalog">
                 </app-input-select>
 
-                <app-input-field formControlName="unit_price" label="Precio unitario" type="money" (input)="
-                      onQuantityOrPriceChange(
-                        i
-                      )
-                    " (blur)="
-                      onQuantityOrPriceChange(
-                        i
-                      )
-                    ">
+                <app-input-field formControlName="unit_price" label="Precio unitario" type="money" [decimals]="6">
                 </app-input-field>
 
                 <app-input-field formControlName="amount" label="Importe calculado" type="money">
@@ -566,27 +550,13 @@
 
                 <div class="record-oc-warehouse-payment-grid">
 
-                  <app-input-field formControlName="payment_amount" label="Abono / Pago" type="money" [ngClass]="{
-                        'field-invalid':
-                          getItemAmount(
-                            itemGroup
-                          ) &&
-                          getItemAmount(
-                            itemGroup
-                          ) <
-                          getItemPayment(
-                            itemGroup
-                          )
-                      }" (input)="
-                        onPaymentBlur(
-                          i
-                        )
-                      " (blur)="
-                        onPaymentBlur(
-                          i
-                        )
-                      ">
+                  <app-input-field formControlName="payment_amount" label="Abono / Pago" type="money" [validateMoneyFormat]="true"
+                    [ngClass]="{'field-invalid': getItemAmount(itemGroup) > 0 && getItemAmount(itemGroup) < getItemPayment(itemGroup)}">
                   </app-input-field>
+
+                  @if (getItemAmount(itemGroup) > 0 && getItemPayment(itemGroup) > getItemAmount(itemGroup)) {
+                  <span class="error-restant">El abono no puede superar el importe calculado.</span>
+                  }
 
                   @if (
                   hasPayment(

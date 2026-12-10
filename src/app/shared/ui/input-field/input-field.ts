@@ -5,7 +5,7 @@ import {
   Optional,
   Self,
 } from '@angular/core';
-import { ControlValueAccessor, NgControl } from '@angular/forms';
+import { ControlValueAccessor, NgControl, ValidatorFn } from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
@@ -38,6 +38,8 @@ export class InputField implements ControlValueAccessor {
   /** MONEY */
   @Input() prefix: string = '$';
   @Input() decimals: number = 2;
+  // Opt-in: un importe opcional mal capturado no equivale a un campo vacío.
+  @Input() validateMoneyFormat = false;
   @Input() numberDecimals?: number;
   @Input() strictNumber = false;
 
@@ -54,6 +56,9 @@ export class InputField implements ControlValueAccessor {
   private _value: string | number | null = null; // money/number/text/email o string completo phone (+52xxxxx)
   private _phoneDigits: string = '';             // SOLO dígitos del teléfono sin prefijo
   private isFocused: boolean = false;
+  private invalidMoneyFormat = false;
+  private readonly moneyFormatValidator: ValidatorFn = () =>
+    this.validateMoneyFormat && this.invalidMoneyFormat ? { moneyFormat: true } : null;
   disabled: boolean = false;
   displayValue: string = '';
 
@@ -113,6 +118,7 @@ export class InputField implements ControlValueAccessor {
 
   // ======= CVA =======
   writeValue(value: any) {
+    this.invalidMoneyFormat = false;
     // PHONE
     if (this.type === 'phone') {
       const raw = value != null ? String(value) : '';
@@ -257,6 +263,7 @@ export class InputField implements ControlValueAccessor {
 
   clear() {
     if (this.type === 'money' || this.type === 'number') {
+      this.invalidMoneyFormat = false;
       this._value = null;
       this.onChange(null);
       this.displayValue = '';
@@ -298,6 +305,7 @@ export class InputField implements ControlValueAccessor {
     const control = this.ngControl?.control;
     const errors = control?.errors;
     if (!errors) return '';
+    if (errors['moneyFormat']) return `Introduce un importe válido con hasta ${this.decimals} decimales`;
     if (errors['required']) {
       if (this.type === 'money' && this.displayValue.trim()) {
         return this.errorMessage;
@@ -372,6 +380,12 @@ export class InputField implements ControlValueAccessor {
   private handleInputMoney(v: string) {
     this.displayValue = v;
     this._value = this.parseMoney(v);
+    if (this.validateMoneyFormat) {
+      this.invalidMoneyFormat = v.trim() !== '' && this._value === null;
+      // El CVA emite null en una captura inválida; el validador distingue ese caso
+      // de un campo vacío y se conserva durante las revalidaciones del formulario.
+      this.ngControl?.control?.addValidators(this.moneyFormatValidator);
+    }
     this.onChange(this._value);
   }
 

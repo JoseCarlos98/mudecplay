@@ -18,16 +18,32 @@ export class AuthService {
   isLoggedIn = computed(() => !!this.getToken() && !!this.currentUser());
 
   constructor() {
+    window.addEventListener('storage', (event) => {
+      if (
+        event.storageArea !== localStorage ||
+        (event.key !== this.TOKEN_KEY && event.key !== null)
+      ) {
+        return;
+      }
+
+      if (!this.getToken()) {
+        this.currentUser.set(null);
+        void this.router.navigateByUrl('/login');
+        return;
+      }
+
+      window.location.reload();
+    });
+
     const token = this.getToken();
     const storedUser = localStorage.getItem(this.USER_KEY);
 
-    if (storedUser) {
+    if (token && storedUser) {
       this.currentUser.set(JSON.parse(storedUser) as AuthUser);
       return;
     }
 
     if (token) {
-      // Tenemos token pero no user → pedimos /auth/me
       this.me().subscribe();
     }
   }
