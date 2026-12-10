@@ -58,11 +58,14 @@
         }
       </div>
     </div>
+    @if (rolesLoaded && !canSave) {
+      <p class="text-info">No tienes permiso para asignar o retirar los roles seleccionados. Conserva la restricción de horario cuando corresponda.</p>
+    }
   </form>
 
   <app-btns-section
     type="save"
     (action)="onBtnsSectionAction($event)"
-    [saveDisabled]="form.invalid">
+    [saveDisabled]="form.invalid || !canSave">
   </app-btns-section>
 </div>

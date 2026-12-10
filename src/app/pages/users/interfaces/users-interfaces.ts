@@ -5,7 +5,8 @@ export interface UserSortItem {
   direction: UserSortDirection;
 }
 
-export type RoleCode = 'ADMIN_GENERAL' | 'GASTOS_EDITOR'; // extiende cuando agregues más
+import type { RoleCode } from '../../../auth/interfaces/auth.interface';
+export type { RoleCode } from '../../../auth/interfaces/auth.interface';
 
 export interface FiltersUsers {
   page: number;

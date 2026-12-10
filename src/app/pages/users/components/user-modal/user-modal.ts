@@ -15,6 +15,8 @@ import { UsersService } from '../../services/user.service';
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
 import { CreateUserPayload, RoleCode, UpdateUserPayload, UserResponseDto } from '../../interfaces/users-interfaces';
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
+import { AuthService } from '../../../../auth/services/auth.service';
+import { canManageUserRoles, canManageTargetRoles, canAssignUserRoles } from '../../user-management-policy';
 
 
 const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
@@ -51,6 +53,8 @@ export class UserModal {
   private readonly dialogRef = inject(MatDialogRef<UserModal>);
   readonly data = inject<UserResponseDto | null>(MAT_DIALOG_DATA);
   private readonly fb = inject(FormBuilder);
+  private readonly auth = inject(AuthService);
+  rolesLoaded = false;
 
   readonly headerConfig = HEADER_CONFIG;
 
@@ -86,7 +90,12 @@ export class UserModal {
   );
 
   ngOnInit(): void {
+    if (!this.canManageAccount()) {
+      this.closeModal(false);
+      return;
+    }
     this.loadRoles();
+    
 
     if (this.data?.id) {
       this.form.patchValue({
@@ -105,15 +114,26 @@ export class UserModal {
     }
   }
 
+  private canManageAccount(): boolean {
+    const roles = this.auth.currentUser()?.roles ?? [];
+    return canManageUserRoles(roles) && (!this.data || canManageTargetRoles(roles, this.data.roles ?? []));
+  }
+
+  get canSave(): boolean {
+    return this.rolesLoaded && this.canManageAccount() &&
+      canAssignUserRoles(this.auth.currentUser()?.roles ?? [], this.form.get('roles')?.value ?? [], this.data?.roles ?? []);
+  }
+
   private loadRoles(): void {
     this.catalogsService.rolesCatalog().subscribe({
-      next: (roles) => (this.rolesCatalog = roles),
-      error: (err) => console.error('Error al cargar roles:', err),
+      next: (roles) => { this.rolesCatalog = roles; this.rolesLoaded = true; },
+      error: () => console.error('Error al cargar roles.'),
     });
   }
 
   saveData() {
-    if (this.form.invalid) {
+    if (this.isEdit) return;
+    if (this.form.invalid || !this.canSave) {
       this.form.markAllAsTouched();
       return;
     }
@@ -140,7 +160,8 @@ export class UserModal {
   }
 
   updateData() {
-    if (this.form.invalid) {
+    if (!this.isEdit) return;
+    if (this.form.invalid || !this.canSave) {
       this.form.markAllAsTouched();
       return;
     }

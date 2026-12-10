@@ -27,6 +27,7 @@ import { PaginatedResponse } from '../../shared/interfaces/general-interfaces';
 import * as entity from './interfaces/users-interfaces';
 import { UsersService } from './services/user.service';
 import { UserModal } from './components/user-modal/user-modal';
+import { canManageTargetRoles } from './user-management-policy';
 
 const USERS_FILTERS_KEY = 'mp_users_filters_v1';
 
@@ -74,7 +75,7 @@ const READ_ONLY_COLUMNS: string[] = COLUMNS_CONFIG.map((c) => c.key);
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   showNew: true,
-  newRoles: ['ADMIN_GENERAL'],
+  newRoles: ['USUARIOS_EDITOR'],
 };
 
 @Component({
@@ -103,7 +104,7 @@ export class Users implements OnInit {
 
   readonly columnsConfig = COLUMNS_CONFIG;
   get canManageUsers(): boolean {
-    return this.auth.hasRole('ADMIN_GENERAL');
+    return this.auth.hasRole('USUARIOS_EDITOR');
   }
 
   get displayedColumns(): string[] {
@@ -127,10 +128,18 @@ export class Users implements OnInit {
     email: this.fb.control<string>(''),
   });
 
+  readonly actionPermissions = { editRoles: ['USUARIOS_EDITOR'], deleteRoles: ['USUARIOS_EDITOR'] };
+
+  canEditRow = (row: entity.UserResponseDto): boolean =>
+    canManageTargetRoles(this.auth.currentUser()?.roles ?? [], row.roles ?? []);
+
+  editTooltip = (row: entity.UserResponseDto): string | null =>
+    this.canEditRow(row) ? null : 'No tienes permiso para modificar esta cuenta.';
+
   // Evita borrarte a ti mismo
   canDeleteRow = (row: entity.UserResponseDto) => {
     const meId = this.auth.currentUser()?.id;
-    return this.canManageUsers && row.id !== meId;
+    return this.canEditRow(row) && row.id !== meId;
   };
 
   deleteTooltip = (row: entity.UserResponseDto) => {
@@ -138,7 +147,7 @@ export class Users implements OnInit {
 
     return row.id === meId
       ? 'No puedes eliminar tu propio usuario.'
-      : null;
+      : this.editTooltip(row);
   };
 
   ngOnInit(): void {
@@ -302,7 +311,7 @@ export class Users implements OnInit {
   openUserModal(
     user?: entity.UserResponseDto | null,
   ): void {
-    if (!this.canManageUsers) return;
+    if (!this.canManageUsers || (user && !this.canEditRow(user))) return;
 
     this.dialogService
       .open(
