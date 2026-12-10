@@ -158,8 +158,9 @@ export class LoginComponent implements OnInit {
           'EMPLEADOS_EDITOR',
           'ASISTENCIA_EDITOR',
           'LLEGADAS_RETARDOS_EDITOR',
-          'HORAS_EXTRAS_EDITOR',
+          'HORAS_EXTRA_AUTORIZADOR',
           'PRESTAMOS_EDITOR',
+          'COMPENSACIONES_EDITOR',
           'NOMINA_EDITOR',
 
           // Catálogos
