@@ -87,8 +87,6 @@ export class UserModal {
 
   ngOnInit(): void {
     this.loadRoles();
-    console.log(this.data);
-    
 
     if (this.data?.id) {
       this.form.patchValue({
@@ -137,7 +135,7 @@ export class UserModal {
         next: (response) => {          
           if (response.success) this.closeModal(true);
         },
-        error: (err) => console.error('Error al guardar usuario:', err),
+        error: () => console.error('Error al guardar usuario.'),
       });
   }
 
@@ -165,7 +163,7 @@ export class UserModal {
         next: (response) => {
           if (response.success) this.closeModal(true);
         },
-        error: (err) => console.error('Error al editar usuario:', err),
+        error: () => console.error('Error al editar usuario.'),
       });
   }
 

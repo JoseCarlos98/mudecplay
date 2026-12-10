@@ -124,13 +124,10 @@ export class LoginComponent implements OnInit {
           // Mano de obra
           EMPLEADOS_EDITOR: '/mano-de-obra/empleados',
           ASISTENCIA_EDITOR: '/mano-de-obra/asistencia-diaria',
-          LLEGADAS_RETARDOS_EDITOR:
-            '/mano-de-obra/llegadas-retardos',
-          HORAS_EXTRAS_EDITOR:
-            '/mano-de-obra/horas-extras',
-
+          LLEGADAS_RETARDOS_EDITOR: '/mano-de-obra/llegadas-retardos',
+          HORAS_EXTRA_AUTORIZADOR: '/mano-de-obra/horas-extras',
           PRESTAMOS_EDITOR: '/mano-de-obra/prestamos',
-
+          COMPENSACIONES_EDITOR: '/mano-de-obra/compensaciones',
           NOMINA_EDITOR: '/mano-de-obra/nomina',
 
         };

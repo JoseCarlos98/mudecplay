@@ -8,14 +8,15 @@ export const LABOUR_ROUTES: Routes = [
     component: Labour,
     canActivate: [rolesGuard],
     data: {
-      roles: [
-        'EMPLEADOS_EDITOR',
-        'ASISTENCIA_EDITOR',
-        'LLEGADAS_RETARDOS_EDITOR',
-        'HORAS_EXTRAS_EDITOR',
-        'PRESTAMOS_EDITOR',
-        'NOMINA_EDITOR',
-      ],
+roles: [
+  'EMPLEADOS_EDITOR',
+  'ASISTENCIA_EDITOR',
+  'LLEGADAS_RETARDOS_EDITOR',
+  'HORAS_EXTRA_AUTORIZADOR',
+  'PRESTAMOS_EDITOR',
+  'COMPENSACIONES_EDITOR',
+  'NOMINA_EDITOR',
+],
     },
   },
   {

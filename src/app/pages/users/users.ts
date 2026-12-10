@@ -70,8 +70,11 @@ const DISPLAYED_COLUMNS: string[] = [
   'actions',
 ];
 
+const READ_ONLY_COLUMNS: string[] = COLUMNS_CONFIG.map((c) => c.key);
+
 const HEADER_CONFIG: ModuleHeaderConfig = {
   showNew: true,
+  newRoles: ['ADMIN_GENERAL'],
 };
 
 @Component({
@@ -99,7 +102,13 @@ export class Users implements OnInit {
   private readonly auth = inject(AuthService);
 
   readonly columnsConfig = COLUMNS_CONFIG;
-  readonly displayedColumns = DISPLAYED_COLUMNS;
+  get canManageUsers(): boolean {
+    return this.auth.hasRole('ADMIN_GENERAL');
+  }
+
+  get displayedColumns(): string[] {
+    return this.canManageUsers ? DISPLAYED_COLUMNS : READ_ONLY_COLUMNS;
+  }
   readonly headerConfig = HEADER_CONFIG;
   readonly loadingTable = signal(false);
 
@@ -121,7 +130,7 @@ export class Users implements OnInit {
   // Evita borrarte a ti mismo
   canDeleteRow = (row: entity.UserResponseDto) => {
     const meId = this.auth.currentUser()?.id;
-    return row.id !== meId;
+    return this.canManageUsers && row.id !== meId;
   };
 
   deleteTooltip = (row: entity.UserResponseDto) => {
@@ -236,7 +245,7 @@ export class Users implements OnInit {
   }
 
   onHeaderAction(action: string): void {
-    if (action === 'new') {
+    if (action === 'new' && this.canManageUsers) {
       this.openUserModal();
     }
   }
@@ -256,6 +265,8 @@ export class Users implements OnInit {
   onTableAction(
     ev: DataTableActionEvent<entity.UserResponseDto>,
   ): void {
+    if (!this.canManageUsers) return;
+
     switch (ev.type) {
       case 'edit':
         this.openUserModal(ev.row);
@@ -268,6 +279,8 @@ export class Users implements OnInit {
   }
 
   onDelete(row: entity.UserResponseDto): void {
+    if (!this.canDeleteRow(row)) return;
+
     this.dialogService
       .confirm({
         message: `¿Quieres eliminar el usuario:\n"${row.email}"?`,
@@ -276,7 +289,7 @@ export class Users implements OnInit {
         size: 'mini',
       })
       .subscribe((confirmed) => {
-        if (!confirmed) return;
+        if (!confirmed || !this.canDeleteRow(row)) return;
 
         this.usersService.remove(row.id).subscribe({
           next: () => this.loadUsers(),
@@ -289,6 +302,8 @@ export class Users implements OnInit {
   openUserModal(
     user?: entity.UserResponseDto | null,
   ): void {
+    if (!this.canManageUsers) return;
+
     this.dialogService
       .open(
         UserModal,

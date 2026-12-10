@@ -41,7 +41,7 @@ export class ModalCompensationApprove {
   // La aprobación no contiene nuevos datos; solo puede ejecutarse sobre un pendiente.
   get canApprove(): boolean {
     return !this.saving && this.data.compensation.status === 'pending' &&
-      (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
+      (this.auth.hasRole('COMPENSACIONES_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
   }
 
   onHeaderAction(action: ModuleHeaderAction | string): void {

@@ -110,7 +110,7 @@ export class Compensations implements OnInit {
   readonly summary = signal<CompensationsSummary>({ ...EMPTY_SUMMARY });
   // Nuevo sólo aparece para quienes tienen permiso financiero o administración general.
   readonly headerConfig: ModuleHeaderConfig = {
-    showNew: true, newRoles: ['NOMINA_EDITOR', 'ADMIN_GENERAL'],
+    showNew: true, newRoles: ['COMPENSACIONES_EDITOR', 'ADMIN_GENERAL'],
   };
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
   readonly actions: DataTableExtraAction<CompensationRow>[] = [
@@ -119,7 +119,7 @@ export class Compensations implements OnInit {
       icon: 'verified',
       tooltip: 'Aprobar compensación pendiente',
       visible: (row) => row.status === 'pending' &&
-        (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
+        (this.auth.hasRole('COMPENSACIONES_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
       disabled: () => this.loadingTable(),
     },
     {
@@ -127,7 +127,7 @@ export class Compensations implements OnInit {
       icon: 'cancel',
       tooltip: 'Cancelar compensación pendiente',
       visible: (row) => row.status === 'pending' &&
-        (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
+        (this.auth.hasRole('COMPENSACIONES_EDITOR') || this.auth.hasRole('ADMIN_GENERAL')),
       disabled: () => this.loadingTable(),
     },
   ];
@@ -291,7 +291,7 @@ export class Compensations implements OnInit {
 
   onHeaderAction(action: ModuleHeaderAction | string): void {
     if (action !== 'new') return;
-    if (!this.auth.hasRole('NOMINA_EDITOR') && !this.auth.hasRole('ADMIN_GENERAL')) return;
+    if (!this.auth.hasRole('COMPENSACIONES_EDITOR') && !this.auth.hasRole('ADMIN_GENERAL')) return;
 
     // Mismo servicio de diálogos que Préstamos. Solo recargamos al crear con éxito.
     this.dialogs.open(ModalCompensationForm, undefined, 'medium').afterClosed()
@@ -303,7 +303,7 @@ export class Compensations implements OnInit {
 
   onTableAction(event: DataTableActionEvent<CompensationRow>): void {
     if (this.loadingTable()) return;
-    if (!this.auth.hasRole('NOMINA_EDITOR') && !this.auth.hasRole('ADMIN_GENERAL')) return;
+    if (!this.auth.hasRole('COMPENSACIONES_EDITOR') && !this.auth.hasRole('ADMIN_GENERAL')) return;
     const compensation = event.row;
     if (compensation.status !== 'pending') return;
 

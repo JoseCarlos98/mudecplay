@@ -76,7 +76,7 @@ export class ModalCompensationCancel {
   get canSave(): boolean {
     return !this.saving && this.form.valid &&
       this.data.compensation.status === 'pending' &&
-      (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
+      (this.auth.hasRole('COMPENSACIONES_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
   }
 
   onHeaderAction(action: ModuleHeaderAction | string): void {
