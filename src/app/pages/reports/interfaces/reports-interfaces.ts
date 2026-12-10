@@ -430,6 +430,8 @@ export interface LaborHoursReportFilters {
 }
 
 export interface LaborHoursProjectRow {
+  kind?: string;
+  days?: number;
   project_id: number;
   project_name: string;
   hours: number;
@@ -445,6 +447,7 @@ export interface LaborHoursEmployeeGroup {
 }
 
 export interface LaborHoursReportData {
+  breakdown?: {kind: string; hours: number; days: number; amount: number}[];
   startDate: string;
   endDate: string;
   employees: LaborHoursEmployeeGroup[];

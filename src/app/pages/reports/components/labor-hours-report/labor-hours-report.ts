@@ -64,7 +64,7 @@ export class LaborHoursReport implements OnDestroy {
 
         this.loadingPreview.set(false);
         this.errorPreview.set(null);
-
+        this.clearPdf();
       });
   }
 

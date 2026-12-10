@@ -158,4 +158,9 @@ export class PayrollService {
       `${this.url}/runs/${encodeURIComponent(runId)}/corrections`,
     );
   }
+  downloadPayrollReport(runId: string, format: 'pdf' | 'summary' | 'detail' | 'warnings', employeeId?: number): Observable<Blob> {
+    const run=encodeURIComponent(runId);
+    const path=employeeId !== undefined ? `runs/${run}/employees/${encodeURIComponent(String(employeeId))}/receipt.pdf` : format==='pdf' ? `runs/${run}/report.pdf` : `runs/${run}/report-${format}.csv`;
+    return this.http.get(`${this.url}/${path}`,{responseType:'blob'});
+  }
 }

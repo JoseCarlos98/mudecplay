@@ -55,6 +55,15 @@
         </div>
       }
 
+      @if (result.run.status !== 'voided') {
+        <div class="flex flex-wrap justify-end gap-2">
+          <button type="button" class="btn-outline" [disabled]="reportBusy || loading || loadFailed" (click)="downloadReport('pdf')"><mat-icon>download</mat-icon> PDF nómina</button>
+          <button type="button" class="btn-outline" [disabled]="reportBusy || loading || loadFailed" (click)="downloadReport('summary')">CSV resumen</button>
+          <button type="button" class="btn-outline" [disabled]="reportBusy || loading || loadFailed" (click)="downloadReport('detail')">CSV conceptos</button>
+          <button type="button" class="btn-outline" [disabled]="reportBusy || loading || loadFailed" (click)="downloadReport('warnings')">CSV incidencias</button>
+        </div>
+        @if (reportError) { <p role="alert" class="payroll-preview-modal__loan-error">{{ reportError }}</p> }
+      }
       @if (canViewCorrectionHistory) {
         <div class="flex justify-end">
           <button type="button" class="btn-outline" (click)="openCorrectionHistory()">
@@ -102,6 +111,11 @@
         <section #employeeConcepts class="payroll-preview-modal__concepts">
           <h3>{{ worker.employee_name }} · Conceptos</h3>
           <p>Salario semanal registrado: {{ worker.weekly_salary | currency:'MXN':'symbol':'1.2-2' }} · Días pagados: {{ worker.paid_days }}</p>
+          @if (result.run.status === 'closed') {
+            <div class="flex justify-end mb-3">
+              <button type="button" class="btn-outline" [disabled]="reportBusy || loading || loadFailed" (click)="downloadReport('pdf',worker.id)"><mat-icon>download</mat-icon> Recibo interno PDF</button>
+            </div>
+          }
           @if (canManageDraftLoans) {
             <div class="payroll-preview-modal__loan-toolbar">
               <button type="button" class="btn-outline" (click)="toggleLoanPanel()" [disabled]="loanBusy"

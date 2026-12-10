@@ -114,6 +114,22 @@ export class ModalPayrollPreview implements OnInit {
   loanError = '';
   private currentRunId: string | undefined;
 
+  reportBusy = false;
+  reportError: string | null = null;
+  downloadReport(format: 'pdf' | 'summary' | 'detail' | 'warnings', employeeId?: number): void {
+    const run = this.preview?.run;
+    if (!run || run.status==='voided' || this.loading || this.reportBusy || this.loadFailed || (employeeId !== undefined && run.status!=='closed')) return;
+    this.reportBusy=true; this.reportError=null;
+    this.service.downloadPayrollReport(String(run.id),format,employeeId).pipe(takeUntilDestroyed(this.destroyRef),finalize(()=>this.reportBusy=false)).subscribe({
+      next: blob=>{
+        if (!blob.size || !blob.type.toLowerCase().includes(format==='pdf'?'pdf':'csv')) {this.reportError='No se recibió un archivo válido.';return;}
+        const url=URL.createObjectURL(blob);
+        const anchor=document.createElement('a');anchor.href=url;anchor.download=employeeId!==undefined?`recibo-interno-nomina-${run.id}-${employeeId}.pdf`:`nomina-${run.id}-${format}.${format==='pdf'?'pdf':'csv'}`;
+        document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      },error:()=>{this.reportError='No se pudo generar la descarga. Consulta nuevamente el detalle cuando corresponda.';},
+    });
+  }
+
   get period(): PayrollPeriodDto { return this.preview?.period ?? this.data.period; }
   get isProvisional(): boolean { return this.preview?.run.status === 'draft'; }
 

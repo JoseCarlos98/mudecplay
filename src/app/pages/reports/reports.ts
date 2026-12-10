@@ -1,9 +1,12 @@
+import { AuthService } from '../../auth/services/auth.service';
+import { EmployeeIntegralReport } from './components/employee-integral-report/employee-integral-report';
 
 import { CommonModule } from '@angular/common';
 
 import {
   Component,
   signal,
+  inject,
 } from '@angular/core';
 
 import {
@@ -34,7 +37,8 @@ type ReportsSection =
   | 'project_classification'
   | 'expense_analysis'
   | 'attendance'
-  | 'labor_hours';
+  | 'labor_hours'
+  | 'employee_integral';
 
 const REPORTS_ACTIVE_SECTION_KEY =
   'mudecplay.reports.active-section.v1';
@@ -50,13 +54,17 @@ const REPORTS_ACTIVE_SECTION_KEY =
     ProjectClassificationReport,
     ExpenseAnalysis,
     AttendanceReport,
-    LaborHoursReport
+    LaborHoursReport,
+    EmployeeIntegralReport
   ],
 
   templateUrl: './reports.html',
   styleUrl: './reports.scss',
 })
 export class Reports {
+  private readonly auth = inject(AuthService);
+  get canViewIntegral(): boolean {return ['REPORTES_EMISOR','NOMINA_EDITOR','PRESTAMOS_EDITOR'].every(role=>this.auth.hasRole(role));}
+
 
   readonly activeSection =
     signal<ReportsSection>(
@@ -68,7 +76,7 @@ export class Reports {
       this.activeSection() === 'expense_analysis',
     );
 
-  readonly tabs: PageTab[] = [
+  get tabs(): PageTab[] { return [
     {
       id: 'project_all',
       icon: 'assessment',
@@ -103,7 +111,8 @@ export class Reports {
       label: 'Horas por trabajador y proyecto',
       description: 'Horas, importes y totales por período y trabajadores seleccionados',
     },
-  ];
+    ...(this.canViewIntegral ? [{id:'employee_integral',icon:'person_search',label:'Reporte integral por trabajador',description:'Información laboral y económica mensual y anual'}] : []),
+  ]; }
 
 
   onActiveTabChange(
@@ -174,7 +183,8 @@ export class Reports {
       value === 'project_classification' ||
       value === 'expense_analysis' ||
       value === 'attendance' || 
-      value === 'labor_hours'
+      value === 'labor_hours' ||
+      (value === 'employee_integral' && this.canViewIntegral)
     );
   }
 }

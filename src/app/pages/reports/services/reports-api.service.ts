@@ -142,4 +142,13 @@ export class ReportsApiService {
     );
   }
 
+  getEmployeeIntegralCatalog() {
+    return this.http.get<{id:number;name:string}[]>(`${this.baseUrl}/reports/employee-integral/employees`);
+  }
+  previewEmployeeIntegralReport(payload: {employeeId: number; year: number}) {
+    return this.http.post(`${this.baseUrl}/reports/employee-integral/preview`, payload, {responseType: 'blob'});
+  }
+  exportEmployeeIntegralCsv(payload: {employeeId: number; year: number}) {
+    return this.http.post(`${this.baseUrl}/reports/employee-integral/export-csv`, payload, {responseType: 'blob'});
+  }
 }

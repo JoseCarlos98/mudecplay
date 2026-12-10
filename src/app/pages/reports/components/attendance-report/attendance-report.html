@@ -42,7 +42,7 @@
 
       <div class="col-span-2 sm:col-span-1">
 
-        <app-btns-section type="search" [hasActiveSearch]="hasActiveSearch" [hasActiveFilters]="false"
+        <app-btns-section type="search" [hasActiveSearch]="hasActiveSearch" [hasActiveFilters]="!!formFilters.controls.dateRange.value"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
 

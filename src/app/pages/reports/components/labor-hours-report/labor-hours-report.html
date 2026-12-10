@@ -3,7 +3,7 @@
     <h2 class="report-tab__title">Horas e importes por trabajador y proyecto</h2>
     <p class="report-tab__desc">
       Selecciona el período y los trabajadores que deseas incluir. Consulta las horas e importes
-      por proyecto, los totales por trabajador y el resumen general del período.
+      por proyecto, los totales por trabajador y el resumen general del período. Incluye costos ordinarios, horas extra y domingos autorizados.
     </p>
   </header>
 
@@ -25,7 +25,7 @@
         <app-btns-section
           type="search"
           [hasActiveSearch]="hasActiveSearch"
-          [hasActiveFilters]="false"
+          [hasActiveFilters]="!!formFilters.controls.dateRange.value || formFilters.controls.employeeIds.value.length > 0"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
       </div>

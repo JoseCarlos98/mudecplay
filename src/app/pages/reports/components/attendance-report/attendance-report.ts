@@ -133,6 +133,7 @@ constructor() {
 
       this.loadingPreview.set(false);
       this.errorPreview.set(null);
+      this.clearPdf();
     });
 }
 
@@ -146,6 +147,8 @@ constructor() {
 
     if (action === 'search') {
       this.preview();
+    } else if (action === 'clean') {
+      this.formFilters.reset({dateRange:null});
     }
   }
 

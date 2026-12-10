@@ -69,4 +69,7 @@
 </div>
 
 
+@if (activeSection() === 'employee_integral' && canViewIntegral) {
+  <app-employee-integral-report></app-employee-integral-report>
+}
 </app-page-tabs>
