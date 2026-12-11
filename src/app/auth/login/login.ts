@@ -102,6 +102,8 @@ export class LoginComponent implements OnInit {
           // Órdenes de compra
           ORDENES_COMPRA_EDITOR:
             '/ordenes-compra',
+          ORDENES_COMPRA_PROYECTO_EDITOR: '/ordenes-compra',
+          ORDENES_COMPRA_PROYECTO_AUTORIZADOR: '/ordenes-compra',
 
           ORDENES_COMPRA_TICKETS_SUBIDOR:
             '/ordenes-compra/subir-ticket-gasto',
@@ -149,6 +151,8 @@ export class LoginComponent implements OnInit {
 
           // Órdenes de compra
           'ORDENES_COMPRA_EDITOR',
+          'ORDENES_COMPRA_PROYECTO_EDITOR',
+          'ORDENES_COMPRA_PROYECTO_AUTORIZADOR',
           'ORDENES_COMPRA_TICKETS_SUBIDOR',
           'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR',
 

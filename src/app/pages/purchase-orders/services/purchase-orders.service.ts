@@ -58,6 +58,34 @@ export class PurchaseOrdersService {
     );
   }
 
+  getProjectChangeRequests(filters: entity.ProjectChangeFilters): Observable<entity.ProjectChangePaginatedResponse> {
+    let params = new HttpParams();
+    for (const key of ['page', 'limit', 'search', 'status', 'startDate', 'endDate'] as const) {
+      params = setScalar(params, key, filters[key]);
+    }
+    return this.http.get<entity.ProjectChangePaginatedResponse>(`${this.apiUrl}/project-change-requests`, { params });
+  }
+
+  getProjectChangeSummary(): Observable<entity.ProjectChangeSummary> {
+    return this.http.get<entity.ProjectChangeSummary>(`${this.apiUrl}/project-change-requests/summary`);
+  }
+
+  getProjectChangeHistory(id: number): Observable<entity.ProjectChangeRequest[]> {
+    return this.http.get<entity.ProjectChangeRequest[]>(`${this.apiUrl}/${id}/project-change-requests`);
+  }
+
+  createProjectChangeRequest(id: number, payload: { new_project_id: number; reason: string }): Observable<entity.ProjectChangeSaveResponse> {
+    return this.http.post<entity.ProjectChangeSaveResponse>(`${this.apiUrl}/${id}/project-change-requests`, payload);
+  }
+
+  approveProjectChangeRequest(id: number): Observable<entity.ProjectChangeSaveResponse> {
+    return this.http.patch<entity.ProjectChangeSaveResponse>(`${this.apiUrl}/project-change-requests/${id}/approve`, {});
+  }
+
+  rejectProjectChangeRequest(id: number, reason: string): Observable<entity.ProjectChangeSaveResponse> {
+    return this.http.patch<entity.ProjectChangeSaveResponse>(`${this.apiUrl}/project-change-requests/${id}/reject`, { reason });
+  }
+
   getPurchaseOrderById(
     id: number | string,
   ): Observable<entity.PurchaseOrderResponseDto> {

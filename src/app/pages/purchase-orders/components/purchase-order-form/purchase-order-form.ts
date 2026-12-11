@@ -172,6 +172,8 @@ export class PurchaseOrderForm
   purchaseOrderId =
     0;
 
+  pendingProjectChange = false;
+
   currentOrderStatus:
     string | null =
     null;
@@ -514,6 +516,7 @@ export class PurchaseOrderForm
 
   get projectHelpText():
     string {
+    if (this.pendingProjectChange) return 'Existe una solicitud de cambio de proyecto pendiente. Los demás datos editables se pueden modificar.';
 
     return (
       this.destinationType ===
@@ -861,6 +864,7 @@ export class PurchaseOrderForm
   ):
     void {
 
+    this.pendingProjectChange = !!order.pending_project_change_request;
     this.currentOrderStatus =
       order.status ??
       null;
@@ -1083,6 +1087,8 @@ export class PurchaseOrderForm
         });
     }
 
+
+    if (this.pendingProjectChange) this.form.get('project_id')?.disable({ emitEvent: false });
 
     this.applyProjectValidator(
       this.form
@@ -1460,6 +1466,10 @@ export class PurchaseOrderForm
       this.isEditMode
     ) {
 
+      if (this.pendingProjectChange) {
+        const { project_id, ...rest } = payload;
+        return rest;
+      }
       return payload;
     }
 

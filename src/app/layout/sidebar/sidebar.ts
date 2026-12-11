@@ -197,7 +197,7 @@ export class Sidebar {
           name: 'Órdenes',
           icon: 'list_alt',
           route: '/ordenes-compra',
-          roles: ['ORDENES_COMPRA_EDITOR'],
+          roles: ['ORDENES_COMPRA_EDITOR', 'ORDENES_COMPRA_PROYECTO_EDITOR', 'ORDENES_COMPRA_PROYECTO_AUTORIZADOR'],
         },
         {
           name: 'Reportes',

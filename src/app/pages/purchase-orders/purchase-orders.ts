@@ -15,6 +15,8 @@ import {
   Router,
 } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ProjectChangeRequests } from './components/project-change-requests/project-change-requests';
+import { ModalProjectChange, ProjectChangeModalData } from './components/modal-project-change/modal-project-change';
 
 import { WorkstationPrinterCode, WorkstationPrinterService } from '../../shared/services/workstation-printer.service';
 
@@ -307,6 +309,7 @@ const DISPLAYED_COLUMNS: string[] = [
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   showNew: true,
+  newRoles: ['ORDENES_COMPRA_EDITOR'],
 };
 
 
@@ -325,6 +328,7 @@ type PurchaseOrderTableExtraAction =
     CommonModule,
 
     ModuleHeader,
+    ProjectChangeRequests,
     DataTable,
     BtnsSection,
     InputDate,
@@ -534,6 +538,42 @@ export class PurchaseOrders
   // ACCIONES DE TABLA
   // =========================================================
 
+  readonly activeTab = signal('orders');
+  readonly pendingProjectChanges = signal(0);
+  readonly projectChangeHeaderConfig: ModuleHeaderConfig = {};
+  get canReviewProjectChanges(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_PROYECTO_AUTORIZADOR'); }
+  get canRequestProjectChanges(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_PROYECTO_EDITOR'); }
+  get canOperateOrders(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_EDITOR'); }
+  get canViewRelatedPhotos(): boolean { return this.canOperateOrders || this.permissionsService.hasAnyRole(['ORDENES_COMPRA_TICKETS_SUBIDOR', 'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR']); }
+  get canOpenRelatedExpenses(): boolean { return this.canOperateOrders || this.permissionsService.hasRole('GASTOS_EDITOR'); }
+  refreshProjectChangeSummary(): void {
+    if (!this.canReviewProjectChanges) return;
+    this.purchaseOrdersService.getProjectChangeSummary().subscribe({
+      next: summary => this.pendingProjectChanges.set(summary.pending),
+      error: err => console.error('Error al consultar contador de cambios de proyecto:', err),
+    });
+  }
+  onProjectTabChange(tab: string): void {
+    if (tab !== 'orders' && (tab !== 'project-changes' || !this.canReviewProjectChanges)) return;
+    const changed = this.activeTab() !== tab;
+    this.activeTab.set(tab);
+    if (changed) {
+      void this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge', queryParams: {
+        tab: tab === 'project-changes' ? tab : null,
+        pcPage: null, pcLimit: null, pcStatus: null, pcSearch: null, pcStartDate: null, pcEndDate: null,
+      } });
+    }
+    this.refreshProjectChangeSummary();
+    if (tab === 'orders') { this.expandedOrderDetails.set({}); this.loadPurchaseOrders(); }
+  }
+  private openProjectChangeModal(row: entity.PurchaseOrderResponseDto): void {
+    if (!this.canRequestProjectChanges || row.status === 'cancelled' || row.pending_project_change_request) return;
+    const data: ProjectChangeModalData = { mode: 'request', order: row };
+    this.dialogService.open(ModalProjectChange, data, 'small').afterClosed().subscribe(saved => {
+      if (saved) { this.expandedOrderDetails.set({}); this.loadPurchaseOrders(); }
+    });
+  }
+
   readonly extraActions:
     PurchaseOrderTableExtraAction[] = [
 
@@ -557,6 +597,8 @@ export class PurchaseOrders
       {
         type:
           'viewPurchaseOrderPhoto',
+
+        roles: ['ORDENES_COMPRA_EDITOR'],
 
         icon:
           'image',
@@ -585,6 +627,8 @@ export class PurchaseOrders
         type:
           'printPurchaseOrder',
 
+        roles: ['ORDENES_COMPRA_EDITOR'],
+
         icon:
           'print',
 
@@ -604,6 +648,8 @@ export class PurchaseOrders
       {
         type:
           'reprintPurchaseOrder',
+
+        roles: ['ORDENES_COMPRA_EDITOR'],
 
         icon:
           'print',
@@ -637,6 +683,8 @@ export class PurchaseOrders
         type:
           'editPurchaseOrder',
 
+        roles: ['ORDENES_COMPRA_EDITOR'],
+
         icon:
           'edit',
 
@@ -657,8 +705,24 @@ export class PurchaseOrders
       },
 
       {
+        type: 'requestProjectChange',
+        icon: 'swap_horiz',
+        tooltip: () => 'Solicitar cambio de proyecto',
+        visible: row => this.canRequestProjectChanges && row.status !== 'cancelled' && !row.pending_project_change_request,
+        disabled: () => this.loadingTable(),
+      },
+      {
+        type: 'pendingProjectChange',
+        icon: 'schedule',
+        tooltip: () => 'Cambio de proyecto pendiente de autorización',
+        visible: row => this.canRequestProjectChanges && !!row.pending_project_change_request,
+        disabled: () => true,
+      },
+      {
         type:
           'authorizePurchaseOrder',
+
+        roles: ['ORDENES_COMPRA_EDITOR'],
 
         icon:
           'verified',
@@ -683,6 +747,8 @@ export class PurchaseOrders
         type:
           'rejectPurchaseOrder',
 
+        roles: ['ORDENES_COMPRA_EDITOR'],
+
         icon:
           'block',
 
@@ -705,6 +771,8 @@ export class PurchaseOrders
       {
         type:
           'cancelPurchaseOrder',
+
+        roles: ['ORDENES_COMPRA_EDITOR'],
 
         icon:
           'cancel',
@@ -732,6 +800,9 @@ export class PurchaseOrders
   // =========================================================
 
   ngOnInit(): void {
+    if (this.canReviewProjectChanges && this.route.snapshot.queryParamMap.get('tab') === 'project-changes') {
+      this.activeTab.set('project-changes');
+    }
     this.configureWorkstationPrinterFromUrl();
     this.restoreFiltersFromStorage();
   }
@@ -1461,6 +1532,7 @@ export class PurchaseOrders
             );
 
 
+          this.refreshProjectChangeSummary();
           this.purchaseOrdersTableData = {
             data,
 
@@ -1521,6 +1593,7 @@ export class PurchaseOrders
     switch (action) {
 
       case 'new':
+        if (!this.canOperateOrders) return;
 
         this.router.navigate([
           '/ordenes-compra/nueva',
@@ -1578,6 +1651,10 @@ export class PurchaseOrders
   ): void {
 
     switch (event.type) {
+
+      case 'requestProjectChange':
+        this.openProjectChangeModal(event.row);
+        break;
 
       case 'viewPurchaseOrderDetail':
 
@@ -2617,7 +2694,7 @@ export class PurchaseOrders
       entity.PurchaseOrderResponseDto,
   ): void {
 
-    if (!photo?.id) {
+    if (!this.canViewRelatedPhotos || !photo?.id) {
       return;
     }
 
@@ -2714,6 +2791,7 @@ export class PurchaseOrders
     link:
       entity.PurchaseOrderExpenseLinkDto,
   ): void {
+    if (!this.canOpenRelatedExpenses) return;
 
     const expenseId =
       this.getExpandedExpenseId(

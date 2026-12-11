@@ -1246,3 +1246,7 @@ $chip-variants: (
     }
   }
 }
+
+.project-change-pending { display: flex; align-items: flex-start; gap: .5rem; margin: .75rem; padding: .65rem; border: 1px solid #f2d39a; border-radius: .65rem; background: #fffaeb; color: #854a0e; font-size: .8rem; }
+.project-change-pending mat-icon { flex: 0 0 auto; }
+.project-change-pending div { display: grid; gap: .2rem; overflow-wrap: anywhere; min-width: 0; }

@@ -7,7 +7,7 @@ export const PURCHASE_ORDERS_ROUTES: Routes = [
     path: '',
     component: PurchaseOrders,
     canActivate: [rolesGuard],
-    data: { roles: ['ORDENES_COMPRA_EDITOR'] },
+    data: { roles: ['ORDENES_COMPRA_EDITOR', 'ORDENES_COMPRA_PROYECTO_EDITOR', 'ORDENES_COMPRA_PROYECTO_AUTORIZADOR'] },
   },
   {
     path: 'nueva',
@@ -31,7 +31,7 @@ export const PURCHASE_ORDERS_ROUTES: Routes = [
       import('./components/purchase-order-details/purchase-order-details')
         .then((m) => m.PurchaseOrderDetails),
     canActivate: [rolesGuard],
-    data: { roles: ['ORDENES_COMPRA_EDITOR'] },
+    data: { roles: ['ORDENES_COMPRA_EDITOR', 'ORDENES_COMPRA_PROYECTO_EDITOR', 'ORDENES_COMPRA_PROYECTO_AUTORIZADOR'] },
   },
   {
     path: 'subir-ticket-gasto',

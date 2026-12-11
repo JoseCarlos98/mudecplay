@@ -201,6 +201,12 @@
 
             <h4>Datos generales</h4>
           </div>
+          @if (pendingProjectChange; as request) {
+            <div class="project-change-pending" role="status">
+              <mat-icon>schedule</mat-icon>
+              <div><strong>Cambio de proyecto pendiente</strong><span>{{ request.previous_project_name_snapshot || 'Sin proyecto' }} → {{ request.new_project_name_snapshot }}</span></div>
+            </div>
+          }
 
           <div class="purchase-order-info-panel__body">
             <div class="purchase-order-info-item">
@@ -411,7 +417,7 @@
             </div>
 
             <div class="purchase-order-photo-card__actions">
-              <button type="button" class="btn-outline purchase-order-photo-card__button" [disabled]="!photo.id"
+              <button type="button" class="btn-outline purchase-order-photo-card__button" [disabled]="!photo.id || !canViewRelatedPhotos"
                 (click)="openPhoto(photo)">
                 <span>Ver foto</span>
               </button>

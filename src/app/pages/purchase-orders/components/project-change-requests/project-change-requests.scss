@@ -1,0 +1,5 @@
+:host { display: block; min-width: 0; min-height: 0; height: 100%; }
+:host > .c-table-page { height: 100%; }
+@media screen and (max-width: 875px) { :host, :host > .c-table-page { height: auto; } }
+.project-change-long-text { display: block; white-space: normal; overflow-wrap: anywhere; min-width: 12rem; max-width: 24rem; }
+.project-change-list-error { color: #b42318; padding: 0 1rem 0.8rem; font-size: 0.8rem; }

@@ -178,7 +178,59 @@ export interface PurchaseOrderExpenseLinkDto {
   linked_by_user?: PurchaseOrderUserDto | null;
 }
 
+export type ProjectChangeStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ProjectChangeRequest {
+  id: number;
+  purchase_order_id: number;
+  folio?: string;
+  concept?: string;
+  requested_amount?: number;
+  previous_project_id: number | null;
+  new_project_id: number;
+  previous_project_name_snapshot: string | null;
+  new_project_name_snapshot: string;
+  reason: string;
+  status: ProjectChangeStatus;
+  requested_by_user_id: number;
+  requested_by_name_snapshot: string;
+  reviewed_by_user_id: number | null;
+  reviewed_by_name_snapshot: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface ProjectChangeFilters {
+  page: number;
+  limit: number;
+  search?: string | null;
+  status: ProjectChangeStatus | 'all';
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface ProjectChangePaginatedResponse {
+  data: ProjectChangeRequest[];
+  pagination: PurchaseOrdersPaginationResponse;
+}
+
+export interface ProjectChangeSummary {
+  pending: number;
+  approved: number;
+  rejected: number;
+  total: number;
+}
+
+export interface ProjectChangeSaveResponse {
+  id: number;
+  success: boolean;
+  message: string;
+  data: ProjectChangeRequest;
+}
+
 export interface PurchaseOrderResponseDto {
+  pending_project_change_request?: ProjectChangeRequest | null;
   id: number;
 
   folio: string;

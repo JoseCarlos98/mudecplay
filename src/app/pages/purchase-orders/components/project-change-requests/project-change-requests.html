@@ -1,0 +1,23 @@
+<div class="c-table-page">
+  <div class="card-content shadow-md">
+    <form [formGroup]="formFilters" (ngSubmit)="search()">
+      <div class="c-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <app-input-date formControlName="dateRange" label="Fecha de solicitud" mode="range"></app-input-date>
+        <app-input-field formControlName="search" label="Buscar" placeholder="Folio, proyecto, motivo o solicitante" [maxLength]="255" [isFilter]="true"></app-input-field>
+        <app-input-select formControlName="status" label="Estatus" [options]="statusOptions"></app-input-select>
+        <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters" (action)="onFilters($event)"></app-btns-section>
+      </div>
+    </form>
+    @if (error()) { <p role="alert" class="project-change-list-error">{{ error() }}</p> }
+  </div>
+  @if (response; as result) {
+    <div class="c-module-table">
+      <ng-template #reasonCell let-row="row"><span class="project-change-long-text">{{ row.reason }}</span></ng-template>
+      <ng-template #rejectionCell let-row="row"><span class="project-change-long-text">{{ row.rejection_reason || '—' }}</span></ng-template>
+      <ng-template #conceptCell let-row="row"><span class="project-change-long-text">{{ row.concept || '—' }}</span></ng-template>
+      <app-data-table [cellTemplates]="{ reason: reasonCell, rejection_reason: rejectionCell, concept: conceptCell }" [data]="rows" [columnsConfig]="columnsConfig" [displayedColumns]="displayedColumns" [extraActions]="extraActions" [actionPermissions]="{ showEdit: false, showDelete: false }" (action)="onTableAction($event)"></app-data-table>
+      <mat-paginator [length]="result.pagination.total" [pageSize]="filters.limit" [pageIndex]="filters.page - 1" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPageChange($event)" showFirstLastButtons></mat-paginator>
+    </div>
+  }
+  <app-loading-overlay [visible]="loading()" [fullscreen]="true" text="Cargando solicitudes..."></app-loading-overlay>
+</div>

@@ -22,7 +22,7 @@ import {
 import { PurchaseOrdersService } from '../../services/purchase-orders.service';
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { ModalSeePhoto } from '../photo-without-cost/components/modal-see-photo/modal-see-photo';
-import { PendingTicketPhotoRow } from '../../interfaces/purchase-orders.interfaces';
+import { PendingTicketPhotoRow, ProjectChangeRequest } from '../../interfaces/purchase-orders.interfaces';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
 import { MatTooltipModule } from '@angular/material/tooltip';
 
@@ -182,6 +182,7 @@ interface PurchaseOrderDetailViewModel {
 }
 
 interface PurchaseOrderFlowDetailResponse {
+  pending_project_change_request?: ProjectChangeRequest | null;
   id: number;
   folio: string;
   project: BasicRef | null;
@@ -256,6 +257,12 @@ export class PurchaseOrderDetails implements OnInit {
   historyPageIndex = 0;
   historyPageSize = 5;
 
+  pendingProjectChange: ProjectChangeRequest | null = null;
+  get canOperateOrders(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_EDITOR'); }
+  get canOperatePhotos(): boolean { return this.canOperateOrders || this.permissionsService.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'); }
+  get canViewRelatedPhotos(): boolean { return this.canOperateOrders || this.permissionsService.hasAnyRole(['ORDENES_COMPRA_TICKETS_SUBIDOR', 'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR']); }
+  get canOpenRelatedExpenses(): boolean { return this.canOperateOrders || this.permissionsService.hasRole('GASTOS_EDITOR'); }
+
   order: PurchaseOrderDetailViewModel = this.getEmptyOrder();
 
   orderInfoItems: PurchaseOrderDetailInfoItem[] = [];
@@ -317,11 +324,12 @@ export class PurchaseOrderDetails implements OnInit {
       type: 'viewExpense',
       icon: 'open_in_new',
       tooltip: () => 'Ver / editar gasto',
-      visible: () => true,
+      visible: () => this.canOpenRelatedExpenses,
       disabled: (row) => !row?.id,
     },
     {
       type: 'unlinkExpense',
+      roles: ['ORDENES_COMPRA_EDITOR', 'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'],
       icon: 'delete_outline',
       tooltip: (row) => this.getUnlinkExpenseTooltip(row),
       popoverContent: (row) => this.getUnlinkExpensePopover(row),
@@ -406,6 +414,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterDirectXmlExpense(photo: PurchaseOrderPhoto): boolean {
+    if (!this.canOperatePhotos) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -417,6 +426,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterWarehouseExpense(photo: PurchaseOrderPhoto): boolean {
+    if (!this.canOperatePhotos) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -440,6 +450,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterWarehouseXmlExpense(photo: PurchaseOrderPhoto): boolean {
+    if (!this.canOperatePhotos) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -469,6 +480,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canUnreconcilePhoto(photo: PurchaseOrderPhoto): boolean {
+    if (!this.canOperatePhotos) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -524,6 +536,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canUnlinkExpense(expense: PurchaseOrderExpense): boolean {
+    if (!this.canOperatePhotos) return false;
     if (!this.order.id) return false;
 
     if (!expense?.linkId) return false;
@@ -693,6 +706,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   shouldShowCancelPurchaseOrderButton(): boolean {
+    if (!this.canOperateOrders) return false;
     if (!this.order.id) return false;
 
     if (
@@ -770,6 +784,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canCancelPurchaseOrder(): boolean {
+    if (!this.canOperateOrders) return false;
     if (!this.order.id) return false;
 
     if (this.cancellingOrder) return false;
@@ -864,6 +879,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   shouldShowClosePurchaseOrderButton(): boolean {
+    if (!this.canOperateOrders) return false;
     return (
       !!this.order.id &&
       this.order.status === 'authorized' &&
@@ -872,6 +888,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canClosePurchaseOrder(): boolean {
+    if (!this.canOperateOrders) return false;
     if (!this.order.id) {
       return false;
     }
@@ -1181,6 +1198,7 @@ export class PurchaseOrderDetails implements OnInit {
       this.mapExpenseLink(link),
     );
 
+    this.pendingProjectChange = detail.pending_project_change_request ?? null;
     this.order = this.mapOrder(detail);
     this.paymentSummary = this.buildPaymentSummary(detail);
 
@@ -2171,6 +2189,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   private loadPhotoPreviewUrls(): void {
+    if (!this.canViewRelatedPhotos) return;
     const photosWithId = this.photos.filter((photo) => photo.id > 0);
 
     if (photosWithId.length === 0) return;
@@ -2205,6 +2224,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   openPhoto(photo: PurchaseOrderPhoto): void {
+    if (!this.canViewRelatedPhotos) return;
     if (!photo?.id) return;
 
     this.dialogService.open(
@@ -2231,6 +2251,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterExpense(photo: PurchaseOrderPhoto): boolean {
+    if (!this.canOperatePhotos) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&

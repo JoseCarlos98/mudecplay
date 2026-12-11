@@ -70,6 +70,8 @@ export const routes: Routes = [
         data: {
           roles: [
             'ORDENES_COMPRA_EDITOR',
+            'ORDENES_COMPRA_PROYECTO_EDITOR',
+            'ORDENES_COMPRA_PROYECTO_AUTORIZADOR',
             'ORDENES_COMPRA_TICKETS_SUBIDOR',
             'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR',
           ],

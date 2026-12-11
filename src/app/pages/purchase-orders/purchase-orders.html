@@ -1,7 +1,41 @@
+@if (canReviewProjectChanges) {
+  <div class="card-content shadow-md purchase-orders-navigation">
+    <app-module-header title="Órdenes de compra"
+      [config]="activeTab() === 'orders' ? headerConfig : projectChangeHeaderConfig"
+      (action)="onHeaderAction($event)">
+    </app-module-header>
+
+    <nav class="purchase-orders-tabs" aria-label="Secciones de órdenes de compra">
+      <button type="button" class="purchase-orders-tab"
+        [class.purchase-orders-tab--active]="activeTab() === 'orders'"
+        [attr.aria-pressed]="activeTab() === 'orders'"
+        (click)="onProjectTabChange('orders')">
+        <mat-icon>list_alt</mat-icon>
+        Órdenes de compra
+      </button>
+
+      <button type="button" class="purchase-orders-tab"
+        [class.purchase-orders-tab--active]="activeTab() === 'project-changes'"
+        [attr.aria-pressed]="activeTab() === 'project-changes'"
+        (click)="onProjectTabChange('project-changes')">
+        <mat-icon>swap_horiz</mat-icon>
+        Cambios de proyecto
+        @if (pendingProjectChanges() > 0) {
+          <span class="purchase-orders-tab__count">({{ pendingProjectChanges() }})</span>
+        }
+      </button>
+    </nav>
+  </div>
+}
+@if (activeTab() === 'project-changes' && canReviewProjectChanges) {
+  <app-project-change-requests (requestsChanged)="refreshProjectChangeSummary()"></app-project-change-requests>
+} @else {
 <div class="c-table-page">
   <div class="card-content shadow-md">
-    <app-module-header title="Órdenes de compra" [config]="headerConfig" (action)="onHeaderAction($event)">
-    </app-module-header>
+    @if (!canReviewProjectChanges) {
+      <app-module-header title="Órdenes de compra" [config]="headerConfig" (action)="onHeaderAction($event)">
+      </app-module-header>
+    }
 
     <form [formGroup]="formFilters">
       <div class="c-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
@@ -247,7 +281,7 @@
                   as photo
                   ) {
 
-                  <button type="button" class="btn-outline purchase-order-expense__button" (click)="
+                  <button type="button" class="btn-outline purchase-order-expense__button" [disabled]="!canViewRelatedPhotos" (click)="
                                 openExpandedPhoto(
                                   photo,
                                   row
@@ -283,7 +317,7 @@
                   )
                   ) {
 
-                  <button type="button" class="btn-outline purchase-order-expense__button" (click)="
+                  <button type="button" class="btn-outline purchase-order-expense__button" [disabled]="!canOpenRelatedExpenses" (click)="
                                 openExpandedExpense(
                                   expenseLink
                                 )
@@ -458,3 +492,4 @@
 
 <app-loading-overlay [visible]="loadingTable()" [fullscreen]="true" text="Cargando órdenes de compra...">
 </app-loading-overlay>
+}
