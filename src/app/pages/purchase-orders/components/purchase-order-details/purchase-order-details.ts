@@ -472,10 +472,10 @@ export class PurchaseOrderDetails implements OnInit {
   goToExpenseForm(expense: PurchaseOrderExpense): void {
     if (!expense?.id) return;
 
+    const returnUrl = this.router.url;
     this.router.navigate(['/gastos/editar', expense.id], {
-      queryParams: {
-        returnUrl: this.router.url,
-      },
+      queryParams: { returnUrl },
+      state: { purchaseOrderDetailOrigin: returnUrl },
     });
   }
 
@@ -780,6 +780,16 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   goBack(): void {
+    const state = this.location.getState() as {
+      purchaseOrderDetailWithoutHistory?: boolean;
+    } | null;
+
+    // Respaldo para un gasto abierto por URL, sin un detalle previo en el historial.
+    if (state?.purchaseOrderDetailWithoutHistory === true) {
+      void this.router.navigateByUrl('/ordenes-compra', { replaceUrl: true });
+      return;
+    }
+
     this.location.back();
   }
 

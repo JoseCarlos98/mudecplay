@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import {
   AbstractControl,
@@ -82,6 +82,8 @@ export class ExpenseForm implements OnInit {
   private readonly dialogService = inject(DialogService);
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private returningToPurchaseOrderDetail = false;
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -2039,7 +2041,32 @@ onProductSelected(
    * Ejecuta navegación de regreso.
    */
   private navigateBack(): void {
-    this.router.navigateByUrl(this.getReturnUrl());
+    const returnUrl = this.getReturnUrl();
+
+    // Solo el flujo desde el detalle de una O.C. necesita regresar por historial.
+    if (/^\/ordenes-compra\/detalle\/\d+(?:[?#]|$)/.test(returnUrl)) {
+      const state = this.location.getState() as {
+        purchaseOrderDetailOrigin?: string;
+      } | null;
+
+      if (state?.purchaseOrderDetailOrigin === returnUrl) {
+        // Evita retroceder dos entradas si se pulsa regresar más de una vez.
+        if (this.returningToPurchaseOrderDetail) return;
+        this.returningToPurchaseOrderDetail = true;
+        this.location.back();
+        return;
+      }
+
+      // Acceso directo o enlace anterior sin estado de navegación.
+      // No se puede asumir que la entrada anterior sea el detalle.
+      void this.router.navigateByUrl(returnUrl, {
+        replaceUrl: true,
+        state: { purchaseOrderDetailWithoutHistory: true },
+      });
+      return;
+    }
+
+    this.router.navigateByUrl(returnUrl);
   }
 
 
