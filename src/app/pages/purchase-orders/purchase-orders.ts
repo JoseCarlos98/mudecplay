@@ -184,14 +184,14 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
     sortKey: 'project',
   },
   {
-    key: 'extra_work_name',
-    label: 'Trabajo extra',
-    type: 'chip',
+    key: 'requested_amount',
+    label: 'Monto solicitado',
+    type: 'money',
+    align: 'right',
     sortable: true,
-    sortKey: 'is_extra_work',
-    variantResolver: (row: entity.PurchaseOrderResponseDto) =>
-      row.is_extra_work ? 'chip-warning' : 'chip-neutral',
+    sortKey: 'requested_amount',
   },
+
   {
     key: 'concept',
     label: 'Concepto',
@@ -214,13 +214,15 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
     sortable: true,
     sortKey: 'will_have_invoice',
   },
+
   {
-    key: 'requested_amount',
-    label: 'Monto solicitado',
-    type: 'money',
-    align: 'right',
+    key: 'extra_work_name',
+    label: 'Trabajo extra',
+    type: 'chip',
     sortable: true,
-    sortKey: 'requested_amount',
+    sortKey: 'is_extra_work',
+    variantResolver: (row: entity.PurchaseOrderResponseDto) =>
+      row.is_extra_work ? 'chip-warning' : 'chip-neutral',
   },
   {
     key: 'requested_by_display',
@@ -558,10 +560,12 @@ export class PurchaseOrders
     const changed = this.activeTab() !== tab;
     this.activeTab.set(tab);
     if (changed) {
-      void this.router.navigate([], { relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge', queryParams: {
-        tab: tab === 'project-changes' ? tab : null,
-        pcPage: null, pcLimit: null, pcStatus: null, pcSearch: null, pcStartDate: null, pcEndDate: null,
-      } });
+      void this.router.navigate([], {
+        relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge', queryParams: {
+          tab: tab === 'project-changes' ? tab : null,
+          pcPage: null, pcLimit: null, pcStatus: null, pcSearch: null, pcStartDate: null, pcEndDate: null,
+        }
+      });
     }
     this.refreshProjectChangeSummary();
     if (tab === 'orders') { this.expandedOrderDetails.set({}); this.loadPurchaseOrders(); }

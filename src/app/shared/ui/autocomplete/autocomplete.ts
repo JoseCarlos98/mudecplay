@@ -24,6 +24,8 @@ import {
   Subject,
   debounceTime,
   distinctUntilChanged,
+  catchError,
+  defer,
   switchMap,
   tap,
 } from 'rxjs';
@@ -151,6 +153,7 @@ export class Autocomplete implements ControlValueAccessor {
     null;
 
   private optionsPool: Catalog[] = [];
+  private lastRemoteSearchFailed = false;
 
   displayValue: string = '';
 
@@ -185,9 +188,13 @@ export class Autocomplete implements ControlValueAccessor {
       this.input$.pipe(
         debounceTime(300),
 
-        distinctUntilChanged(),
+        // Permitir reintentar el mismo término si la petición anterior falló.
+        distinctUntilChanged((previous, current) =>
+          previous === current && !this.lastRemoteSearchFailed,
+        ),
 
         switchMap((text) => {
+          this.lastRemoteSearchFailed = false;
           const term =
             (text ?? '').trim();
 
@@ -223,14 +230,19 @@ export class Autocomplete implements ControlValueAccessor {
              * Si no existe en el pool,
              * consultamos backend.
              */
-            return this
-              .fetchRemote(term)
+            return defer(() => this.fetchRemote(term))
               .pipe(
                 tap((results) =>
                   this.addToPool(
                     results,
                   ),
                 ),
+                // El interceptor conserva el manejo global de errores/401.
+                // Solo termina esta búsqueda, no el flujo de input$.
+                catchError(() => {
+                  this.lastRemoteSearchFailed = true;
+                  return of([] as Catalog[]);
+                }),
               );
           }
 

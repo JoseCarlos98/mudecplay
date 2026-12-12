@@ -18,6 +18,8 @@ import {
 
 import { ControlValueAccessor, NgControl } from '@angular/forms';
 
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
 import { MatFormFieldModule } from '@angular/material/form-field';
 
 import { MatSelectModule, MatSelectChange } from '@angular/material/select';
@@ -35,6 +37,10 @@ import {
   debounceTime,
 
   distinctUntilChanged,
+
+  catchError,
+
+  defer,
 
   switchMap,
 
@@ -169,6 +175,8 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
   private optionsPool: Catalog[] = [];
 
+  private lastRemoteSearchFailed = false;
+
   private search$ = new Subject<string>();
 
   private onChange: (val: any) => void = () => {};
@@ -195,9 +203,14 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
         debounceTime(300),
 
-        distinctUntilChanged(),
+        // Permitir reintentar el mismo término tras un error remoto.
+        distinctUntilChanged((previous, current) =>
+          previous === current && !this.lastRemoteSearchFailed,
+        ),
 
         switchMap((term) => {
+
+          this.lastRemoteSearchFailed = false;
 
           const text = (term ?? '').trim();
 
@@ -239,7 +252,7 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
           // Si no hay en cache → pegarle al backend
 
-          return this.fetchRemote(text).pipe(
+          return defer(() => this.fetchRemote(text)).pipe(
 
             tap((results) => {
 
@@ -255,9 +268,19 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
             }),
 
+            catchError(() => {
+              this.lastRemoteSearchFailed = true;
+              // Conservar las selecciones y el pool; no cachear el error.
+              this.filteredOptions = this.pinSelected([]);
+              this.cdr.markForCheck();
+              return of(null);
+            }),
+
           );
 
         }),
+
+        takeUntilDestroyed(),
 
       )
 

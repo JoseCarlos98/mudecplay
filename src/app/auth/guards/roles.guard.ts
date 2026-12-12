@@ -9,10 +9,10 @@ export const rolesGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const requiredRoles = (route.data?.['roles'] as string[] | undefined) ?? [];
 
   // si la ruta no pide roles, solo requiere login
-  if (!requiredRoles.length) return auth.getToken() ? true : router.parseUrl('/login');
+  if (!requiredRoles.length) return auth.validateSession(false) ? true : router.parseUrl('/login');
 
   // si no está logueado
-  if (!auth.getToken()) return router.parseUrl('/login');
+  if (!auth.validateSession(false)) return router.parseUrl('/login');
 
   // ADMIN_GENERAL pasa todo (mismo concepto que backend)
   if (auth.hasRole('ADMIN_GENERAL')) return true;

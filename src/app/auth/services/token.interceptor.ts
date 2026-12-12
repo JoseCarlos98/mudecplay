@@ -34,9 +34,6 @@ export class AuthInterceptor
     inject(AuthService);
 
 
-  private isHandlingUnauthorized =
-    false;
-
   private isHandlingScheduleRestriction =
     false;
 
@@ -233,6 +230,7 @@ export class AuthInterceptor
             this.handleScheduleRestriction(
               error,
               isLoginEndpoint,
+              token,
             );
 
             return throwError(
@@ -247,11 +245,13 @@ export class AuthInterceptor
 
           if (
             error.status === 401 &&
-            !isLoginEndpoint &&
-            !this.isHandlingUnauthorized
+            !isLoginEndpoint
           ) {
 
-            this.handleUnauthorized();
+            this.auth.invalidateSession(
+              token,
+              'Tu sesión expiró o dejó de ser válida. Vuelve a iniciar sesión.',
+            );
 
             return throwError(
               () => error,
@@ -321,6 +321,7 @@ export class AuthInterceptor
 
     isLoginEndpoint:
       boolean,
+    token: string | null,
   ): void {
 
     /*
@@ -333,6 +334,8 @@ export class AuthInterceptor
 
     if (
       isLoginEndpoint ||
+      !token ||
+      this.auth.getToken() !== token ||
       this.isHandlingScheduleRestriction
     ) {
       return;
@@ -378,31 +381,6 @@ export class AuthInterceptor
           false;
       },
       1000,
-    );
-  }
-
-
-  // =========================================================
-  // 401
-  // =========================================================
-
-  private handleUnauthorized():
-    void {
-
-    this.isHandlingUnauthorized =
-      true;
-
-
-    this.auth.logout();
-
-
-    setTimeout(
-      () => {
-
-        this.isHandlingUnauthorized =
-          false;
-      },
-      0,
     );
   }
 
