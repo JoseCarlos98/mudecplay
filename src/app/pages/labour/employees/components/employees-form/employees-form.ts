@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 
 import { MatInputModule } from '@angular/material/input';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 
@@ -82,6 +83,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     MatFormFieldModule,
 
     MatInputModule,
+    MatCheckboxModule,
 
   ],
 
@@ -199,6 +201,10 @@ export class EmployeesForm {
     discharge_date: this.fb.control<string | null>(null),
 
     reentry_date: this.fb.control<string | null>(null),
+
+    include_in_attendance_arrivals: this.fb.nonNullable.control(true),
+
+    include_in_payroll: this.fb.nonNullable.control(true),
 
     weekly_salary: this.fb.control<number | null>(null, {
 
@@ -553,6 +559,14 @@ export class EmployeesForm {
 
     };
 
+    // En edición no sobrescribir configuraciones que el usuario no modificó.
+    if (!this.isEditMode || this.form.controls.include_in_attendance_arrivals.dirty) {
+      payload.include_in_attendance_arrivals = raw.include_in_attendance_arrivals;
+    }
+    if (!this.isEditMode || this.form.controls.include_in_payroll.dirty) {
+      payload.include_in_payroll = raw.include_in_payroll;
+    }
+
     if (this.isEditMode && this.photoRemoved && !this.photoFile) {
 
       payload.photo_key = null;
@@ -666,6 +680,10 @@ export class EmployeesForm {
             reentry_date: response.reentry_date,
 
             weekly_salary: Number(response.weekly_salary ?? 0),
+
+            include_in_attendance_arrivals: response.include_in_attendance_arrivals ?? true,
+
+            include_in_payroll: response.include_in_payroll ?? true,
 
           });
 

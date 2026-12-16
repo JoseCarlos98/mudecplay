@@ -232,6 +232,36 @@
 
           </div>
 
+          <div class="c-form-section__header">
+            <div>
+              <h3 class="c-form-section__title">Configuración laboral</h3>
+              <p class="c-form-section__desc">
+                Define la participación del trabajador en el pase de lista y en el cálculo de nómina.
+              </p>
+            </div>
+          </div>
+
+          <div class="c-form-grid c-form-grid--two-wide">
+            <div class="c-form-grid__field">
+              <mat-checkbox formControlName="include_in_attendance_arrivals" color="primary">
+                Incluir en llegadas y retardos
+              </mat-checkbox>
+            </div>
+            <div class="c-form-grid__field">
+              <mat-checkbox formControlName="include_in_payroll" color="primary">
+                Incluir en nómina
+              </mat-checkbox>
+            </div>
+          </div>
+          <div class="c-form-alert c-form-alert--info">
+            <mat-icon class="c-form-alert__icon">info</mat-icon>
+            <div class="c-form-alert__content">
+              Las opciones son independientes y respetan las fechas de ingreso, baja y reingreso.
+              No eliminan asistencias ni modifican nóminas cerradas. Si hay un borrador de nómina,
+              recalcula después de guardar un cambio de inclusión.
+            </div>
+          </div>
+
           <!-- Vacaciones: solo lectura, calculadas por el backend en empleados guardados. -->
           <div class="employee-vacation-section" aria-live="polite">
             <div class="employee-vacation-section__heading">

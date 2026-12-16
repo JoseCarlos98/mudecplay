@@ -30,7 +30,7 @@ export class AttendanceTardinessService {
 
   ): Observable<PaginatedResponse<entity.EmployeeAttendanceResponseDto>> {
 
-    let params = new HttpParams();
+    let params = new HttpParams().set('scope', 'arrivals');
 
     if (filters) {
 

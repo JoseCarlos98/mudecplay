@@ -40,6 +40,10 @@ export interface EmployeeResponseDto {
 
   daily_salary: number;
 
+  include_in_attendance_arrivals: boolean;
+
+  include_in_payroll: boolean;
+
   photoUrl: string | null;
 
   employment_status: EmployeeStatus;
@@ -152,6 +156,10 @@ export interface CreateEmployee {
   weekly_salary: number;
 
   photo_key?: string | null;
+
+  include_in_attendance_arrivals?: boolean;
+
+  include_in_payroll?: boolean;
 
 }
 
