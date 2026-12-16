@@ -9,6 +9,8 @@ import { InputField } from '../../../../../shared/ui/input-field/input-field';
 
 
 
+import { ARRIVAL_TIME_PATTERN, ARRIVAL_TOLERANCE_MINUTES, previewTardinessMinutes, previewTardinessDiscount } from '../../../helpers/arrival-time.helper';
+
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
 };
@@ -22,6 +24,7 @@ export interface MarkAttendanceModalData {
   area_name: string | null;
   work_date: string;
   arrival_time: string | null;
+  scheduled_arrival_time: string;
   tardiness_reason: string | null;
   daily_salary?: number | null;
 }
@@ -58,11 +61,12 @@ export class ModalMarkAttendance {
   readonly headerConfig = HEADER_CONFIG;
 
   saving = false;
+  readonly arrivalTolerance = ARRIVAL_TOLERANCE_MINUTES;
 
   form = this.fb.group({
     arrivalTime: this.fb.control<string>(this.getInitialArrivalTime(), {
       nonNullable: true,
-      validators: [Validators.required],
+      validators: [Validators.required, Validators.pattern(ARRIVAL_TIME_PATTERN)],
     }),
     tardinessReason: this.fb.control<string>(this.data.tardiness_reason ?? '', {
       nonNullable: true,
@@ -84,31 +88,15 @@ export class ModalMarkAttendance {
   }
 
   get isTardy(): boolean {
-    const arrivalTime = this.form.controls.arrivalTime.value;
-    if (!arrivalTime) return false;
-
-    return this.toMinutes(arrivalTime) > this.toMinutes('08:10');
+    return this.tardinessMinutes > 0;
   }
 
   get tardinessMinutes(): number {
-    const arrivalTime = this.form.controls.arrivalTime.value;
-    if (!arrivalTime) return 0;
-
-    const arrival = this.toMinutes(arrivalTime);
-    const tolerance = this.toMinutes('08:10');
-    const base = this.toMinutes('08:00');
-
-    if (arrival <= tolerance) return 0;
-    return Math.max(arrival - base, 0);
+    return previewTardinessMinutes(this.form.controls.arrivalTime.value, this.data.scheduled_arrival_time) ?? 0;
   }
 
   get tardinessDiscount(): number | null {
-    const dailySalary = this.data.daily_salary ?? null;
-    const minutes = this.tardinessMinutes;
-
-    if (!dailySalary || minutes <= 0) return null;
-
-    return (dailySalary / 8 / 60) * minutes;
+    return previewTardinessDiscount(this.data.daily_salary, this.tardinessMinutes);
   }
 
   onBtnsSectionAction(action: string): void {
@@ -150,11 +138,6 @@ export class ModalMarkAttendance {
   }
 
   private getInitialArrivalTime(): string {
-    return this.data.arrival_time ?? '08:00';
-  }
-
-  private toMinutes(time: string): number {
-    const [hours, minutes] = time.split(':').map(Number);
-    return hours * 60 + minutes;
+    return this.data.arrival_time ?? this.data.scheduled_arrival_time;
   }
 }

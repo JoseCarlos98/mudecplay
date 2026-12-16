@@ -106,6 +106,10 @@ export class AttendanceTardinessService {
 
   }
 
+  getArrivalSchedule(id: number): Observable<entity.AttendanceArrivalScheduleDto> {
+    return this.http.get<entity.AttendanceArrivalScheduleDto>(`${this.apiUrl}/${id}/arrival-schedule`);
+  }
+
   upsertArrival(
 
     id: number,

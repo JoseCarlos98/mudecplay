@@ -48,7 +48,9 @@ import { StorageApiService } from '../../../../../shared/services/storage-api.se
 import { EmployeesService } from '../../services/employees.service';
 
 import * as entity from '../../interfaces/employees-interfaces';
-import { EmployeeVacationPreview, previewEmployeeVacation } from '../../interfaces/employee-vacation-preview.helper';
+import { EmployeeVacationPreview, previewEmployeeVacation, todayInMazatlan } from '../../interfaces/employee-vacation-preview.helper';
+
+import { ARRIVAL_TIME_PATTERN, ARRIVAL_TOLERANCE_MINUTES } from '../../../helpers/arrival-time.helper';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
 
@@ -116,6 +118,16 @@ export class EmployeesForm {
   isEditMode = false;
 
   isSaving = false;
+
+  workSchedules: entity.EmployeeWorkSchedulesResponseDto | null = null;
+  workSchedulesLoading = false;
+  workSchedulesError = false;
+  savingWorkSchedule = false;
+  readonly arrivalTolerance = ARRIVAL_TOLERANCE_MINUTES;
+  readonly workScheduleForm = this.fb.group({
+    arrival_time: this.fb.nonNullable.control('', [Validators.required, Validators.pattern(ARRIVAL_TIME_PATTERN)]),
+    effective_from: this.fb.control<string | null>(null, Validators.required),
+  });
 
   employeeId = 0;
 
@@ -379,6 +391,67 @@ export class EmployeesForm {
       });
   }
 
+  get scheduleDateError(): string | null {
+    const date = this.workScheduleForm.controls.effective_from.value;
+    if (!date) return null;
+    if (date < todayInMazatlan()) return 'La vigencia no puede ser anterior a hoy.';
+    if (this.workSchedules?.history.some((item) => item.effective_from === date)) {
+      return 'Ya existe un horario para esa fecha de vigencia.';
+    }
+    return null;
+  }
+
+  get canSaveWorkSchedule(): boolean {
+    return this.isEditMode && !!this.workSchedules && !this.workSchedulesLoading
+      && !this.workSchedulesError && !this.savingWorkSchedule && !this.isSaving
+      && this.workScheduleForm.valid && !this.scheduleDateError;
+  }
+
+  getWorkScheduleStatus(item: entity.EmployeeWorkScheduleDto): string {
+    const current = this.workSchedules;
+    if (!current) return '—';
+    if (item.effective_from > current.as_of) return 'Programado';
+    return item.effective_from === current.effective_from ? 'Vigente' : 'Histórico';
+  }
+
+  loadWorkSchedules(): void {
+    if (!this.isEditMode || !this.employeeId || this.workSchedulesLoading || this.savingWorkSchedule) return;
+    this.workSchedulesLoading = true;
+    this.workSchedulesError = false;
+    this.employeesService.getWorkSchedules(this.employeeId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.workSchedulesLoading = false; }),
+    ).subscribe({
+      next: (response) => {
+        this.workSchedules = response;
+        this.workScheduleForm.reset({ arrival_time: response.arrival_time, effective_from: todayInMazatlan() });
+      },
+      error: () => { this.workSchedulesError = true; },
+    });
+  }
+
+  saveWorkSchedule(): void {
+    if (!this.canSaveWorkSchedule) return;
+    const { arrival_time, effective_from } = this.workScheduleForm.getRawValue();
+    if (!effective_from) return;
+    this.savingWorkSchedule = true;
+    this.workScheduleForm.disable();
+    this.employeesService.createWorkSchedule(this.employeeId, { arrival_time, effective_from }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.savingWorkSchedule = false;
+        this.workScheduleForm.enable();
+      }),
+    ).subscribe({
+      next: () => {
+        // El POST ya se confirmó. Consultar el historial oficial sin repetir la escritura.
+        this.savingWorkSchedule = false;
+        this.loadWorkSchedules();
+      },
+      error: () => { /* El interceptor global presenta el error; se conserva la captura. */ },
+    });
+  }
+
   onHeaderAction(action: ModuleHeaderAction | string): void {
 
     switch (action) {
@@ -473,7 +546,7 @@ export class EmployeesForm {
 
   saveData(): void {
 
-    if (this.form.invalid || this.isSaving) {
+    if (this.form.invalid || this.isSaving || this.savingWorkSchedule) {
 
       this.form.markAllAsTouched();
 
@@ -694,6 +767,7 @@ export class EmployeesForm {
             };
             this.refreshVacationPreview();
             this.loadVacationBalance(id);
+            this.loadWorkSchedules();
 
         },
 

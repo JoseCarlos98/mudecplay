@@ -19,6 +19,13 @@
         <strong>Fecha asistencia:</strong> {{ data.work_date | date:'dd/MM/yyyy' }}
       </div>
 
+      <div>
+        <strong>Horario de entrada:</strong> {{ data.scheduled_arrival_time }}
+      </div>
+      <div>
+        <strong>Tolerancia:</strong> {{ arrivalTolerance }} minutos
+      </div>
+
       @if (data.daily_salary != null) {
         <div>
           <strong>Sueldo diario:</strong>
@@ -28,6 +35,7 @@
     </div>
 
     <form [formGroup]="form" class="attendance-form">
+      <div class="attendance-note">Vista previa del descuento. El cálculo definitivo se realiza al guardar.</div>
       @if (isEditMode && data.arrival_time) {
         <div class="attendance-note">
           Hora registrada actualmente: <strong>{{ data.arrival_time }}</strong>
@@ -37,10 +45,13 @@
       <app-input-field
         formControlName="arrivalTime"
         label="Hora de llegada"
-        type="text">
+        type="text" placeholder="HH:mm" [maxLength]="5" [showError]="true"
+        errorMessage="Escribe una hora válida (HH:mm)">
       </app-input-field>
 
-      @if (isTardy) {
+      @if (form.controls.arrivalTime.invalid) {
+        <div class="attendance-note">Captura una hora válida para calcular el retardo.</div>
+      } @else if (isTardy) {
         <div class="attendance-preview attendance-preview--warning">
           <div>
             <strong>Estatus:</strong> Retardo

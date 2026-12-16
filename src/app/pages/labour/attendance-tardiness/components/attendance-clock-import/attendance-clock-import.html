@@ -102,6 +102,17 @@
             result.review_summary.no_change }}</strong></div>
       </div>
 
+      <h4 class="clock-import-subtitle">Horarios y retardos detectados</h4>
+      <p>Los descuentos son estimaciones del servidor; un registro pendiente de revisión puede no tener importe calculado.</p>
+      <div class="c-module-table clock-import-review-table">
+        <app-data-table [data]="previewTableRows()" [columnsConfig]="previewColumns"
+          [displayedColumns]="previewDisplayedColumns" [actionPermissions]="{ showEdit: false, showDelete: false }">
+        </app-data-table>
+      </div>
+      <mat-paginator class="clock-import-review-paginator" [length]="result.rows.length"
+        [pageSize]="previewPageSize()" [pageIndex]="previewPage()" [pageSizeOptions]="[5, 10, 20, 50]"
+        (page)="onPreviewPageChange($event)" showFirstLastButtons></mat-paginator>
+
       @if (result.unlinked_employees_count > 0) {
       <div class="clock-import-message clock-import-message--warning">
         <mat-icon>info_outline</mat-icon>

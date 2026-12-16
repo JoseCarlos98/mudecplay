@@ -178,3 +178,26 @@ export interface EmployeesUiFiltersForm {
 }
 
 export type EmployeeAreaCatalog = Catalog[];
+
+/** Horarios por vigencia; la fecha de consulta la determina el backend. */
+export interface EmployeeWorkScheduleDto {
+  id: number;
+  employee_id: number;
+  arrival_time: string;
+  effective_from: string;
+  created_by_user_id: number;
+  created_at: string;
+}
+
+export interface EmployeeWorkSchedulesResponseDto {
+  employee_id: number;
+  as_of: string;
+  arrival_time: string;
+  effective_from: string | null;
+  history: EmployeeWorkScheduleDto[];
+}
+
+export interface CreateEmployeeWorkScheduleDto {
+  arrival_time: string;
+  effective_from: string;
+}

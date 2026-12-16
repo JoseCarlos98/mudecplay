@@ -233,3 +233,20 @@
 @media (max-width: 640px) {
   .employee-vacation-stats { grid-template-columns: 1fr; }
 }
+
+/* Horarios: reutiliza la tarjeta informativa y los controles del formulario. */
+.employee-schedule-form { margin-top: 16px; }
+.employee-schedule-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+.employee-schedule-history { margin-top: 16px; }
+.employee-schedule-history h4 { margin: 0 0 8px; font-size: 13px; }
+.employee-schedule-history__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #e2e8f0;
+  font-size: 12px;
+  color: #475569;
+}
+.employee-schedule-history__row strong { color: #0f172a; }

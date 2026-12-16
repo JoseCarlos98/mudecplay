@@ -31,6 +31,8 @@ import {
   ClockAutomaticProcessingSummary,
 } from './interfaces/attendance-clock-import.interfaces';
 
+import { formatClockDiscount, getClockArrivalDisplay } from './interfaces/clock-arrival-display.helper';
+
 const MAX_EXCEL_BYTES = 10 * 1024 * 1024;
 const HEADER_CONFIG: ModuleHeaderConfig = { formFull: true, showNew: false, showUploadXml: false };
 
@@ -40,8 +42,21 @@ const STAGED_COLUMNS: ColumnsConfig[] = [
   { key: 'employee_label', label: 'Empleado MUDECPLAY' },
   { key: 'work_date', label: 'Fecha', type: 'date' },
   { key: 'marks_label', label: 'Marcajes' },
+  { key: 'scheduled_arrival_label', label: 'Horario' },
+  { key: 'tardiness_label', label: 'Retardo', align: 'right' },
+  { key: 'discount_label', label: 'Descuento', align: 'right' },
   { key: 'review_label', label: 'Resultado revisión' },
   { key: 'status_label', label: 'Estado', type: 'chip', typeVariant: 'chip-neutral' },
+];
+
+const PREVIEW_COLUMNS: ColumnsConfig[] = [
+  { key: 'employee_label', label: 'Trabajador' },
+  { key: 'work_date', label: 'Fecha', type: 'date' },
+  { key: 'arrival_time', label: 'Llegada', fallback: '—' },
+  { key: 'scheduled_arrival_label', label: 'Horario' },
+  { key: 'tardiness_label', label: 'Retardo', align: 'right' },
+  { key: 'discount_label', label: 'Descuento', align: 'right' },
+  { key: 'review_message', label: 'Resultado revisión' },
 ];
 
 const STATUS_LABELS: Record<string, string> = {
@@ -86,6 +101,26 @@ export class AttendanceClockImport implements OnInit {
   readonly loadingCatalog = signal(false);
   readonly selectedFile = signal<File | null>(null);
   readonly preview = signal<ClockImportPreviewResponse | null>(null);
+  readonly previewColumns = PREVIEW_COLUMNS;
+  readonly previewDisplayedColumns = PREVIEW_COLUMNS.map((column) => column.key);
+  readonly previewPage = signal(0);
+  readonly previewPageSize = signal(10);
+  readonly previewTableRows = computed(() => {
+    const start = this.previewPage() * this.previewPageSize();
+    return (this.preview()?.rows ?? []).slice(start, start + this.previewPageSize()).map((row) => ({
+      ...row,
+      id: row.row_index,
+      employee_label: row.employee_name ?? row.clock_employee_name,
+      scheduled_arrival_label: row.scheduled_arrival_time ?? '—',
+      tardiness_label: row.preview_tardiness_minutes == null ? '—' : `${row.preview_tardiness_minutes} min`,
+      discount_label: formatClockDiscount(row.preview_tardiness_discount),
+    }));
+  });
+
+  onPreviewPageChange(event: PageEvent): void {
+    this.previewPage.set(event.pageIndex);
+    this.previewPageSize.set(event.pageSize);
+  }
   readonly staged = signal<ClockStagedRowsResult | null>(null);
   readonly allImportRows = signal<ClockStagedRow[]>([]);
   readonly activeImportId = signal<number | null>(null);
@@ -166,6 +201,7 @@ export class AttendanceClockImport implements OnInit {
           : mapping?.employee_id !== row.employee_id ? 'Vinculación desactualizada (reconciliar)'
             : (mapping.employee_name ?? employee?.name ?? `Empleado #${row.employee_id}`),
         marks_label: row.original_marks?.join(', ') || 'Sin marcajes',
+        ...getClockArrivalDisplay(row),
         review_label: row.issues?.review_message ?? 'Sin observaciones',
         status_label: STATUS_LABELS[row.status] ?? row.status,
       };
@@ -511,6 +547,8 @@ export class AttendanceClockImport implements OnInit {
     input.value = '';
     if (!file || this.loading()) return;
 
+    this.previewPage.set(0);
+
     this.preview.set(null);
     this.staged.set(null);
     this.allImportRows.set([]);
@@ -539,6 +577,7 @@ export class AttendanceClockImport implements OnInit {
       .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: (result) => {
+          this.previewPage.set(0);
           this.preview.set(result);
           this.prepareMappingControls();
         },
@@ -656,6 +695,7 @@ export class AttendanceClockImport implements OnInit {
         if (file) {
           return this.importService.preview(file).pipe(
             tap((result) => {
+              this.previewPage.set(0);
               this.preview.set(result);
               this.prepareMappingControls();
             }),
@@ -738,6 +778,7 @@ export class AttendanceClockImport implements OnInit {
         if (file) {
           return this.importService.preview(file).pipe(
             tap((result) => {
+              this.previewPage.set(0);
               this.preview.set(result);
               this.prepareMappingControls();
             }),
@@ -828,6 +869,7 @@ export class AttendanceClockImport implements OnInit {
     this.duplicateImportId.set(null);
     // Al reabrir un lote, su staging es la fuente de datos, no otro Excel
     // que pudiera estar seleccionado en esta misma sesión.
+    this.previewPage.set(0);
     this.preview.set(null);
     this.selectedFile.set(null);
     this.allImportRows.set([]);
@@ -872,6 +914,7 @@ export class AttendanceClockImport implements OnInit {
     // Si se abrió un lote distinto al Excel seleccionado, no mezclar trabajadores.
     if (this.selectedFile() && this.selectedFile()!.name !== result.file_name) {
       this.selectedFile.set(null);
+      this.previewPage.set(0);
       this.preview.set(null);
       this.allImportRows.set([]);
       this.mappingControls.clear();

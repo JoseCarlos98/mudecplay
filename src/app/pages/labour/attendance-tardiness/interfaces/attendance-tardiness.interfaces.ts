@@ -105,6 +105,7 @@ export interface EmployeeAttendanceResponseDto {
   status: 'assigned' | 'cancelled';
 
   arrival_time: string | null;
+  scheduled_arrival_time_snapshot: string | null;
 
   arrival_status: AttendanceArrivalStatus;
 
@@ -144,4 +145,11 @@ export interface UpsertEmployeeAttendanceArrivalDto {
 export interface UpdateEmployeeAttendanceTardinessDto {
   tardiness_minutes: number;
   reason: string;
+}
+
+/** Horario resuelto por el backend para la jornada, incluido su histórico. */
+export interface AttendanceArrivalScheduleDto {
+  attendance_id: number;
+  work_date: string;
+  scheduled_arrival_time: string;
 }

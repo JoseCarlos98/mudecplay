@@ -262,6 +262,69 @@
             </div>
           </div>
 
+          <div class="employee-vacation-section" aria-live="polite">
+            <div class="employee-vacation-section__heading">
+              <h4>Horario de entrada</h4>
+              <span>Tolerancia: {{ arrivalTolerance }} minutos</span>
+            </div>
+            @if (!isEditMode) {
+              <p class="employee-vacation-section__note">
+                Horario predeterminado: 08:00. Guarda al empleado y vuelve a editarlo para personalizar su horario.
+              </p>
+            } @else if (workSchedulesLoading) {
+              <p class="employee-vacation-section__note">Consultando horarios...</p>
+            } @else if (workSchedulesError) {
+              <p class="employee-vacation-section__note">No se pudieron consultar los horarios. El resto del formulario sigue disponible.</p>
+              <button type="button" class="btn-outline" (click)="loadWorkSchedules()">Reintentar</button>
+            } @else if (workSchedules; as schedule) {
+              <div class="employee-vacation-stat employee-vacation-stat--available">
+                <span class="employee-vacation-stat__label">Hora de entrada vigente</span>
+                <strong>{{ schedule.arrival_time }}</strong>
+                <span class="employee-vacation-stat__detail">
+                  @if (schedule.effective_from) {
+                    Desde {{ schedule.effective_from | date:'dd/MM/yyyy':'UTC' }}
+                  } @else { Horario predeterminado }
+                </span>
+              </div>
+              <div class="c-form-grid c-form-grid--two-wide employee-schedule-form"
+                   [formGroup]="workScheduleForm" (keydown.enter)="$event.preventDefault()">
+                <div class="c-form-grid__field">
+                  <app-input-field formControlName="arrival_time" label="Nueva hora de entrada"
+                    type="text" placeholder="HH:mm" [maxLength]="5" [showError]="true"
+                    errorMessage="Escribe una hora válida (HH:mm)"></app-input-field>
+                </div>
+                <div class="c-form-grid__field">
+                  <app-input-date formControlName="effective_from" label="Fecha de vigencia"
+                    mode="single" [allowFutureDates]="true" [showClear]="true"></app-input-date>
+                </div>
+              </div>
+              @if (scheduleDateError; as error) {
+                <p class="employee-vacation-section__note" role="alert">{{ error }}</p>
+              }
+              <p class="employee-vacation-section__note">
+                El horario se guarda de forma independiente a los datos generales. No modifica llegadas ya registradas.
+                Para volver a las 08:00, registra esa hora con una nueva vigencia.
+              </p>
+              <div class="employee-schedule-actions">
+                <button type="button" class="btn-primary" [disabled]="!canSaveWorkSchedule" (click)="saveWorkSchedule()">
+                  <mat-icon>save</mat-icon>{{ savingWorkSchedule ? 'Guardando...' : 'Guardar horario' }}
+                </button>
+              </div>
+              <div class="employee-schedule-history">
+                <h4>Historial de horarios</h4>
+                @for (item of schedule.history; track item.id) {
+                  <div class="employee-schedule-history__row">
+                    <strong>{{ item.arrival_time }}</strong>
+                    <span>{{ item.effective_from | date:'dd/MM/yyyy':'UTC' }}</span>
+                    <span>{{ getWorkScheduleStatus(item) }}</span>
+                  </div>
+                } @empty {
+                  <p class="employee-vacation-section__note">Sin cambios de horario registrados.</p>
+                }
+              </div>
+            }
+          </div>
+
           <!-- Vacaciones: solo lectura, calculadas por el backend en empleados guardados. -->
           <div class="employee-vacation-section" aria-live="polite">
             <div class="employee-vacation-section__heading">
@@ -401,7 +464,7 @@
 
     form="form"
 
-    [saveDisabled]="form.invalid || isSaving"
+    [saveDisabled]="form.invalid || isSaving || savingWorkSchedule"
 
     (action)="onFooterAction($event)">
 

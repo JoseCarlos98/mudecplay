@@ -1,5 +1,5 @@
 import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
 
@@ -7,7 +7,9 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
-import { finalize } from 'rxjs';
+import { EMPTY, finalize, switchMap, catchError } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { isArrivalTime } from '../helpers/arrival-time.helper';
 
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -292,6 +294,8 @@ export class AttendanceTardiness implements OnInit {
 
   readonly loadingTable = signal(false);
 
+  private readonly arrivalDestroyRef = inject(DestroyRef);
+  readonly loadingArrivalSchedule = signal(false);
   readonly savingArrival = signal(false);
   readonly savingTardiness = signal(false);
 
@@ -434,7 +438,7 @@ export class AttendanceTardiness implements OnInit {
 
       disabled: (row) =>
 
-        !this.canMarkArrival(row) || this.loadingTable() || this.savingArrival() || this.savingTardiness(),
+        !this.canMarkArrival(row) || this.loadingTable() || this.loadingArrivalSchedule() || this.savingArrival() || this.savingTardiness(),
 
     },
 
@@ -452,7 +456,7 @@ export class AttendanceTardiness implements OnInit {
 
       disabled: (row) =>
 
-        !this.canEditArrival(row) || this.loadingTable() || this.savingArrival() || this.savingTardiness(),
+        !this.canEditArrival(row) || this.loadingTable() || this.loadingArrivalSchedule() || this.savingArrival() || this.savingTardiness(),
 
     },
 
@@ -465,6 +469,7 @@ export class AttendanceTardiness implements OnInit {
       disabled: (row) =>
         !this.canEditTardiness(row) ||
         this.loadingTable() ||
+        this.loadingArrivalSchedule() ||
         this.savingArrival() ||
         this.savingTardiness(),
     },
@@ -783,46 +788,43 @@ export class AttendanceTardiness implements OnInit {
 
   ): void {
 
-    const modalData: MarkAttendanceModalData = {
-
-      mode,
-
-      id: row.id,
-
-      employee_name: row.employee_name ?? 'Sin nombre',
-
-      area_name: row.area_name,
-
-      work_date: row.work_date,
-
-      arrival_time: row.arrival_time,
-
-      tardiness_reason: row.tardiness_reason,
-
-      daily_salary: row.daily_salary ?? null,
-
-    };
-
-    this.dialogService
-
-      .open(ModalMarkAttendance, modalData, 'mini')
-
-      .afterClosed()
-
-      .subscribe((result: MarkAttendanceModalResult | null) => {
-
-        if (!result || result.action !== 'saved') return;
-
-        this.saveArrival(row.id, result.payload);
-
-      });
-
+    if (this.loadingArrivalSchedule() || this.savingArrival() || this.savingTardiness()) return;
+    this.loadingArrivalSchedule.set(true);
+    this.attendanceTardinessService.getArrivalSchedule(row.id).pipe(
+      catchError(() => EMPTY), // El interceptor informa el error; no abrir con un horario supuesto.
+      switchMap((schedule) => {
+        if (schedule.attendance_id !== row.id || schedule.work_date !== row.work_date ||
+            !isArrivalTime(schedule.scheduled_arrival_time)) {
+          this.dialogService.confirm({
+            title: 'Horario no disponible',
+            message: 'No se pudo verificar el horario de la jornada. Actualiza la tabla e inténtalo nuevamente.',
+            confirmText: 'OK', cancelText: '',
+          }).subscribe();
+          return EMPTY;
+        }
+        const modalData: MarkAttendanceModalData = {
+          mode, id: row.id,
+          employee_name: row.employee_name ?? 'Sin nombre',
+          area_name: row.area_name,
+          work_date: row.work_date,
+          arrival_time: row.arrival_time,
+          scheduled_arrival_time: schedule.scheduled_arrival_time,
+          tardiness_reason: row.tardiness_reason,
+          daily_salary: row.daily_salary ?? null,
+        };
+        return this.dialogService.open(ModalMarkAttendance, modalData, 'mini').afterClosed();
+      }),
+      takeUntilDestroyed(this.arrivalDestroyRef),
+      finalize(() => this.loadingArrivalSchedule.set(false)),
+    ).subscribe((result: MarkAttendanceModalResult | null) => {
+      if (result?.action === 'saved') this.saveArrival(row.id, result.payload);
+    });
   }
 
   private openEditTardinessModal(
     row: entity.AttendanceTardinessRow,
   ): void {
-    if (!this.canEditTardiness(row) || this.savingTardiness()) return;
+    if (!this.canEditTardiness(row) || this.loadingArrivalSchedule() || this.savingTardiness() || this.savingArrival()) return;
 
     const modalData: EditTardinessModalData = {
       id: row.id,

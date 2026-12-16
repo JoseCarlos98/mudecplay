@@ -35,6 +35,7 @@ export interface ClockImportPreviewRow {
   employee_id: number | null;
   employee_name: string | null;
   mapping_status: 'linked' | 'unlinked';
+  scheduled_arrival_time: string | null;
   existing_attendance_id: number | null;
   existing_attendance_status: string | null;
   existing_arrival_time: string | null;
@@ -106,7 +107,7 @@ export interface ClockWorkerGroup {
   employee_name: string | null;
 }
 
-/** POST /employee-attendances/imports/stage. No altera asistencias. */
+/** POST /employee-attendances/imports/stage. Aplica automáticamente llegadas elegibles. */
 
 export interface ClockAutomaticApplyResult {
   eligible_rows: number;
@@ -150,6 +151,15 @@ export interface ClockImportRowIssues {
   review_code?: string;
   review_message?: string;
   clock_department?: string;
+  scheduled_arrival_time?: string | null;
+  application_audit?: {
+    current?: {
+      arrival_time?: string | null;
+      scheduled_arrival_time_snapshot?: string | null;
+      tardiness_minutes?: number | null;
+      tardiness_discount?: number | string | null;
+    } | null;
+  };
   preview_tardiness_minutes?: number | null;
   preview_daily_salary?: number | null;
   preview_tardiness_discount?: number | null;
@@ -210,6 +220,9 @@ export interface ClockStagedTableRow extends ClockStagedRow {
   worker_label: string;
   employee_label: string;
   marks_label: string;
+  scheduled_arrival_label: string;
+  tardiness_label: string;
+  discount_label: string;
   review_label: string;
   status_label: string;
 }

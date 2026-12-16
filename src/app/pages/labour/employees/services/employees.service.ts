@@ -76,6 +76,14 @@ export class EmployeesService {
 
   }
 
+  getWorkSchedules(id: number): Observable<entity.EmployeeWorkSchedulesResponseDto> {
+    return this.http.get<entity.EmployeeWorkSchedulesResponseDto>(`${this.apiUrl}/${id}/work-schedules`);
+  }
+
+  createWorkSchedule(id: number, payload: entity.CreateEmployeeWorkScheduleDto): Observable<ApiSuccess> {
+    return this.http.post<ApiSuccess>(`${this.apiUrl}/${id}/work-schedules`, payload);
+  }
+
   /** Consulta el saldo oficial; los importes se calculan en el backend. */
   getVacationBalance(id: number): Observable<entity.EmployeeVacationBalanceDto> {
     const url = `${this.apiUrl}/${id}/vacation-balance`;
