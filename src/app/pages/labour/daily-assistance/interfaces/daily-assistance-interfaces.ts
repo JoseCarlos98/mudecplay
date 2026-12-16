@@ -3,7 +3,7 @@ export type EmployeeAttendanceAssignmentStatus = 'active' | 'cancelled';
 
 export type DailyAssistanceView = 'unassigned' | 'assigned' | 'absent' | 'vacation' | 'cancelled';
 
-export type ArrivalStatus = 'pending' | 'on_time' | 'tardy';
+export type ArrivalStatus = 'pending' | 'on_time' | 'tardy' | 'rest';
 
 export type SundaySourceType = 'saturday' | 'friday' | null;
 
@@ -23,6 +23,7 @@ export interface EmployeeAttendanceAssignmentRow {
   generated_expense_id: number | null;
 
   is_sunday_auto: boolean;
+  is_scheduled_rest_auto: boolean;
   replicated_from_assignment_id: number | null;
   replicated_from_date: string | null;
 
@@ -44,6 +45,7 @@ export interface EmployeeAttendanceRow {
   employee_area_name?: string | null;
 
   work_date: string;
+  is_scheduled_rest: boolean;
   status: EmployeeAttendanceStatus;
 
   arrival_time: string | null;
@@ -182,5 +184,14 @@ export interface GenerateSundayAttendanceResponse {
   attendances_created: number;
   assignments_created: number;
   expenses_created: number;
+  message: string;
+}
+
+export interface GenerateScheduledRestsResponse {
+  work_date: string;
+  attendances_created: number;
+  assignments_created: number;
+  expenses_created: number;
+  pending: { employee_id: number; employee_name: string; reason: string }[];
   message: string;
 }

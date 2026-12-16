@@ -1,4 +1,4 @@
-export type AttendanceArrivalStatus = 'pending' | 'on_time' | 'tardy';
+export type AttendanceArrivalStatus = 'pending' | 'on_time' | 'tardy' | 'rest';
 
 export type EmployeeAttendanceStatus = 'present' | 'absent' | 'cancelled';
 

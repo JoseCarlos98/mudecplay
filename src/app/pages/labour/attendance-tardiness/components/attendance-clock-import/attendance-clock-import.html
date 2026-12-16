@@ -103,7 +103,7 @@
       </div>
 
       <h4 class="clock-import-subtitle">Horarios y retardos detectados</h4>
-      <p>Los descuentos son estimaciones del servidor; un registro pendiente de revisión puede no tener importe calculado.</p>
+      <p>Los descuentos son estimaciones del servidor; un registro pendiente de revisión puede no tener importe calculado. Los descansos programados sin marcajes no son faltas; si hay una llegada real, se registra como trabajo normal.</p>
       <div class="c-module-table clock-import-review-table">
         <app-data-table [data]="previewTableRows()" [columnsConfig]="previewColumns"
           [displayedColumns]="previewDisplayedColumns" [actionPermissions]="{ showEdit: false, showDelete: false }">

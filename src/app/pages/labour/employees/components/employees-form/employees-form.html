@@ -325,6 +325,50 @@
             }
           </div>
 
+          <div class="employee-vacation-section" aria-live="polite">
+            <div class="employee-vacation-section__heading"><h4>Descansos programados</h4></div>
+            @if (!isEditMode) {
+              <p class="employee-vacation-section__note">Guarda al empleado y vuelve a editarlo para configurar descansos.</p>
+            } @else if (restSchedulesLoading) {
+              <p class="employee-vacation-section__note">Consultando descansos...</p>
+            } @else if (restSchedulesError) {
+              <p class="employee-vacation-section__note">No se pudieron consultar los descansos.</p>
+              <button type="button" class="btn-outline" (click)="loadRestSchedules()">Reintentar</button>
+            } @else if (restSchedules; as rest) {
+              <div class="employee-vacation-stat employee-vacation-stat--available">
+                <span class="employee-vacation-stat__label">Descansos vigentes</span>
+                <strong>{{ restDaysLabel(rest.rest_days_mask) }}</strong>
+                <span class="employee-vacation-stat__detail">
+                  @if (rest.effective_from) { Desde {{ rest.effective_from | date:'dd/MM/yyyy':'UTC' }} }
+                  @else { Configuración predeterminada }
+                </span>
+              </div>
+              <div [formGroup]="restScheduleForm" class="c-form-grid c-form-grid--two-wide employee-schedule-form" (keydown.enter)="$event.preventDefault()">
+                @for (day of restDays; track day.bit) {
+                  <div class="c-form-grid__field">
+                    <mat-checkbox color="primary" [checked]="isRestDaySelected(day.bit)" [disabled]="savingRestSchedule || isSaving || savingWorkSchedule" (change)="toggleRestDay(day.bit, $event.checked)">{{ day.label }}</mat-checkbox>
+                  </div>
+                }
+                <div class="c-form-grid__field">
+                  <app-input-date formControlName="effective_from" label="Fecha de vigencia" mode="single" [allowFutureDates]="true" [showClear]="true"></app-input-date>
+                </div>
+              </div>
+              @if (restScheduleDateError; as error) { <p class="employee-vacation-section__note" role="alert">{{ error }}</p> }
+              <p class="employee-vacation-section__note">Descansos pagados con distribución de costos a proyectos. El domingo conserva su proceso actual. Para quitar descansos, desmarca todos los días y guarda una nueva vigencia.</p>
+              <div class="employee-schedule-actions">
+                <button type="button" class="btn-primary" [disabled]="!canSaveRestSchedule" (click)="saveRestSchedule()"><mat-icon>save</mat-icon>{{ savingRestSchedule ? 'Guardando...' : 'Guardar descansos' }}</button>
+              </div>
+              <div class="employee-schedule-history">
+                <h4>Historial de descansos</h4>
+                @for (item of rest.history; track item.id) {
+                  <div class="employee-schedule-history__row">
+                    <strong>{{ restDaysLabel(item.rest_days_mask) }}</strong><span>{{ item.effective_from | date:'dd/MM/yyyy':'UTC' }}</span><span>{{ getRestScheduleStatus(item) }}</span>
+                  </div>
+                } @empty { <p class="employee-vacation-section__note">Sin configuraciones registradas.</p> }
+              </div>
+            }
+          </div>
+
           <!-- Vacaciones: solo lectura, calculadas por el backend en empleados guardados. -->
           <div class="employee-vacation-section" aria-live="polite">
             <div class="employee-vacation-section__heading">
@@ -464,7 +508,7 @@
 
     form="form"
 
-    [saveDisabled]="form.invalid || isSaving || savingWorkSchedule"
+    [saveDisabled]="form.invalid || isSaving || savingWorkSchedule || savingRestSchedule"
 
     (action)="onFooterAction($event)">
 

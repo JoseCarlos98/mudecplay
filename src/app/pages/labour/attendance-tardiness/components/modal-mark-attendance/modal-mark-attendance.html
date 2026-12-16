@@ -35,6 +35,9 @@
     </div>
 
     <form [formGroup]="form" class="attendance-form">
+      @if (data.is_scheduled_rest) {
+        <div class="attendance-preview attendance-preview--warning">Esta jornada es un descanso programado. Guardar la llegada la convierte en asistencia normal y sustituye los costos automáticos del descanso. Registra después las horas trabajadas en Asistencia diaria.</div>
+      }
       <div class="attendance-note">Vista previa del descuento. El cálculo definitivo se realiza al guardar.</div>
       @if (isEditMode && data.arrival_time) {
         <div class="attendance-note">

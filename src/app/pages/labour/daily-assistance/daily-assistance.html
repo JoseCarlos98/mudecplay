@@ -18,7 +18,7 @@
           <app-btns-section
             class="btn-section-fix"
             type="search"
-            [searchDisabled]="false"
+            [searchDisabled]="busy"
             [hasActiveFilters]="hasActiveFilters"
             (action)="onBtnsSectionAction($event)">
           </app-btns-section>
@@ -231,7 +231,29 @@
       </div>
     }
 
-    @if (isLoading) {
+    @if (canGenerateRests) {
+      <div class="daily-sunday-card">
+        <div class="daily-sunday-card__main">
+          <div class="daily-sunday-card__icon"><mat-icon>event_repeat</mat-icon></div>
+          <div>
+            <strong class="daily-sunday-card__title">Descansos programados</strong>
+            <span class="daily-sunday-card__message">
+              @if (isGeneratingRests) { Procesando descansos... }
+              @else if (restGenerationError) { No se pudieron generar los descansos. Reintenta antes de registrar faltas. }
+              @else { {{ scheduledRestCount }} descanso(s) registrado(s). Los costos se distribuyen a proyectos sin registrar horas trabajadas. }
+            </span>
+            @if (restGeneration; as result) {
+              @for (item of result.pending; track item.employee_id) {
+                <span class="daily-sunday-card__source">Pendiente: {{ item.employee_name }} · {{ item.reason }}</span>
+              }
+            }
+          </div>
+        </div>
+        <button type="button" class="btn-primary" [disabled]="busy" (click)="generateScheduledRests()">{{ isGeneratingRests ? 'Procesando...' : 'Generar descansos' }}</button>
+      </div>
+    }
+
+    @if (isLoading || isGeneratingRests) {
       <div class="daily-assistance-loading">
         <div class="c-loader">
           <div class="c-spinner"></div>
@@ -455,7 +477,7 @@
                         daily-status-badge
                         daily-status-badge--assigned
                       ">
-                      {{ attendance.assigned_hours }} hrs
+                      {{ attendance.is_scheduled_rest ? 'Descanso programado' : attendance.assigned_hours + ' hrs' }}
                     </span>
                   </div>
 
@@ -479,13 +501,11 @@
                       </mat-icon>
 
                       <span>
-                        Asignado:
-                        {{ attendance.assigned_hours }}
-                        hrs · Disponible:
-                        {{
-                          attendance.attendance_available_hours
-                        }}
-                        hrs
+                        @if (attendance.is_scheduled_rest) {
+                          Distribución de costo · {{ attendance.assigned_hours }} hrs equivalentes
+                        } @else {
+                          Asignado: {{ attendance.assigned_hours }} hrs · Disponible: {{ attendance.attendance_available_hours }} hrs
+                        }
                       </span>
                     </div>
 
@@ -504,6 +524,9 @@
                   </div>
 
                   <div class="daily-attendance-card__actions">
+                    @if (attendance.is_scheduled_rest) {
+                      <button type="button" class="btn-outline" [disabled]="!canStartRestWork(attendance)" (click)="startRestWork(attendance)">Registrar trabajo</button>
+                    } @else {
                     <button
                       type="button"
                       class="btn-outline"
@@ -517,6 +540,7 @@
                       (click)="startCancel(attendance)">
                       Cancelar
                     </button>
+                    }
                   </div>
                 </article>
               } @empty {
@@ -1240,11 +1264,14 @@
               </div>
             </div>
 
-          } @else if (currentView === 'unassigned') {
+          } @else if (currentView === 'unassigned' || isRestWorkSelected) {
             <div class="daily-action-card">
               <span class="daily-action-title">
-                Resumen de asignación
+                {{ isRestWorkSelected ? 'Registrar trabajo en descanso' : 'Resumen de asignación' }}
               </span>
+              @if (isRestWorkSelected) {
+                <p class="daily-muted-text">Al guardar, se sustituirá la distribución del descanso por las horas realmente trabajadas. No se registra como trabajo extra.</p>
+              }
 
               <div class="daily-action-detail">
                 <span>
@@ -1333,7 +1360,7 @@
                   class="btn-primary"
                   [disabled]="!canAssignSelected"
                   (click)="assignSelected()">
-                  Asignar
+                  {{ isRestWorkSelected ? 'Registrar trabajo normal' : 'Asignar' }}
                 </button>
 
                 <button

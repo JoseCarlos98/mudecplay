@@ -129,6 +129,19 @@ export class EmployeesForm {
     effective_from: this.fb.control<string | null>(null, Validators.required),
   });
 
+  readonly restDays = [
+    { label: 'Lunes', bit: 1 }, { label: 'Martes', bit: 2 }, { label: 'Miércoles', bit: 4 },
+    { label: 'Jueves', bit: 8 }, { label: 'Viernes', bit: 16 }, { label: 'Sábado', bit: 32 },
+  ] as const;
+  restSchedules: entity.EmployeeRestSchedulesResponseDto | null = null;
+  restSchedulesLoading = false;
+  restSchedulesError = false;
+  savingRestSchedule = false;
+  readonly restScheduleForm = this.fb.group({
+    rest_days_mask: this.fb.nonNullable.control(0, [Validators.min(0), Validators.max(63)]),
+    effective_from: this.fb.control<string | null>(null, Validators.required),
+  });
+
   employeeId = 0;
 
   calculatedAge: number | null = null;
@@ -403,7 +416,7 @@ export class EmployeesForm {
 
   get canSaveWorkSchedule(): boolean {
     return this.isEditMode && !!this.workSchedules && !this.workSchedulesLoading
-      && !this.workSchedulesError && !this.savingWorkSchedule && !this.isSaving
+      && !this.workSchedulesError && !this.savingWorkSchedule && !this.savingRestSchedule && !this.isSaving
       && this.workScheduleForm.valid && !this.scheduleDateError;
   }
 
@@ -449,6 +462,73 @@ export class EmployeesForm {
         this.loadWorkSchedules();
       },
       error: () => { /* El interceptor global presenta el error; se conserva la captura. */ },
+    });
+  }
+
+  restDaysLabel(mask: number): string {
+    return this.restDays.filter(day => (mask & day.bit) !== 0).map(day => day.label).join(', ') || 'Sin descansos personalizados';
+  }
+
+  isRestDaySelected(bit: number): boolean {
+    return (this.restScheduleForm.controls.rest_days_mask.value & bit) !== 0;
+  }
+
+  toggleRestDay(bit: number, checked: boolean): void {
+    const control = this.restScheduleForm.controls.rest_days_mask;
+    if (control.disabled) return;
+    control.setValue(checked ? control.value | bit : control.value & ~bit);
+    control.markAsDirty();
+  }
+
+  get restScheduleDateError(): string | null {
+    const date = this.restScheduleForm.controls.effective_from.value;
+    if (!date) return null;
+    if (date < todayInMazatlan()) return 'La vigencia no puede ser anterior a hoy.';
+    if (this.restSchedules?.history.some(item => item.effective_from === date)) return 'Ya existe una configuración para esa fecha de vigencia.';
+    return null;
+  }
+
+  get canSaveRestSchedule(): boolean {
+    return this.isEditMode && !!this.restSchedules && !this.restSchedulesLoading && !this.restSchedulesError
+      && !this.savingRestSchedule && !this.savingWorkSchedule && !this.isSaving
+      && this.restScheduleForm.valid && !this.restScheduleDateError;
+  }
+
+  getRestScheduleStatus(item: entity.EmployeeRestScheduleDto): string {
+    const current = this.restSchedules;
+    if (!current) return '—';
+    if (item.effective_from > current.as_of) return 'Programado';
+    return item.effective_from === current.effective_from ? 'Vigente' : 'Histórico';
+  }
+
+  loadRestSchedules(): void {
+    if (!this.isEditMode || !this.employeeId || this.restSchedulesLoading || this.savingRestSchedule) return;
+    this.restSchedulesLoading = true;
+    this.restSchedulesError = false;
+    this.employeesService.getRestSchedules(this.employeeId).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.restSchedulesLoading = false; }),
+    ).subscribe({
+      next: response => {
+        this.restSchedules = response;
+        this.restScheduleForm.reset({ rest_days_mask: response.rest_days_mask, effective_from: todayInMazatlan() });
+      },
+      error: () => { this.restSchedulesError = true; },
+    });
+  }
+
+  saveRestSchedule(): void {
+    if (!this.canSaveRestSchedule) return;
+    const { rest_days_mask, effective_from } = this.restScheduleForm.getRawValue();
+    if (!effective_from) return;
+    this.savingRestSchedule = true;
+    this.restScheduleForm.disable();
+    this.employeesService.createRestSchedule(this.employeeId, { rest_days_mask, effective_from }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.savingRestSchedule = false; this.restScheduleForm.enable(); }),
+    ).subscribe({
+      next: () => { this.savingRestSchedule = false; this.loadRestSchedules(); },
+      error: () => { /* El interceptor presenta el error. */ },
     });
   }
 
@@ -546,7 +626,7 @@ export class EmployeesForm {
 
   saveData(): void {
 
-    if (this.form.invalid || this.isSaving || this.savingWorkSchedule) {
+    if (this.form.invalid || this.isSaving || this.savingWorkSchedule || this.savingRestSchedule) {
 
       this.form.markAllAsTouched();
 
@@ -768,6 +848,7 @@ export class EmployeesForm {
             this.refreshVacationPreview();
             this.loadVacationBalance(id);
             this.loadWorkSchedules();
+            this.loadRestSchedules();
 
         },
 

@@ -71,6 +71,10 @@ export class DailyAssistanceService {
     );
   }
 
+  generateScheduledRests(workDate: string): Observable<entity.GenerateScheduledRestsResponse> {
+    return this.http.post<entity.GenerateScheduledRestsResponse>(`${this.apiUrl}/generate-scheduled-rests`, { work_date: workDate });
+  }
+
   generateSundayAttendance(
     workDate: string,
   ): Observable<entity.GenerateSundayAttendanceResponse> {

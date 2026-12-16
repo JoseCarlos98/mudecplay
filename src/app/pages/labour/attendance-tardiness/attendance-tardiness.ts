@@ -230,6 +230,7 @@ const STATUS_OPTIONS: SelectCatalogOption[] = [
   { id: 'on_time', name: 'A tiempo' },
 
   { id: 'tardy', name: 'Retardo' },
+  { id: 'rest', name: 'Descanso programado' },
 
 ];
 
@@ -337,13 +338,13 @@ export class AttendanceTardiness implements OnInit {
 
   private canMarkArrival(row: entity.AttendanceTardinessRow): boolean {
 
-    return row.arrival_status === 'pending';
+    return row.arrival_status === 'pending' || row.arrival_status === 'rest';
 
   }
 
   private canEditArrival(row: entity.AttendanceTardinessRow): boolean {
 
-    return row.arrival_status !== 'pending';
+    return row.arrival_status === 'on_time' || row.arrival_status === 'tardy';
 
   }
 
@@ -353,7 +354,7 @@ export class AttendanceTardiness implements OnInit {
 
   getMarkArrivalTooltip = (row: entity.AttendanceTardinessRow): string => {
 
-    return this.canMarkArrival(row) ? 'Marcar llegada' : '';
+    return row.arrival_status === 'rest' ? 'Registrar llegada por trabajo en descanso' : this.canMarkArrival(row) ? 'Marcar llegada' : '';
 
   };
 
@@ -756,13 +757,13 @@ export class AttendanceTardiness implements OnInit {
 
       case 'markArrival':
 
-        this.openAttendanceModal(ev.row, 'mark');
+        if (this.canMarkArrival(ev.row)) this.openAttendanceModal(ev.row, 'mark');
 
         break;
 
       case 'editArrival':
 
-        this.openAttendanceModal(ev.row, 'edit');
+        if (this.canEditArrival(ev.row)) this.openAttendanceModal(ev.row, 'edit');
 
         break;
 
@@ -804,6 +805,7 @@ export class AttendanceTardiness implements OnInit {
         }
         const modalData: MarkAttendanceModalData = {
           mode, id: row.id,
+          is_scheduled_rest: row.arrival_status === 'rest',
           employee_name: row.employee_name ?? 'Sin nombre',
           area_name: row.area_name,
           work_date: row.work_date,

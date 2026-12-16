@@ -1,4 +1,5 @@
 import { ActivatedRoute, Router } from '@angular/router';
+import { todayInMazatlan } from '../employees/interfaces/employee-vacation-preview.helper';
 import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
@@ -53,6 +54,7 @@ type AssignmentCard = entity.EmployeeAttendanceAssignmentRow & {
 
   work_date: string;
   attendance_status: entity.EmployeeAttendanceStatus;
+  is_scheduled_rest: boolean;
   attendance_available_hours: number;
   attendance_total_daily_hours: number;
 
@@ -139,6 +141,24 @@ export class DailyAssistance implements OnInit {
 
   sundayGenerationStatus: entity.SundayGenerationStatusResponse | null = null;
   isGeneratingSunday = false;
+  isGeneratingRests = false;
+  restGeneration: entity.GenerateScheduledRestsResponse | null = null;
+  restGenerationError = false;
+  private restWorkEmployee: EmployeeCard | null = null;
+  private restWorkCandidates = new Map<number, EmployeeCard>();
+
+  get canGenerateRests(): boolean {
+    return this.currentDate <= this.getToday() && new Date(`${this.currentDate}T00:00:00Z`).getUTCDay() !== 0;
+  }
+
+  get scheduledRestCount(): number {
+    return new Set(this.assignedAttendances.filter(a => a.is_scheduled_rest).map(a => a.attendance_id)).size;
+  }
+
+  get isRestWorkSelected(): boolean { return this.restWorkEmployee !== null; }
+
+  get busy(): boolean { return this.isLoading || this.isSaving || this.isGeneratingSunday || this.isGeneratingRests; }
+
 
   ngOnInit(): void {
     const incident = consumePayrollIncident(this.route, this.router);
@@ -173,7 +193,7 @@ export class DailyAssistance implements OnInit {
   }
 
   get selectedEmployees(): EmployeeCard[] {
-    return this.employees.filter((employee) => this.selectedEmployeeIds.has(employee.id));
+    return this.restWorkEmployee ? [this.restWorkEmployee] : this.employees.filter((employee) => this.selectedEmployeeIds.has(employee.id));
   }
 
   get selectedProject(): ProjectOption | null {
@@ -300,7 +320,7 @@ export class DailyAssistance implements OnInit {
       !!this.selectedProjectId &&
       hours >= 0.25 &&
       hours <= this.selectedMinAvailableHours &&
-      !this.isSaving
+      !this.busy
     );
   }
 
@@ -354,14 +374,16 @@ export class DailyAssistance implements OnInit {
   }
 
   searchWithFilters(): void {
+    if (this.busy) return;
     const value = this.formFilters.getRawValue();
 
     this.currentDate = value.workDate ?? this.getToday();
     this.resetActionState();
-    this.reloadBoard();
+    this.loadSelectedDate();
   }
 
   clearFilters(): void {
+    if (this.busy) return;
     this.employeeSearchTerm = '';
     this.projectSearchTerm = '';
     this.incidentEmployeeId = null;
@@ -376,7 +398,7 @@ export class DailyAssistance implements OnInit {
 
     this.currentDate = today;
     this.resetActionState();
-    this.reloadBoard();
+    this.loadSelectedDate();
   }
 
   onBtnsSectionAction(action: string): void {
@@ -399,6 +421,7 @@ export class DailyAssistance implements OnInit {
   }
 
   toggleEmployeeSelection(employeeId: number): void {
+    this.restWorkEmployee = null;
     const employee = this.employees.find((row) => row.id === employeeId);
 
     if (!employee?.can_assign) return;
@@ -424,7 +447,23 @@ export class DailyAssistance implements OnInit {
     this.selectedProjectId = projectId;
   }
 
+  startRestWork(attendance: AssignmentCard): void {
+    if (this.busy || !attendance.is_scheduled_rest) return;
+    const employee = this.restWorkCandidates.get(attendance.employee_id);
+    if (!employee) return;
+    this.resetActionState();
+    this.restWorkEmployee = employee;
+    this.assignmentHours = employee.available_hours;
+    this.selectedProjectId = attendance.project_id;
+  }
+
+  canStartRestWork(attendance: AssignmentCard): boolean {
+    return !this.busy && this.restWorkCandidates.has(attendance.employee_id);
+  }
+
   startReassign(attendance: AssignmentCard): void {
+    if (attendance.is_scheduled_rest) return;
+    this.restWorkEmployee = null;
     this.editingAttendance = attendance;
     this.editingHours = Number(attendance.assigned_hours ?? 0);
     this.cancellingAttendance = null;
@@ -440,6 +479,8 @@ export class DailyAssistance implements OnInit {
   }
 
   startCancel(attendance: AssignmentCard): void {
+    if (attendance.is_scheduled_rest) return;
+    this.restWorkEmployee = null;
     this.cancellingAttendance = attendance;
     this.editingAttendance = null;
     this.absenceEmployee = null;
@@ -790,6 +831,28 @@ export class DailyAssistance implements OnInit {
       });
   }
 
+  private loadSelectedDate(): void {
+    this.restGeneration = null;
+    this.restGenerationError = false;
+    // Consultar fechas históricas no debe crear costos por sí solo.
+    if (this.currentDate === this.getToday() && this.canGenerateRests) this.generateScheduledRests();
+    else this.reloadBoard();
+  }
+
+  generateScheduledRests(): void {
+    if (!this.canGenerateRests || this.busy) return;
+    this.isGeneratingRests = true;
+    this.restGenerationError = false;
+    this.resetActionState();
+    this.dailyAssistanceService.generateScheduledRests(this.currentDate).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.isGeneratingRests = false; }),
+    ).subscribe({
+      next: result => { this.restGeneration = result; this.reloadBoard(); },
+      error: () => { this.restGenerationError = true; this.reloadBoard(); },
+    });
+  }
+
   private reloadBoard(): void {
     this.isLoading = true;
 
@@ -875,9 +938,13 @@ export class DailyAssistance implements OnInit {
       .map((attendance) => this.mapAttendanceStatusCard(attendance, employeeMap))
       .sort((a, b) => a.employee_full_name.localeCompare(b.employee_full_name));
 
-    this.employees = allEmployees
-      .filter((employee) => employee.can_assign)
-      .map((employee): EmployeeCard => ({
+    const activeRests = new Map(attendances.filter(a => a.is_scheduled_rest && a.status === 'present').map(a => [a.employee_id, a]));
+    if (this.restGeneration) {
+      const resolvedIds = new Set(attendances.filter(a => a.status !== 'present' || a.is_scheduled_rest || !!a.arrival_time || a.assignments.some(x => x.status === 'active')).map(a => a.employee_id));
+      this.restGeneration = { ...this.restGeneration, pending: this.restGeneration.pending.filter(a => !resolvedIds.has(a.employee_id)) };
+    }
+    const pendingRestIds = new Set(this.restGeneration?.pending.map(a => a.employee_id) ?? []);
+    const cards = allEmployees.map((employee): EmployeeCard => ({
         ...employee,
         curp: '',
         address: null,
@@ -890,7 +957,22 @@ export class DailyAssistance implements OnInit {
         position: employee.position ?? 'Sin puesto',
         area_label: employee.employee_area_name ?? 'Sin área',
         isSelected: this.selectedEmployeeIds.has(employee.id),
-      }))
+      }));
+    this.restWorkCandidates.clear();
+    for (const employee of cards) {
+      const rest = activeRests.get(employee.id);
+      if (!rest) continue;
+      // Las horas de costo del descanso no son horas trabajadas; el backend las sustituye al asignar.
+      const hours = this.getDefaultAssignmentHours(rest.work_date);
+      const dailySalary = Number(rest.daily_salary_snapshot);
+      this.restWorkCandidates.set(employee.id, {
+        ...employee, total_daily_hours: hours, total_assigned_hours: 0, available_hours: hours,
+        daily_salary: dailySalary, hourly_salary: Number((dailySalary / hours).toFixed(2)),
+        can_assign: true, can_mark_absent: false, can_mark_vacation: false,
+      });
+    }
+    this.employees = cards.filter(employee => employee.can_assign && !activeRests.has(employee.id))
+      .map(employee => pendingRestIds.has(employee.id) ? { ...employee, can_mark_absent: false, can_mark_vacation: false } : employee)
       .sort((a, b) => a.full_name.localeCompare(b.full_name));
 
     this.syncEmployeeSelection();
@@ -921,6 +1003,7 @@ export class DailyAssistance implements OnInit {
         null,
       work_date: attendance.work_date,
       attendance_status: attendance.status,
+      is_scheduled_rest: !!attendance.is_scheduled_rest && attendance.status === 'present',
       attendance_available_hours: Number(attendance.available_hours ?? 0),
       attendance_total_daily_hours: Number(
         attendance.total_daily_hours ?? this.getDefaultAssignmentHours(attendance.work_date),
@@ -996,6 +1079,7 @@ export class DailyAssistance implements OnInit {
   }
 
   private resetActionState(): void {
+    this.restWorkEmployee = null;
     this.selectedEmployeeIds.clear();
     this.selectedProjectId = null;
 
@@ -1046,12 +1130,7 @@ export class DailyAssistance implements OnInit {
   }
 
   private getToday(): string {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
+    return todayInMazatlan();
   }
 
   private getDefaultAssignmentHours(dateValue = this.currentDate): number {

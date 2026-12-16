@@ -201,3 +201,24 @@ export interface CreateEmployeeWorkScheduleDto {
   arrival_time: string;
   effective_from: string;
 }
+
+/** Descansos de lunes a sábado por vigencia. El domingo conserva su flujo. */
+export interface EmployeeRestScheduleDto {
+  id: number;
+  employee_id: number;
+  rest_days_mask: number;
+  effective_from: string;
+  created_by_user_id: number;
+  created_at: string;
+}
+export interface EmployeeRestSchedulesResponseDto {
+  employee_id: number;
+  as_of: string;
+  rest_days_mask: number;
+  effective_from: string | null;
+  history: EmployeeRestScheduleDto[];
+}
+export interface CreateEmployeeRestScheduleDto {
+  rest_days_mask: number;
+  effective_from: string;
+}

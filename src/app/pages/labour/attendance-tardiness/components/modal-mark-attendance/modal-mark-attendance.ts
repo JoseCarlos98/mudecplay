@@ -19,6 +19,7 @@ export type MarkAttendanceMode = 'mark' | 'edit';
 
 export interface MarkAttendanceModalData {
   mode: MarkAttendanceMode;
+  is_scheduled_rest?: boolean;
   id: number;
   employee_name: string;
   area_name: string | null;
