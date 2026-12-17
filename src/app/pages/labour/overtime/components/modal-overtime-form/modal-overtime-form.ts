@@ -3,7 +3,7 @@ import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { catchError, distinctUntilChanged, finalize, Observable, of, startWith, switchMap } from 'rxjs';
+import { distinctUntilChanged, finalize, map, Observable, of } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../../shared/ui/module-header/interfaces/module-header-interface';
@@ -13,7 +13,8 @@ import { InputDate } from '../../../../../shared/ui/input-date/input-date';
 import { InputSelect, SelectCatalogOption } from '../../../../../shared/ui/input-select/input-select';
 import { CatalogsService } from '../../../../../shared/services/catalogs.service';
 import { DailyAssistanceService } from '../../../daily-assistance/services/daily-assistance.service';
-import { EmployeeAttendanceCatalogRow } from '../../../daily-assistance/interfaces/daily-assistance-interfaces';
+import { Autocomplete } from '../../../../../shared/ui/autocomplete/autocomplete';
+import { Catalog } from '../../../../../shared/interfaces/general-interfaces';
 import { OvertimeService } from '../../services/overtime.service';
 import {
   CreatedLabourOvertimeDto,
@@ -30,12 +31,14 @@ export interface OvertimeFormModalData {
 
 const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
 
+type EmployeeSearchOption = Catalog & { areaName: string | null };
+
 @Component({
   selector: 'app-modal-overtime-form',
   standalone: true,
   imports: [
     CommonModule, ReactiveFormsModule, ModuleHeader,
-    BtnsSection, InputField, InputDate, InputSelect,
+    BtnsSection, InputField, InputDate, InputSelect, Autocomplete,
   ],
   templateUrl: './modal-overtime-form.html',
   styleUrl: './modal-overtime-form.scss',
@@ -51,10 +54,8 @@ export class ModalOvertimeForm implements OnInit {
 
   readonly headerConfig = HEADER_CONFIG;
   saving = false;
-  loadingEmployees = false;
   loadingProjects = false;
-  employees: EmployeeAttendanceCatalogRow[] = [];
-  employeeOptions: SelectCatalogOption[] = [];
+  selectedEmployee: EmployeeSearchOption | null = null;
   projectOptions: SelectCatalogOption[] = [];
 
   readonly sundayPaymentOptions: SelectCatalogOption[] = [
@@ -68,7 +69,7 @@ export class ModalOvertimeForm implements OnInit {
   }));
 
   readonly form = this.fb.nonNullable.group({
-    employee_id: [0, [Validators.required, Validators.min(1)]],
+    employee_id: this.fb.control<number | string | null>(null, Validators.required),
     project_id: [0, [Validators.required, Validators.min(1)]],
     work_date: [this.data.defaultDate, [Validators.required, Validators.pattern(/^\d{4}-\d{2}-\d{2}$/)]],
     overtime_hours: [1, [Validators.required, Validators.min(0), Validators.max(24)]],
@@ -84,13 +85,11 @@ export class ModalOvertimeForm implements OnInit {
   get modalTitle(): string { return this.isOvertime ? 'Registrar horas extra' : 'Registrar domingo trabajado'; }
 
   get selectedEmployeeName(): string {
-    const id = Number(this.form.controls.employee_id.value);
-    return this.employees.find((employee) => Number(employee.id) === id)?.full_name ?? 'Sin seleccionar';
+    return this.selectedEmployee?.name ?? 'Sin seleccionar';
   }
 
   get selectedAreaName(): string {
-    const id = Number(this.form.controls.employee_id.value);
-    return this.employees.find((employee) => Number(employee.id) === id)?.employee_area_name ?? 'Sin área';
+    return this.selectedEmployee?.areaName ?? 'Sin área';
   }
 
   get selectedProjectName(): string {
@@ -121,9 +120,9 @@ export class ModalOvertimeForm implements OnInit {
   }
 
   get saveDisabled(): boolean {
-    if (this.saving || this.loadingEmployees || this.loadingProjects || this.form.invalid) return true;
+    if (this.saving || this.loadingProjects || this.form.invalid || !this.selectedEmployee) return true;
     const { employee_id, project_id, overtime_hours, overtime_minutes, worked_until, sunday_payment_choice } = this.form.getRawValue();
-    if (!Number.isSafeInteger(Number(employee_id)) || Number(employee_id) < 1 ||
+    if (employee_id !== this.selectedEmployee.id || !Number.isSafeInteger(employee_id) || Number(employee_id) < 1 ||
         !Number.isSafeInteger(Number(project_id)) || Number(project_id) < 1) return true;
     if (this.isOvertime) {
       const hours = Number(overtime_hours);
@@ -152,27 +151,44 @@ export class ModalOvertimeForm implements OnInit {
       }
     });
     this.form.controls.work_date.valueChanges.pipe(
-      startWith(this.form.controls.work_date.value),
       distinctUntilChanged(),
-      switchMap((workDate) => {
-        this.employees = [];
-        this.employeeOptions = [];
-        this.form.controls.employee_id.setValue(0);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return of([] as EmployeeAttendanceCatalogRow[]);
-        this.loadingEmployees = true;
-        return this.attendanceApi.getAttendanceEmployees(workDate).pipe(
-          catchError((error) => {
-            console.error('No se pudieron cargar empleados para la fecha', error);
-            return of([] as EmployeeAttendanceCatalogRow[]);
-          }),
-          finalize(() => { this.loadingEmployees = false; }),
-        );
-      }),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe((employees) => {
-      this.employees = employees;
-      this.employeeOptions = employees.map((employee) => ({ id: employee.id, name: employee.full_name }));
+    ).subscribe(() => {
+      this.selectedEmployee = null;
+      this.form.controls.employee_id.reset(null);
     });
+
+    this.form.controls.employee_id.valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((value) => {
+      if (this.selectedEmployee && value !== this.selectedEmployee.id) {
+        this.selectedEmployee = null;
+      }
+    });
+  }
+
+  readonly searchEmployees = (term: string): Observable<EmployeeSearchOption[]> => {
+    const workDate = this.form.controls.work_date.value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) return of([]);
+
+    return this.attendanceApi.getAttendanceEmployees(workDate, term).pipe(
+      map((employees) => employees.map((employee) => ({
+        id: employee.id,
+        name: employee.full_name,
+        areaName: employee.employee_area_name,
+      }))),
+    );
+  };
+
+  onEmployeeSelected(option: Catalog, workDate: string): void {
+    if (workDate !== this.form.controls.work_date.value ||
+        typeof option.id !== 'number' || !Number.isSafeInteger(option.id) || option.id < 1 ||
+        !('areaName' in option) || this.form.controls.employee_id.value !== option.id) {
+      this.selectedEmployee = null;
+      this.form.controls.employee_id.reset(null);
+      return;
+    }
+    this.selectedEmployee = option as EmployeeSearchOption;
   }
 
   private loadProjects(): void {

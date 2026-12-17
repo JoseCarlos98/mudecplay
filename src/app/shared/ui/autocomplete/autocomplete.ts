@@ -10,6 +10,7 @@ import {
   inject,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
+  OnInit,
 } from '@angular/core';
 
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -28,6 +29,8 @@ import {
   defer,
   switchMap,
   tap,
+  timer,
+  startWith,
 } from 'rxjs';
 
 import { MatIcon, MatIconModule } from '@angular/material/icon';
@@ -55,7 +58,7 @@ import { Catalog } from '../../interfaces/general-interfaces';
   styleUrls: ['./autocomplete.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Autocomplete implements ControlValueAccessor {
+export class Autocomplete implements ControlValueAccessor, OnInit {
   // ==========================
   // Servicios
   // ==========================
@@ -75,6 +78,12 @@ export class Autocomplete implements ControlValueAccessor {
   @Input() placeholder: string = 'Buscar';
 
   @Input() remote: boolean = false;
+
+  /** Búsqueda remota opcional para catálogos dependientes de un contexto.
+   * No reutiliza el pool: cada término consulta el servidor.
+   * Los catálogos existentes conservan su comportamiento.
+   */
+  @Input() remoteSearch?: (search: string) => Observable<Catalog[]>;
 
   /**
    * Valor que se manda al FormControl al seleccionar.
@@ -254,6 +263,25 @@ export class Autocomplete implements ControlValueAccessor {
           );
         }),
       );
+  }
+
+  ngOnInit(): void {
+    const search = this.remoteSearch;
+    if (!search) return;
+
+    // Cancelar inmediatamente la consulta anterior cuando cambia el texto.
+    this.filtered$ = this.input$.pipe(
+      switchMap((text) => {
+        const term = (text ?? '').trim();
+        if (term.length < 2) return of([] as Catalog[]);
+
+        return timer(300).pipe(
+          switchMap(() => defer(() => search(term))),
+          catchError(() => of([] as Catalog[])),
+          startWith([] as Catalog[]),
+        );
+      }),
+    );
   }
 
   // ==========================
@@ -458,8 +486,8 @@ export class Autocomplete implements ControlValueAccessor {
     this.onTouched();
 
     if (
-      !this.remote &&
-      this.data?.length
+      this.remoteSearch ||
+      (!this.remote && this.data?.length)
     ) {
       this.input$.next('');
     }

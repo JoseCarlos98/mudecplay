@@ -76,6 +76,7 @@
           track item.id
         ) {
           <mat-option
+            [value]="remoteSearch ? item : undefined"
             (onSelectionChange)="
               $event.isUserInput &&
               onOptionSelected(item)

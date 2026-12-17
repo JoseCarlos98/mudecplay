@@ -34,8 +34,17 @@
             mode="single" [showClear]="false"></app-input-date>
         </div>
         <div class="md:col-span-1">
-          <app-input-select formControlName="employee_id" label="Empleado"
-            [options]="employeeOptions"></app-input-select>
+          @if (form.controls.work_date.valid) {
+            @for (date of [form.controls.work_date.value]; track date) {
+              <app-autocomplete formControlName="employee_id" label="Empleado"
+                placeholder="Buscar trabajador" [remote]="true"
+                [remoteSearch]="searchEmployees"
+                (optionSelected)="onEmployeeSelected($event, date)">
+              </app-autocomplete>
+            }
+          } @else {
+            <p class="text-sm">Selecciona una fecha válida para buscar al empleado.</p>
+          }
         </div>
         <div class="md:col-span-1">
           <app-input-select formControlName="project_id" label="Proyecto"
@@ -78,8 +87,8 @@
         }
         <div><strong>Importe:</strong> lo calcula y registra NestJS con el sueldo correspondiente.</div>
         <div><strong>Estado inicial:</strong> pendiente. No se crea ningún gasto hasta autorizar.</div>
-        @if (loadingEmployees || loadingProjects) {
-          <div>Cargando empleados y proyectos...</div>
+        @if (loadingProjects) {
+          <div>Cargando proyectos...</div>
         }
         @if (!isOvertime && !saveDisabled && form.controls.work_date.valid) {
           <div>Confirma la fecha y hora de salida antes de guardar.</div>
