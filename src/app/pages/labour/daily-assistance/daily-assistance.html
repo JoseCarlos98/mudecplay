@@ -72,6 +72,16 @@
           </strong>
         </div>
 
+        <div class="daily-top-card daily-top-card--metric daily-top-card--rest">
+          <div class="daily-top-card__head">
+            <span class="daily-top-card__icon">
+              <mat-icon>event_repeat</mat-icon>
+            </span>
+            <span class="daily-top-card__label">Descansos</span>
+          </div>
+          <strong class="daily-top-card__value">{{ scheduledRestCount }}</strong>
+        </div>
+
         <div class="daily-top-card daily-top-card--metric daily-top-card--absent">
           <div class="daily-top-card__head">
             <span class="daily-top-card__icon">
@@ -141,6 +151,15 @@
         <span class="daily-tab-count">
           {{ assignedCount }}
         </span>
+      </button>
+
+      <button
+        type="button"
+        class="c-pill-tab-btn"
+        [class.c-pill-tab-btn--active]="currentView === 'rest'"
+        (click)="changeView('rest')">
+        Descansos
+        <span class="daily-tab-count">{{ scheduledRestCount }}</span>
       </button>
 
       <button
@@ -277,6 +296,10 @@
                   Asignaciones activas
                 }
 
+                @case ('rest') {
+                  Descansos programados
+                }
+
                 @case ('absent') {
                   Trabajadores con falta
                 }
@@ -301,6 +324,10 @@
                 @case ('assigned') {
                   Revisa las horas asignadas por trabajador
                   y proyecto.
+                }
+
+                @case ('rest') {
+                  Consulta los descansos pagados y sus costos por proyecto. No representan horas trabajadas.
                 }
 
                 @case ('absent') {
@@ -477,7 +504,7 @@
                         daily-status-badge
                         daily-status-badge--assigned
                       ">
-                      {{ attendance.is_scheduled_rest ? 'Descanso programado' : attendance.assigned_hours + ' hrs' }}
+                      {{ attendance.assigned_hours }} hrs
                     </span>
                   </div>
 
@@ -501,11 +528,7 @@
                       </mat-icon>
 
                       <span>
-                        @if (attendance.is_scheduled_rest) {
-                          Distribución de costo · {{ attendance.assigned_hours }} hrs equivalentes
-                        } @else {
-                          Asignado: {{ attendance.assigned_hours }} hrs · Disponible: {{ attendance.attendance_available_hours }} hrs
-                        }
+                        Asignado: {{ attendance.assigned_hours }} hrs · Disponible: {{ attendance.attendance_available_hours }} hrs
                       </span>
                     </div>
 
@@ -524,9 +547,6 @@
                   </div>
 
                   <div class="daily-attendance-card__actions">
-                    @if (attendance.is_scheduled_rest) {
-                      <button type="button" class="btn-outline" [disabled]="!canStartRestWork(attendance)" (click)="startRestWork(attendance)">Registrar trabajo</button>
-                    } @else {
                     <button
                       type="button"
                       class="btn-outline"
@@ -540,7 +560,6 @@
                       (click)="startCancel(attendance)">
                       Cancelar
                     </button>
-                    }
                   </div>
                 </article>
               } @empty {
@@ -556,6 +575,56 @@
                         : 'No hay asignaciones activas para la fecha seleccionada.'
                     }}
                   </span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (currentView === 'rest') {
+            <div class="daily-cards-list">
+              @for (attendance of displayScheduledRestAttendances; track attendance.id) {
+                <article class="daily-attendance-card">
+                  <div class="daily-attendance-card__header">
+                    <div>
+                      <strong class="daily-employee-name">{{ attendance.employee_full_name }}</strong>
+                      <span class="daily-employee-meta">{{ attendance.employee_area_label }} · {{ attendance.employee_position }}</span>
+                    </div>
+                    <span class="daily-status-badge daily-status-badge--assigned">Descanso programado</span>
+                  </div>
+
+                  <div class="daily-attendance-card__body">
+                    <div class="daily-attendance-detail">
+                      <mat-icon>event</mat-icon>
+                      <span>{{ formatWorkDate(attendance.work_date) }} · Descanso pagado</span>
+                    </div>
+                    <div class="daily-attendance-detail">
+                      <mat-icon>attach_money</mat-icon>
+                      <span>Costo distribuido: <strong>{{ attendance.distributedCost | currency:'$ ':'symbol':'1.2-2' }}</strong></span>
+                    </div>
+                    @for (assignment of attendance.costAssignments; track assignment.id) {
+                      <div class="daily-attendance-detail daily-rest-project">
+                        <mat-icon>work</mat-icon>
+                        <div class="daily-rest-project__info">
+                          <strong>{{ assignment.project_name || 'Proyecto sin nombre' }}</strong>
+                          <span>{{ assignment.amount_snapshot | currency:'$ ':'symbol':'1.2-2' }} · {{ assignment.assigned_hours }} hrs equivalentes de costo</span>
+                          @if (assignment.replicated_from_date) {
+                            <span class="daily-muted-text">Jornada de origen: {{ formatWorkDate(assignment.replicated_from_date) }}</span>
+                          }
+                        </div>
+                      </div>
+                    } @empty {
+                      <span class="daily-muted-text">Sin asignaciones de costo registradas.</span>
+                    }
+                  </div>
+
+                  <div class="daily-attendance-card__actions">
+                    <button type="button" class="btn-outline" [disabled]="!canStartRestWork(attendance)" (click)="startRestWork(attendance)">Registrar trabajo</button>
+                  </div>
+                </article>
+              } @empty {
+                <div class="daily-empty-state">
+                  <mat-icon>event_repeat</mat-icon>
+                  <span>{{ hasEmployeeSearch ? 'No hay descansos que coincidan con la búsqueda.' : 'No hay descansos programados registrados para la fecha seleccionada.' }}</span>
                 </div>
               }
             </div>

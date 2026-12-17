@@ -1,7 +1,7 @@
 export type EmployeeAttendanceStatus = 'present' | 'absent' | 'cancelled' | 'vacation';
 export type EmployeeAttendanceAssignmentStatus = 'active' | 'cancelled';
 
-export type DailyAssistanceView = 'unassigned' | 'assigned' | 'absent' | 'vacation' | 'cancelled';
+export type DailyAssistanceView = 'unassigned' | 'assigned' | 'rest' | 'absent' | 'vacation' | 'cancelled';
 
 export type ArrivalStatus = 'pending' | 'on_time' | 'tardy' | 'rest';
 

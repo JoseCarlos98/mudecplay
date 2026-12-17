@@ -68,6 +68,11 @@ type AttendanceStatusCard = entity.EmployeeAttendanceRow & {
   employee_area_id: number | null;
 };
 
+type ScheduledRestCard = AttendanceStatusCard & {
+  costAssignments: entity.EmployeeAttendanceAssignmentRow[];
+  distributedCost: number;
+};
+
 @Component({
   selector: 'app-daily-assistance',
   standalone: true,
@@ -115,6 +120,7 @@ export class DailyAssistance implements OnInit {
 
   employees: EmployeeCard[] = [];
   assignedAttendances: AssignmentCard[] = [];
+  scheduledRestAttendances: ScheduledRestCard[] = [];
   absentAttendances: AttendanceStatusCard[] = [];
   vacationAttendances: AttendanceStatusCard[] = [];
   cancelledAttendances: AssignmentCard[] = [];
@@ -152,7 +158,7 @@ export class DailyAssistance implements OnInit {
   }
 
   get scheduledRestCount(): number {
-    return new Set(this.assignedAttendances.filter(a => a.is_scheduled_rest).map(a => a.attendance_id)).size;
+    return this.scheduledRestAttendances.length;
   }
 
   get isRestWorkSelected(): boolean { return this.restWorkEmployee !== null; }
@@ -262,6 +268,17 @@ export class DailyAssistance implements OnInit {
     return this.filterAssignments(this.assignedAttendances);
   }
 
+  get displayScheduledRestAttendances(): ScheduledRestCard[] {
+    const term = this.normalizeText(this.employeeSearchTerm);
+    return this.scheduledRestAttendances.filter(rest => {
+      if (this.incidentEmployeeId !== null) return rest.employee_id === this.incidentEmployeeId;
+      if (!term) return true;
+      return [rest.employee_full_name, rest.employee_area_label, rest.employee_position,
+        ...rest.costAssignments.map(assignment => assignment.project_name ?? '')]
+        .map(value => this.normalizeText(value)).join(' ').includes(term);
+    });
+  }
+
   get displayAbsentAttendances(): AttendanceStatusCard[] {
     return this.filterAttendanceStatusCards(this.absentAttendances);
   }
@@ -362,6 +379,8 @@ export class DailyAssistance implements OnInit {
     switch (this.currentView) {
       case 'assigned':
         return 'Buscar asignado';
+      case 'rest':
+        return 'Buscar descanso';
       case 'absent':
         return 'Buscar falta';
       case 'vacation':
@@ -447,18 +466,21 @@ export class DailyAssistance implements OnInit {
     this.selectedProjectId = projectId;
   }
 
-  startRestWork(attendance: AssignmentCard): void {
+  startRestWork(attendance: ScheduledRestCard): void {
     if (this.busy || !attendance.is_scheduled_rest) return;
     const employee = this.restWorkCandidates.get(attendance.employee_id);
     if (!employee) return;
     this.resetActionState();
     this.restWorkEmployee = employee;
     this.assignmentHours = employee.available_hours;
-    this.selectedProjectId = attendance.project_id;
+    // Si el descanso tiene varios proyectos, el usuario debe elegir dónde trabajó.
+    const projectId = attendance.costAssignments.length === 1
+      ? attendance.costAssignments[0].project_id : null;
+    this.selectedProjectId = this.projectOptions.some(project => project.id === projectId) ? projectId : null;
   }
 
-  canStartRestWork(attendance: AssignmentCard): boolean {
-    return !this.busy && this.restWorkCandidates.has(attendance.employee_id);
+  canStartRestWork(attendance: ScheduledRestCard): boolean {
+    return !this.busy && attendance.is_scheduled_rest && this.restWorkCandidates.has(attendance.employee_id);
   }
 
   startReassign(attendance: AssignmentCard): void {
@@ -912,7 +934,20 @@ export class DailyAssistance implements OnInit {
       allEmployees.map((employee) => [employee.id, employee]),
     );
 
+    this.scheduledRestAttendances = attendances
+      .filter(attendance => attendance.status === 'present' && attendance.is_scheduled_rest)
+      .map((attendance): ScheduledRestCard => {
+        const costAssignments = (attendance.assignments ?? []).filter(assignment => assignment.status === 'active');
+        return {
+          ...this.mapAttendanceStatusCard(attendance, employeeMap),
+          costAssignments,
+          distributedCost: Number(costAssignments.reduce((sum, assignment) => sum + Number(assignment.amount_snapshot ?? 0), 0).toFixed(2)),
+        };
+      })
+      .sort((a, b) => a.employee_full_name.localeCompare(b.employee_full_name));
+
     this.assignedAttendances = attendances
+      .filter(attendance => !(attendance.status === 'present' && attendance.is_scheduled_rest))
       .flatMap((attendance) =>
         (attendance.assignments ?? [])
           .filter((assignment) => assignment.status === 'active')
