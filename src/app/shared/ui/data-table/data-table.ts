@@ -10,7 +10,8 @@ import {
   TemplateRef,
 } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+import { CommonModule, registerLocaleData } from '@angular/common';
+import localeEsMx from '@angular/common/locales/es-MX';
 
 import {
   MatTableDataSource,
@@ -43,6 +44,9 @@ import { PermissionsService } from '../../../auth/services/permissions.service';
 import { RoleCode } from '../../../auth/interfaces/auth.interface';
 
 import { ActionPopover } from './components/action-popover/action-popover';
+
+// Registrar español de México sin cambiar el locale global del ERP.
+registerLocaleData(localeEsMx, 'es-MX');
 
 @Component({
   selector: 'app-data-table',
