@@ -23,7 +23,8 @@
     <nav class="sidebar-nav" aria-label="Menú principal">
       @for (item of menuItems(); track item.name) {
       @if (!hasChildren(item)) {
-      <a class="sidebar-link c-card-menu" [routerLink]="item.route" routerLinkActive="menu-selected"
+      <a class="sidebar-link c-card-menu" [routerLink]="item.route" [class.menu-selected]="isRouteActive(item.route)"
+        [attr.aria-current]="isRouteActive(item.route) ? 'location' : null"
         [matTooltip]="item.name" [matTooltipDisabled]="isOpen()" matTooltipPosition="right" (click)="onMenuItemClick()">
         <span class="sidebar-link__icon">
           <mat-icon class="color-primary">{{ item.icon }}</mat-icon>
@@ -36,6 +37,7 @@
       } @else {
       <div class="sidebar-group" [class.is-open]="isSectionOpen(item.name)">
         <button type="button" class="sidebar-link sidebar-link--button sidebar-link--section"
+          [class.menu-selected]="isSectionHighlighted(item.name)"
           (click)="toggleSection(item, $event)" [matTooltip]="item.name" [matTooltipDisabled]="isOpen()"
           matTooltipPosition="right" [attr.aria-expanded]="isSectionOpen(item.name)">
           <span class="sidebar-link__icon">
@@ -56,8 +58,8 @@
         @if (isOpen() && isSectionOpen(item.name)) {
         <div class="sidebar-submenu">
           @for (child of item.children; track child.name) {
-          <a class="sidebar-sublink c-card-menu" [routerLink]="child.route" routerLinkActive="menu-selected"
-            [routerLinkActiveOptions]="child.route === '/ordenes-compra' ? { exact: true } : { exact: false }"
+          <a class="sidebar-sublink c-card-menu" [routerLink]="child.route" [class.menu-selected]="isRouteActive(child.route)"
+            [attr.aria-current]="isRouteActive(child.route) ? 'location' : null"
             (click)="onMenuItemClick()">
             <span class="sidebar-link__icon">
               <mat-icon class="color-primary">{{ child.icon }}</mat-icon>

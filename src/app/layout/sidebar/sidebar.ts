@@ -10,12 +10,20 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { NavigationEnd, PRIMARY_OUTLET, Router, RouterModule, UrlSegmentGroup } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { MenuItems } from './models/siderbar-models';
 import { AuthService } from '../../auth/services/auth.service';
+
+interface MenuRouteMatch {
+  path: string;
+  section: string | null;
+  isLeaf: boolean;
+}
+
 @Component({
   selector: 'app-sidebar',
   standalone: true,
@@ -36,8 +44,12 @@ export class Sidebar {
   @Output() mobileClose = new EventEmitter<void>();
   private readonly auth = inject(AuthService);
   private readonly hostRef = inject(ElementRef<HTMLElement>);
+  private readonly router = inject(Router);
   readonly isExpanded = signal(false);
-  readonly openSectionName = signal<string | null>(null);
+  private readonly currentPath = signal(this.getRoutePath(this.router.url));
+
+  // undefined: selección automática; null: sección cerrada manualmente.
+  private readonly manualSectionName = signal<string | null | undefined>(undefined);
   private readonly menuItemsSource: (MenuItems & { roles?: string[] })[] = [
     {
       name: 'Gastos',
@@ -80,6 +92,7 @@ export class Sidebar {
     {
       name: 'Tesorería',
       icon: 'account_balance_wallet',
+      route: '/tesoreria',
       children: [
         {
           name: 'Cuentas bancarias',
@@ -144,6 +157,7 @@ export class Sidebar {
     {
       name: 'Mano de obra',
       icon: 'engineering',
+      route: '/mano-de-obra',
       children: [
         {
           name: 'Empleados',
@@ -192,6 +206,7 @@ export class Sidebar {
     {
       name: 'Órdenes de compra',
       icon: 'receipt_long',
+      route: '/ordenes-compra',
       children: [
         {
           name: 'Órdenes',
@@ -307,6 +322,101 @@ export class Sidebar {
     };
     return filterTree(this.menuItemsSource);
   });
+
+  private readonly activeMenu = computed(() => {
+    const path = this.currentPath();
+    const visibleItems = this.menuItems();
+    const candidates: MenuRouteMatch[] = [];
+
+    // Resolver primero contra el menú completo: una ruta más específica
+    // no debe activar otra opción solo porque el usuario no puede verla.
+    for (const item of this.menuItemsSource) {
+      const hasChildren = !!item.children?.length;
+      if (item.route) {
+        candidates.push({
+          path: item.route,
+          section: hasChildren ? item.name : null,
+          isLeaf: !hasChildren,
+        });
+      }
+      for (const child of item.children ?? []) {
+        if (child.route) {
+          candidates.push({
+            path: child.route,
+            section: item.name,
+            isLeaf: true,
+          });
+        }
+      }
+    }
+
+    const match = candidates
+      .filter((item) => path === item.path || path.startsWith(item.path + '/'))
+      .sort((a, b) => b.path.length - a.path.length || Number(b.isLeaf) - Number(a.isLeaf))[0];
+
+    if (!match) return { route: null, section: null };
+
+    const section = visibleItems.find((item) =>
+      item.name === match.section && !!item.children?.length,
+    );
+
+    const visibleLeaf = match.isLeaf && (
+      match.section
+        ? !!section?.children?.some((item) => item.route === match.path)
+        : visibleItems.some((item) => !item.children?.length && item.route === match.path)
+    );
+
+    return {
+      route: visibleLeaf ? match.path : null,
+      section: section?.name ?? null,
+    };
+  });
+
+  readonly openSectionName = computed(() => {
+    const manual = this.manualSectionName();
+    if (manual === null) return null;
+    if (manual !== undefined && this.menuItems().some((item) =>
+      item.name === manual && !!item.children?.length,
+    )) {
+      return manual;
+    }
+    return this.activeMenu().section;
+  });
+
+  constructor() {
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
+      if (!(event instanceof NavigationEnd)) return;
+      const path = this.getRoutePath(event.urlAfterRedirects);
+      if (path === this.currentPath()) return;
+
+      // Cambiar de página sincroniza el grupo; los filtros de URL
+      // y fragmentos no vuelven a abrir una sección cerrada a mano.
+      this.manualSectionName.set(undefined);
+      this.currentPath.set(path);
+    });
+  }
+
+  private getRoutePath(url: string): string {
+    const segments: string[] = [];
+    let group: UrlSegmentGroup | undefined =
+      this.router.parseUrl(url).root.children[PRIMARY_OUTLET];
+    while (group) {
+      segments.push(...group.segments.map((segment) => segment.path));
+      group = group.children[PRIMARY_OUTLET];
+    }
+    return '/' + segments.join('/');
+  }
+
+  isRouteActive(route?: string): boolean {
+    return !!route && this.activeMenu().route === route;
+  }
+
+  isSectionHighlighted(itemName: string): boolean {
+    const active = this.activeMenu();
+    return active.section === itemName &&
+      (!this.isOpen() || !this.isSectionOpen(itemName) || !active.route);
+  }
+
   isOpen(): boolean {
     return this.isMobile ? this.mobileOpen : this.isExpanded();
   }
@@ -336,11 +446,11 @@ export class Sidebar {
     if (!item.children?.length) return;
     if (!this.isOpen()) {
       this.isExpanded.set(true);
-      this.openSectionName.set(item.name);
+      this.manualSectionName.set(item.name);
       return;
     }
-    this.openSectionName.update((current) =>
-      current === item.name ? null : item.name,
+    this.manualSectionName.set(
+      this.openSectionName() === item.name ? null : item.name,
     );
   }
   onMenuItemClick(): void {
