@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { Layout } from './layout/layout/layout';
 import { authGuard } from './auth/guards/auth.guard';
 import { rolesGuard } from './auth/guards/roles.guard';
-import { WarehouseLots } from './pages/warehouse-lots/warehouse-lots';
 
 export const routes: Routes = [
   {
@@ -79,7 +78,8 @@ export const routes: Routes = [
       },
       {
         path: 'almacen',
-        component: WarehouseLots,
+        loadComponent: () =>
+          import('./pages/warehouse-lots/warehouse-lots').then((m) => m.WarehouseLots),
         canActivate: [rolesGuard],
         data: { roles: ['ALMACEN_EDITOR'] },
       },
