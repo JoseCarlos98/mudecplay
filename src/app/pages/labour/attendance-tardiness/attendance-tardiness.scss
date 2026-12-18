@@ -1,15 +1,56 @@
+/* El layout global de c-table-page conserva sólo dos filas: filtros y tabla. */
+.c-table-page > .c-module-table.arrival-table-card {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
 
-.arrival-tabs-card {
-  margin-top: 0.75rem;
-  padding: 0.75rem;
+.arrival-tabs-header {
+  min-width: 0;
+  padding: 12px 15px 0;
 }
-.arrival-tabs-card .c-pill-tabs { margin: 0; }
+
+.arrival-tabs-header .c-pill-tabs {
+  margin: 0;
+}
+
+.arrival-tabs-header .c-pill-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .arrival-tab-count {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.125rem 0.45rem;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.08);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(148, 163, 184, 0.14);
+  color: #64748b;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 800;
 }
-.c-pill-tab-btn--active .arrival-tab-count { background: rgba(255, 255, 255, 0.22); }
-.arrival-tab-description { margin: 0.5rem 0 0; font-size: 0.8rem; opacity: 0.8; }
+
+.c-pill-tab-btn--active .arrival-tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+
+.arrival-tab-description {
+  margin: 8px 0;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+/* Respeta el scroll natural y el mínimo de tabla del estilo global en móvil. */
+@media screen and (max-width: 875px) {
+  .c-table-page > .c-module-table.arrival-table-card {
+    grid-template-rows: auto minmax(280px, auto) auto;
+  }
+
+  .arrival-tabs-header {
+    padding: 12px 12px 0;
+  }
+}

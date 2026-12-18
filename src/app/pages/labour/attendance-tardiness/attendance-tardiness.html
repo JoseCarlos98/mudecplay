@@ -76,31 +76,31 @@
 
   </div>
 
-  <div class="card-content arrival-tabs-card">
-    <div class="c-pill-tabs" role="tablist" aria-label="Confirmación de llegadas">
-      <button type="button" role="tab" class="c-pill-tab-btn"
-        [class.c-pill-tab-btn--active]="arrivalGroup() === 'pending'"
-        [attr.aria-selected]="arrivalGroup() === 'pending'"
-        [disabled]="loadingTable() || savingArrival() || savingTardiness()"
-        (click)="setArrivalGroup('pending')">
-        Pendientes <span class="arrival-tab-count">{{ arrivalCounts().pending }}</span>
-      </button>
-      <button type="button" role="tab" class="c-pill-tab-btn"
-        [class.c-pill-tab-btn--active]="arrivalGroup() === 'confirmed'"
-        [attr.aria-selected]="arrivalGroup() === 'confirmed'"
-        [disabled]="loadingTable() || savingArrival() || savingTardiness()"
-        (click)="setArrivalGroup('confirmed')">
-        Confirmados <span class="arrival-tab-count">{{ arrivalCounts().confirmed }}</span>
-      </button>
+  <div class="c-module-table arrival-table-card">
+
+    <div class="arrival-tabs-header">
+      <div class="c-pill-tabs" role="tablist" aria-label="Confirmación de llegadas">
+        <button type="button" role="tab" class="c-pill-tab-btn"
+          [class.c-pill-tab-btn--active]="arrivalGroup() === 'pending'"
+          [attr.aria-selected]="arrivalGroup() === 'pending'"
+          [disabled]="loadingTable() || savingArrival() || savingTardiness()"
+          (click)="setArrivalGroup('pending')">
+          Pendientes <span class="arrival-tab-count">{{ arrivalCounts().pending }}</span>
+        </button>
+        <button type="button" role="tab" class="c-pill-tab-btn"
+          [class.c-pill-tab-btn--active]="arrivalGroup() === 'confirmed'"
+          [attr.aria-selected]="arrivalGroup() === 'confirmed'"
+          [disabled]="loadingTable() || savingArrival() || savingTardiness()"
+          (click)="setArrivalGroup('confirmed')">
+          Confirmados <span class="arrival-tab-count">{{ arrivalCounts().confirmed }}</span>
+        </button>
+      </div>
+      @if (arrivalGroup() === 'confirmed') {
+        <p class="arrival-tab-description">Incluye llegadas registradas y descansos programados que no requieren confirmación.</p>
+      }
     </div>
-    @if (arrivalGroup() === 'confirmed') {
-      <p class="arrival-tab-description">Incluye llegadas registradas y descansos programados que no requieren confirmación.</p>
-    }
-  </div>
 
-  @if (attendanceTableData?.data) {
-
-    <div class="c-module-table">
+    @if (attendanceTableData?.data) {
 
       <app-data-table
 
@@ -138,9 +138,9 @@
 
       </mat-paginator>
 
-    </div>
+    }
 
-  }
+  </div>
 
 </div>
 
