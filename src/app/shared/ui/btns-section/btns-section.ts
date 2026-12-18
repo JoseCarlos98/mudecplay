@@ -103,7 +103,7 @@ export class BtnsSection implements OnDestroy {
    */
   @Input() searchDisabled: boolean = true;
   @Input() hasActiveFilters: boolean = false;
-  @Input() hasActiveSearch: boolean = false;
+  @Input() hasActiveSearch: boolean = true;
 
   /**
    * Evento único para todas las acciones.
@@ -188,9 +188,7 @@ export class BtnsSection implements OnDestroy {
   }
 
   private isSearchButtonDisabled(): boolean {
-    return this.hasActiveSearch
-      ? !this.hasActiveSearch
-      : false;
+    return !this.hasActiveSearch;
   }
 
   private clearUnlockTimeout(): void {

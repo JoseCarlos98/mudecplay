@@ -97,6 +97,13 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
   @Input() valueMode: 'id' | 'name' = 'id';
 
   /**
+   * En campos que requieren una selección del catálogo,
+   * el texto de búsqueda no representa un ID válido.
+   * Por defecto se conserva el comportamiento existente.
+   */
+  @Input() requireSelection = false;
+
+  /**
    * Muestra un icono de información junto al label.
    *
    * Por defecto está apagado para no afectar
@@ -431,11 +438,22 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
      * Al escribir libremente mandamos
      * el texto al FormControl.
      */
-    this.onChange(
+    if (
+      this.requireSelection &&
+      this.valueMode === 'id' &&
       typeof term === 'string'
-        ? term
-        : term?.id,
-    );
+    ) {
+      // Al editar el texto, se invalida la selección anterior.
+      // El texto permanece visible y la búsqueda continúa normalmente.
+      this.innerValue = null;
+      this.onChange(null);
+    } else {
+      this.onChange(
+        typeof term === 'string'
+          ? term
+          : term?.id,
+      );
+    }
 
     this.input$.next(text);
 

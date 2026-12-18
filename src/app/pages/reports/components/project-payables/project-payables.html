@@ -17,6 +17,7 @@
       <div class="md:col-span-1">
         <app-autocomplete
           formControlName="projectId"
+          [requireSelection]="true"
           label="Proyecto"
           [remote]="true"
           catalogType="project">
