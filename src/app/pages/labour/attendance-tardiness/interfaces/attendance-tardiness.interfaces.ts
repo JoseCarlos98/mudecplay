@@ -1,3 +1,9 @@
+import type { PaginatedResponse } from '../../../../shared/interfaces/general-interfaces';
+
+export type ArrivalGroup = 'pending' | 'confirmed';
+export type ArrivalCounts = Record<ArrivalGroup, number>;
+export type AttendanceTardinessPage<T> = PaginatedResponse<T> & { meta: { arrival_counts?: ArrivalCounts } };
+
 export type AttendanceArrivalStatus = 'pending' | 'on_time' | 'tardy' | 'rest';
 
 export type EmployeeAttendanceStatus = 'present' | 'absent' | 'cancelled';
@@ -63,6 +69,8 @@ export interface AttendanceTardinessUiFilters {
 }
 
 export interface AttendanceTardinessFilters {
+
+  arrival_group?: ArrivalGroup;
 
   page: number;
 

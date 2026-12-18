@@ -1,0 +1,15 @@
+
+.arrival-tabs-card {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+}
+.arrival-tabs-card .c-pill-tabs { margin: 0; }
+.arrival-tab-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.125rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.08);
+}
+.c-pill-tab-btn--active .arrival-tab-count { background: rgba(255, 255, 255, 0.22); }
+.arrival-tab-description { margin: 0.5rem 0 0; font-size: 0.8rem; opacity: 0.8; }

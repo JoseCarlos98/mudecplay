@@ -1,5 +1,5 @@
 import { ActivatedRoute, Router } from '@angular/router';
-import { todayInMazatlan } from '../employees/interfaces/employee-vacation-preview.helper';
+import { todayInMexicoCity } from '../employees/interfaces/employee-vacation-preview.helper';
 import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
@@ -1165,7 +1165,7 @@ export class DailyAssistance implements OnInit {
   }
 
   private getToday(): string {
-    return todayInMazatlan();
+    return todayInMexicoCity();
   }
 
   private getDefaultAssignmentHours(dateValue = this.currentDate): number {

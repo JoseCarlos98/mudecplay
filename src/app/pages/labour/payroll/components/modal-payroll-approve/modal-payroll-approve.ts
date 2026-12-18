@@ -43,10 +43,10 @@ const reasonMinimum: ValidatorFn = (
     ? null
     : { minTrimmedLength: true };
 
-/** Fecha de negocio (Sinaloa), no fecha UTC del navegador. */
+/** Fecha de negocio (Ciudad de México), no fecha UTC del navegador. */
 function businessToday(): string {
   const dateParts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Mazatlan',
+    timeZone: 'America/Mexico_City',
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

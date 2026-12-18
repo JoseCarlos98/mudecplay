@@ -1,5 +1,5 @@
 import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
 
 import { CommonModule } from '@angular/common';
 
@@ -7,9 +7,10 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
-import { EMPTY, finalize, switchMap, catchError } from 'rxjs';
+import { EMPTY, finalize, switchMap, catchError, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { isArrivalTime } from '../helpers/arrival-time.helper';
+import { todayInMexicoCity } from '../employees/interfaces/employee-vacation-preview.helper';
 
 import { ActivatedRoute, Router } from '@angular/router';
 
@@ -53,7 +54,6 @@ import { LocalStorageService } from '../../../shared/services/local-storage.serv
 
 import { DialogService } from '../../../shared/services/dialog.service';
 
-import { PaginatedResponse } from '../../../shared/interfaces/general-interfaces';
 
 import * as entity from './interfaces/attendance-tardiness.interfaces';
 
@@ -291,7 +291,20 @@ export class AttendanceTardiness implements OnInit {
 
   readonly displayedColumns = DISPLAYED_COLUMNS;
 
-  readonly statusOptions = STATUS_OPTIONS;
+  readonly arrivalGroup = signal<entity.ArrivalGroup>('pending');
+  readonly arrivalCounts = signal<entity.ArrivalCounts>({ pending: 0, confirmed: 0 });
+  private tableRequest?: Subscription;
+
+  readonly statusOptions = computed(() => STATUS_OPTIONS.filter(option =>
+    this.arrivalGroup() === 'pending' ? option.id === 'pending' : option.id !== 'pending')); 
+
+  setArrivalGroup(group: entity.ArrivalGroup): void {
+    if (group === this.arrivalGroup()) return;
+    this.arrivalGroup.set(group);
+    this.attendanceTableData = { data: [], meta: { total: 0, page: 1, limit: this.filters.limit } };
+    this.formFilters.controls.status.setValue(null, { emitEvent: false });
+    this.searchWithFilters();
+  }
 
   readonly loadingTable = signal(false);
 
@@ -322,7 +335,7 @@ export class AttendanceTardiness implements OnInit {
 
   };
 
-  attendanceTableData!: PaginatedResponse<entity.AttendanceTardinessRow>;
+  attendanceTableData!: entity.AttendanceTardinessPage<entity.AttendanceTardinessRow>;
 
   formFilters = this.fb.group({
 
@@ -482,6 +495,7 @@ export class AttendanceTardiness implements OnInit {
 
     const incident = consumePayrollIncident(this.route, this.router);
     if (incident?.date) {
+      this.arrivalGroup.set('confirmed');
       this.incidentEmployee = { id: incident.employeeId, name: incident.employeeName };
       this.sorts = [];
       this.formFilters.patchValue({ workDate: incident.date, employeeName: incident.employeeName, employeeAreaId: null, status: 'tardy' }, { emitEvent: false });
@@ -493,17 +507,7 @@ export class AttendanceTardiness implements OnInit {
   }
 
   private getTodayApiDate(): string {
-
-    const today = new Date();
-
-    const year = today.getFullYear();
-
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-
-    const day = String(today.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
-
+    return todayInMexicoCity();
   }
 
   private buildBackendFiltersFromUi(
@@ -531,6 +535,7 @@ export class AttendanceTardiness implements OnInit {
 
       // pending | on_time | tardy
 
+      arrival_group: this.arrivalGroup(),
       arrival_status: ui.status ?? null,
 
       sorts: [...(ui.sorts ?? [])],
@@ -630,43 +635,31 @@ export class AttendanceTardiness implements OnInit {
   }
 
   loadAttendanceTardiness(): void {
-
-    if (this.loadingTable()) return;
-
+    this.tableRequest?.unsubscribe();
     const backendFilters = this.buildBackendFiltersFromUi(this.filters);
-
     this.loadingTable.set(true);
-
-    this.attendanceTardinessService
-
-      .getAttendances(backendFilters)
-
-      .pipe(finalize(() => this.loadingTable.set(false)))
-
+    this.tableRequest = this.attendanceTardinessService.getAttendances(backendFilters)
+      .pipe(
+        takeUntilDestroyed(this.arrivalDestroyRef),
+        finalize(() => this.loadingTable.set(false)),
+      )
       .subscribe({
-
         next: (response) => {
-
-          const data = (response.data ?? []).map((row) => this.mapRow(row));
-
-          this.attendanceTableData = {
-
-            ...response,
-
-            data,
-
-          };
-
+          if (response.meta.arrival_counts) this.arrivalCounts.set(response.meta.arrival_counts);
+          const lastPage = Math.max(1, Math.ceil(response.meta.total / this.filters.limit));
+          // La última confirmación puede dejar vacía la página que estaba abierta.
+          if (this.filters.page > lastPage) {
+            this.filters.page = lastPage;
+            this.saveFiltersToStorage(this.filters);
+            this.loadAttendanceTardiness();
+            return;
+          }
+          this.attendanceTableData = { ...response, data: (response.data ?? []).map(row => this.mapRow(row)) };
         },
-
         error: (err) => {
-
           console.error('Error al cargar llegadas y retardos:', err);
-
         },
-
       });
-
   }
 
   private loadEmployeeAreasCatalog(): void {
@@ -952,6 +945,8 @@ export class AttendanceTardiness implements OnInit {
 
   clearAllAndSearch(): void {
 
+    this.arrivalGroup.set('pending');
+
     const today = this.getTodayApiDate();
 
     this.formFilters.reset(
@@ -1074,7 +1069,7 @@ export class AttendanceTardiness implements OnInit {
 
         employeeAreaId: saved.employeeAreaId ?? null,
 
-        status: saved.status ?? null,
+        status: saved.status === 'pending' ? 'pending' : null,
 
       },
 
@@ -1085,6 +1080,8 @@ export class AttendanceTardiness implements OnInit {
     this.filters = {
 
       ...saved,
+      status: saved.status === 'pending' ? 'pending' : null,
+      page: 1,
 
       workDate: saved.workDate ?? today,
 

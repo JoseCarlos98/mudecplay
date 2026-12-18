@@ -256,9 +256,14 @@
           <div class="c-form-alert c-form-alert--info">
             <mat-icon class="c-form-alert__icon">info</mat-icon>
             <div class="c-form-alert__content">
-              Las opciones son independientes y respetan las fechas de ingreso, baja y reingreso.
-              No eliminan asistencias ni modifican nóminas cerradas. Si hay un borrador de nómina,
-              recalcula después de guardar un cambio de inclusión.
+              @if (participationLocked) {
+                Las opciones se desactivan por baja laboral. Se conserva el pago que corresponda hasta la baja.
+                Después de guardar el reingreso efectivo, vuelve a editar al trabajador para habilitarlas manualmente.
+              } @else {
+                Las opciones son independientes. Una baja efectiva las desactiva automáticamente;
+                después de un reingreso se habilitan manualmente.
+              }
+              No se eliminan asistencias ni se modifican nóminas cerradas. Recalcula los borradores afectados después de guardar.
             </div>
           </div>
 

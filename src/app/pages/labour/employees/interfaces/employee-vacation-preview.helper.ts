@@ -38,9 +38,9 @@ function daysByAnniversary(years: number, anniversaryDate: string): number {
 }
 
 /** Fecha local de operación de MUDECPLAY, independiente del huso del navegador. */
-export function todayInMazatlan(): string {
+export function todayInMexicoCity(): string {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Mazatlan', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(new Date());
   const value = (key: string): string => parts.find((part) => part.type === key)?.value ?? '';
   return `${value('year')}-${value('month')}-${value('day')}`;
@@ -50,7 +50,7 @@ export function previewEmployeeVacation(
   entryDate: string | null | undefined,
   dischargeDate: string | null | undefined,
   reentryDate: string | null | undefined,
-  asOf: string = todayInMazatlan(),
+  asOf: string = todayInMexicoCity(),
 ): EmployeeVacationPreview | null {
   const effective = reentryDate || entryDate;
   const start = parseCivilDate(effective);

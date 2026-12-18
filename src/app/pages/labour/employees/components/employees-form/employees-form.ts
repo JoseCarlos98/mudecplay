@@ -48,7 +48,7 @@ import { StorageApiService } from '../../../../../shared/services/storage-api.se
 import { EmployeesService } from '../../services/employees.service';
 
 import * as entity from '../../interfaces/employees-interfaces';
-import { EmployeeVacationPreview, previewEmployeeVacation, todayInMazatlan } from '../../interfaces/employee-vacation-preview.helper';
+import { EmployeeVacationPreview, previewEmployeeVacation, todayInMexicoCity } from '../../interfaces/employee-vacation-preview.helper';
 
 import { ARRIVAL_TIME_PATTERN, ARRIVAL_TOLERANCE_MINUTES } from '../../../helpers/arrival-time.helper';
 
@@ -156,6 +156,8 @@ export class EmployeesForm {
     reentry_date: string | null;
   } | null = null;
 
+
+  private participationBeforePreview: { arrivals: boolean; payroll: boolean } | null = null;
 
   photoPreview: string | null = null;
 
@@ -268,7 +270,10 @@ export class EmployeesForm {
       this.form.controls.discharge_date.valueChanges,
       this.form.controls.reentry_date.valueChanges,
     ).pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refreshVacationPreview());
+      .subscribe(() => {
+        this.refreshVacationPreview();
+        this.syncParticipationControls();
+      });
 
     this.form
 
@@ -378,6 +383,40 @@ export class EmployeesForm {
       && this.form.controls.reentry_date.value === saved.reentry_date;
   }
 
+  private isDischarged(discharge: string | null, reentry: string | null): boolean {
+    const today = todayInMexicoCity();
+    return !!discharge && discharge <= today && !(reentry && reentry > discharge && reentry <= today);
+  }
+
+  get participationLocked(): boolean {
+    const dates = this.form.getRawValue();
+    const saved = this.savedEmploymentDates;
+    return this.isDischarged(dates.discharge_date, dates.reentry_date) ||
+      (!!saved && this.isDischarged(saved.discharge_date, saved.reentry_date) && !this.areEmploymentDatesUnchanged());
+  }
+
+  private syncParticipationControls(): void {
+    const arrivals = this.form.controls.include_in_attendance_arrivals;
+    const payroll = this.form.controls.include_in_payroll;
+    if (this.participationLocked) {
+      if (!this.participationBeforePreview) {
+        this.participationBeforePreview = { arrivals: arrivals.value, payroll: payroll.value };
+      }
+      arrivals.setValue(false, { emitEvent: false });
+      payroll.setValue(false, { emitEvent: false });
+      arrivals.disable({ emitEvent: false });
+      payroll.disable({ emitEvent: false });
+    } else {
+      arrivals.enable({ emitEvent: false });
+      payroll.enable({ emitEvent: false });
+      if (this.participationBeforePreview) {
+        arrivals.setValue(this.participationBeforePreview.arrivals, { emitEvent: false });
+        payroll.setValue(this.participationBeforePreview.payroll, { emitEvent: false });
+        this.participationBeforePreview = null;
+      }
+    }
+  }
+
   private refreshVacationPreview(): void {
     this.vacationPreview = previewEmployeeVacation(
       this.form.controls.entry_date.value,
@@ -407,7 +446,7 @@ export class EmployeesForm {
   get scheduleDateError(): string | null {
     const date = this.workScheduleForm.controls.effective_from.value;
     if (!date) return null;
-    if (date < todayInMazatlan()) return 'La vigencia no puede ser anterior a hoy.';
+    if (date < todayInMexicoCity()) return 'La vigencia no puede ser anterior a hoy.';
     if (this.workSchedules?.history.some((item) => item.effective_from === date)) {
       return 'Ya existe un horario para esa fecha de vigencia.';
     }
@@ -437,7 +476,7 @@ export class EmployeesForm {
     ).subscribe({
       next: (response) => {
         this.workSchedules = response;
-        this.workScheduleForm.reset({ arrival_time: response.arrival_time, effective_from: todayInMazatlan() });
+        this.workScheduleForm.reset({ arrival_time: response.arrival_time, effective_from: todayInMexicoCity() });
       },
       error: () => { this.workSchedulesError = true; },
     });
@@ -483,7 +522,7 @@ export class EmployeesForm {
   get restScheduleDateError(): string | null {
     const date = this.restScheduleForm.controls.effective_from.value;
     if (!date) return null;
-    if (date < todayInMazatlan()) return 'La vigencia no puede ser anterior a hoy.';
+    if (date < todayInMexicoCity()) return 'La vigencia no puede ser anterior a hoy.';
     if (this.restSchedules?.history.some(item => item.effective_from === date)) return 'Ya existe una configuración para esa fecha de vigencia.';
     return null;
   }
@@ -511,7 +550,7 @@ export class EmployeesForm {
     ).subscribe({
       next: response => {
         this.restSchedules = response;
-        this.restScheduleForm.reset({ rest_days_mask: response.rest_days_mask, effective_from: todayInMazatlan() });
+        this.restScheduleForm.reset({ rest_days_mask: response.rest_days_mask, effective_from: todayInMexicoCity() });
       },
       error: () => { this.restSchedulesError = true; },
     });
@@ -713,10 +752,10 @@ export class EmployeesForm {
     };
 
     // En edición no sobrescribir configuraciones que el usuario no modificó.
-    if (!this.isEditMode || this.form.controls.include_in_attendance_arrivals.dirty) {
+    if (!this.participationLocked && (!this.isEditMode || this.form.controls.include_in_attendance_arrivals.dirty)) {
       payload.include_in_attendance_arrivals = raw.include_in_attendance_arrivals;
     }
-    if (!this.isEditMode || this.form.controls.include_in_payroll.dirty) {
+    if (!this.participationLocked && (!this.isEditMode || this.form.controls.include_in_payroll.dirty)) {
       payload.include_in_payroll = raw.include_in_payroll;
     }
 
@@ -838,13 +877,15 @@ export class EmployeesForm {
 
             include_in_payroll: response.include_in_payroll ?? true,
 
-          });
+          }, { emitEvent: false });
 
             this.savedEmploymentDates = {
               entry_date: response.entry_date,
               discharge_date: response.discharge_date,
               reentry_date: response.reentry_date,
             };
+            this.participationBeforePreview = null;
+            this.syncParticipationControls();
             this.refreshVacationPreview();
             this.loadVacationBalance(id);
             this.loadWorkSchedules();

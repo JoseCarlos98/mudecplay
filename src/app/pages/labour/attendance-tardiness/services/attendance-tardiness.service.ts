@@ -8,7 +8,7 @@ import * as entity from '../interfaces/attendance-tardiness.interfaces';
 
 import { environment } from '../../../../../environments/environment';
 
-import { ApiSuccess, Catalog, PaginatedResponse } from '../../../../shared/interfaces/general-interfaces';
+import { ApiSuccess, Catalog } from '../../../../shared/interfaces/general-interfaces';
 
 @Injectable({
 
@@ -28,11 +28,13 @@ export class AttendanceTardinessService {
 
     filters?: entity.AttendanceTardinessFilters,
 
-  ): Observable<PaginatedResponse<entity.EmployeeAttendanceResponseDto>> {
+  ): Observable<entity.AttendanceTardinessPage<entity.EmployeeAttendanceResponseDto>> {
 
     let params = new HttpParams().set('scope', 'arrivals');
 
     if (filters) {
+
+      if (filters.arrival_group) params = params.set('arrival_group', filters.arrival_group);
 
       if (filters.page != null) {
 
@@ -100,7 +102,7 @@ export class AttendanceTardinessService {
 
     return this.http.get<
 
-      PaginatedResponse<entity.EmployeeAttendanceResponseDto>
+      entity.AttendanceTardinessPage<entity.EmployeeAttendanceResponseDto>
 
     >(this.apiUrl, { params });
 

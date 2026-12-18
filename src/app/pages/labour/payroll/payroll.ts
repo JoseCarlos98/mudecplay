@@ -429,7 +429,7 @@ export class Payroll implements OnInit {
 
   private businessToday(): string {
     const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Mazatlan',
+      timeZone: 'America/Mexico_City',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',

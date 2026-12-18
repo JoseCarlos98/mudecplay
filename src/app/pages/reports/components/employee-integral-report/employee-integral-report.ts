@@ -29,7 +29,7 @@ export class EmployeeIntegralReport implements OnDestroy {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly currentYear = Number(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mazatlan',year:'numeric'}).format(new Date()));
+  private readonly currentYear = Number(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric'}).format(new Date()));
   readonly yearsCatalog: Catalog[] = Array.from({length:this.currentYear-1899},(_,i)=>({id:this.currentYear-i,name:String(this.currentYear-i)}));
   readonly formFilters = this.fb.group({
     employeeId: this.fb.control<number | null>(null),
