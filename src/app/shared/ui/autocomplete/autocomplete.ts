@@ -163,8 +163,9 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
 
   private optionsPool: Catalog[] = [];
   // Respuestas del servidor por catálogo y término consultado.
-  private readonly searchCache = new Map<string, Catalog[]>();
+  private readonly searchCache = new Map<string, { results: Catalog[]; expiresAt: number }>();
   private readonly maxCachedSearches = 50;
+  private readonly searchCacheTtlMs = 10 * 60 * 1000;
   private lastRemoteSearchFailed = false;
 
   displayValue: string = '';
@@ -202,7 +203,9 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
 
         // Permitir reintentar el mismo término si la petición anterior falló.
         distinctUntilChanged((previous, current) =>
-          previous === current && !this.lastRemoteSearchFailed,
+          previous === current &&
+          !this.lastRemoteSearchFailed &&
+          !this.isCachedSearchExpired(current),
         ),
 
         switchMap((text) => {
@@ -225,8 +228,8 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
            * Modo remoto.
            */
           if (this.remote) {
-            const searchKey = JSON.stringify([this.catalogType, term]);
-            const cached = this.searchCache.get(searchKey);
+            const searchKey = this.buildSearchKey(term);
+            const cached = this.getCachedSearch(searchKey);
 
             // El pool puede contener coincidencias parciales de otras búsquedas.
             // Solo reutilizamos una respuesta del término ya consultado.
@@ -662,8 +665,34 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
       .reverse();
   }
 
+  private buildSearchKey(term: string): string {
+    return JSON.stringify([this.catalogType, (term ?? '').trim()]);
+  }
+
+  private isCachedSearchExpired(term: string): boolean {
+    if (!this.remote) return false;
+    const entry = this.searchCache.get(this.buildSearchKey(term));
+    return entry !== undefined && entry.expiresAt <= Date.now();
+  }
+
+  private getCachedSearch(key: string): Catalog[] | undefined {
+    const entry = this.searchCache.get(key);
+    if (!entry) return undefined;
+
+    // La vigencia se verifica al buscar, sin temporizadores ni peticiones automáticas.
+    if (entry.expiresAt <= Date.now()) {
+      this.searchCache.delete(key);
+      return undefined;
+    }
+
+    return entry.results;
+  }
+
   private cacheSearch(key: string, results: Catalog[]): void {
-    this.searchCache.set(key, results);
+    this.searchCache.set(key, {
+      results,
+      expiresAt: Date.now() + this.searchCacheTtlMs,
+    });
 
     // Limitar la memoria adicional de la caché de consultas.
     if (this.searchCache.size > this.maxCachedSearches) {
