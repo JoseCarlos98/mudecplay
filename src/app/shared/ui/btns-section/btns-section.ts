@@ -29,6 +29,8 @@ export type ModuleFooterAction =
   | 'continue'
   | 'close';
 
+export type ModuleFooterSaveMode = 'legacy' | 'submit' | 'action';
+
 export type ModuleFooterButtonVariant =
   | 'primary'
   | 'danger';
@@ -60,6 +62,15 @@ export class BtnsSection implements OnDestroy {
    * el botón submit.
    */
   @Input() form: string = 'form';
+
+  /**
+   * legacy: conserva el comportamiento de los consumidores existentes.
+   * submit: guarda únicamente mediante ngSubmit del formulario asociado.
+   * action: guarda únicamente mediante el evento action del footer.
+   * Los modos explícitos requieren que el formulario bloquee su petición
+   * en curso (saveDisabled y una guarda en el método de guardado).
+   */
+  @Input() saveMode: ModuleFooterSaveMode = 'legacy';
 
   /**
    * Textos configurables.
@@ -119,6 +130,26 @@ export class BtnsSection implements OnDestroy {
 
   ngOnDestroy(): void {
     this.clearUnlockTimeout();
+  }
+
+  onSaveClick(event: MouseEvent): void {
+    if (this.isActionDisabled('save')) {
+      event.preventDefault();
+      return;
+    }
+
+    if (this.saveMode === 'submit') {
+      // El navegador envía el formulario y Angular procesa ngSubmit.
+      return;
+    }
+
+    if (this.saveMode === 'action') {
+      // Conservamos type=submit para que Enter pueda activar el botón,
+      // pero evitamos un segundo guardado por el submit nativo.
+      event.preventDefault();
+    }
+
+    this.emitAction('save');
   }
 
   emitAction(action: ModuleFooterAction): void {
@@ -183,6 +214,11 @@ export class BtnsSection implements OnDestroy {
   private shouldLockAction(
     action: ModuleFooterAction,
   ): boolean {
+    if (action === 'save' && this.saveMode !== 'legacy') {
+      // El estado real de la petición sustituye al bloqueo por tiempo.
+      return false;
+    }
+
     return (
       this.preventDoubleClick &&
       ['save', 'continue', 'search'].includes(action)

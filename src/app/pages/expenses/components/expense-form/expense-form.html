@@ -137,7 +137,7 @@
   }
 
 
-  <form [formGroup]="form" id="form" class="c-form">
+  <form [formGroup]="form" id="save-expense-form" class="c-form">
     <div class="c-content-form grid md:grid-cols-3 sm:grid-cols-1">
       <!-- Fecha -->
       <div class="md:col-span-1">
@@ -461,8 +461,10 @@
     </div>
   </form>
 
-  <app-btns-section [saveDisabled]="
-    isLaborAuto || (isTreasuryLockedExpense
+  <app-btns-section
+    saveMode="action"
+    form="save-expense-form" [saveDisabled]="
+    saving() || isLaborAuto || (isTreasuryLockedExpense
       ? !canSaveTreasurySupplierCorrection
       : !form.valid)
   " (action)="onFooterAction($event)">

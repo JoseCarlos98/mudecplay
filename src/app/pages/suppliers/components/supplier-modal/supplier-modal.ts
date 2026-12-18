@@ -1,4 +1,5 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { SupplierService } from '../../services/supplier.service';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { SupplierResponseDto } from '../../interfaces/supplier-interfaces';
@@ -30,6 +31,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './supplier-modal.scss',
 })
 export class SupplierModal implements OnInit {
+  readonly saving = signal(false);
+
   readonly data = inject<SupplierResponseDto>(MAT_DIALOG_DATA);
   private readonly supplierService = inject(SupplierService);
   private readonly catalogsService = inject(CatalogsService);
@@ -80,6 +83,7 @@ export class SupplierModal implements OnInit {
   }
 
   saveData() {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -90,7 +94,8 @@ export class SupplierModal implements OnInit {
     console.log(formData);
 
 
-    this.supplierService.create(formData).subscribe({
+    this.saving.set(true);
+    this.supplierService.create(formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },
@@ -99,6 +104,7 @@ export class SupplierModal implements OnInit {
   }
 
   updateData() {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -108,7 +114,8 @@ export class SupplierModal implements OnInit {
     console.log(formData);
     
 
-    this.supplierService.update(this.data.id, formData).subscribe({
+    this.saving.set(true);
+    this.supplierService.update(this.data.id, formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },

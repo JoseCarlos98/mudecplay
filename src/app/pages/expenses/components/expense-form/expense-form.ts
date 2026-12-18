@@ -1,5 +1,6 @@
+import { finalize } from 'rxjs';
 import { CommonModule, Location } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -77,6 +78,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './expense-form.scss',
 })
 export class ExpenseForm implements OnInit {
+  readonly saving = signal(false);
+
   private readonly expenseService = inject(ExpenseService);
   private readonly catalogsService = inject(CatalogsService);
   private readonly dialogService = inject(DialogService);
@@ -1265,6 +1268,7 @@ export class ExpenseForm implements OnInit {
    * Crea un gasto nuevo.
    */
   saveData(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -1272,7 +1276,8 @@ export class ExpenseForm implements OnInit {
 
     const payload = this.buildPayloadFromForm();
 
-    this.expenseService.create(payload).subscribe({
+    this.saving.set(true);
+    this.expenseService.create(payload).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (!response.success) return;
 
@@ -1292,6 +1297,7 @@ export class ExpenseForm implements OnInit {
    * Actualiza un gasto existente.
    */
   updateData(): void {
+    if (this.saving()) return;
     if (this.isLaborAuto) return;
     /*
      * Con pagos activos solamente se actualiza el proveedor.
@@ -1322,6 +1328,7 @@ export class ExpenseForm implements OnInit {
         return;
       }
 
+      this.saving.set(true);
       this.expenseService
         .update(
           this.expenseId,
@@ -1329,6 +1336,7 @@ export class ExpenseForm implements OnInit {
             supplier_id: supplierId,
           } as entity.UpdateExpenseSupplier,
         )
+        .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: (response) => {
             if (response.success) {
@@ -1357,11 +1365,13 @@ export class ExpenseForm implements OnInit {
       const payload =
         this.buildWarehouseSafePayloadFromForm();
 
+      this.saving.set(true);
       this.expenseService
         .updateWarehouseExpenseSafe(
           this.expenseId,
           payload,
         )
+        .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: (response) => {
             if (response.success) {
@@ -1380,11 +1390,13 @@ export class ExpenseForm implements OnInit {
 
     const payload = this.buildPayloadFromForm();
 
+    this.saving.set(true);
     this.expenseService
       .update(
         this.expenseId,
         payload,
       )
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (response) => {
           if (response.success) {

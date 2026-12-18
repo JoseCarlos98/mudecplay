@@ -102,7 +102,7 @@
 
 
   <form
-    id="form"
+    id="save-accounts-receivable-form"
     class="c-form"
     [formGroup]="form"
     (ngSubmit)="
@@ -295,9 +295,10 @@
 
 
   <app-btns-section
-    form="form"
+    saveMode="submit"
+    form="save-accounts-receivable-form"
     [saveDisabled]="
-      !form.valid
+      saving() || !form.valid
     "
     (action)="
       onFooterAction(

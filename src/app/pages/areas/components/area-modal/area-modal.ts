@@ -1,5 +1,6 @@
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -36,6 +37,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './area-modal.scss',
 })
 export class AreaModal implements OnInit {
+  readonly saving = signal(false);
+
   private readonly areasService = inject(AreasService);
   readonly data = inject<entity.AreaResponseDto | null>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<AreaModal>);
@@ -58,6 +61,7 @@ export class AreaModal implements OnInit {
   }
 
   saveData(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -67,7 +71,8 @@ export class AreaModal implements OnInit {
       name: this.form.value.name?.trim() || '',
     };
 
-    this.areasService.create(formData).subscribe({
+    this.saving.set(true);
+    this.areasService.create(formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },
@@ -76,6 +81,7 @@ export class AreaModal implements OnInit {
   }
 
   updateData(): void {
+    if (this.saving()) return;
     if (this.form.invalid || !this.data?.id) {
       this.form.markAllAsTouched();
       return;
@@ -85,7 +91,8 @@ export class AreaModal implements OnInit {
       name: this.form.value.name?.trim() || '',
     };
 
-    this.areasService.update(this.data.id, formData).subscribe({
+    this.saving.set(true);
+    this.areasService.update(this.data.id, formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },

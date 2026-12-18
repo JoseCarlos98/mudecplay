@@ -5,7 +5,7 @@
     (action)="closeModal()">
   </app-module-header>
 
-  <form [formGroup]="form" id="form" class="c-form">
+  <form [formGroup]="form" id="save-employee-area-modal" class="c-form">
     <div class="c-content-form grid md:grid-cols-1 sm:grid-cols-1">
       <div class="md:col-span-1">
         <app-input-field
@@ -18,8 +18,10 @@
   </form>
 
   <app-btns-section
+    saveMode="action"
+    form="save-employee-area-modal"
     type="save"
-    [saveDisabled]="!form.valid"
+    [saveDisabled]="saving() || !form.valid"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 </div>

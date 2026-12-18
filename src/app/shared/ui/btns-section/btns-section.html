@@ -12,7 +12,7 @@
     <button
       mat-flat-button
       type="submit"
-      (click)="emitAction('save')"
+      (click)="onSaveClick($event)"
       [attr.form]="form"
       class="btn-primary"
       [disabled]="isActionDisabled('save')"

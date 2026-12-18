@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -89,6 +90,7 @@ export class ModalAdvance {
   }
 
   saveData(): void {
+    if (this.saving) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -109,21 +111,20 @@ export class ModalAdvance {
 
     this.saving = true;
 
-    this.accountsReceivableService.addAdvance(this.data.id, payload).subscribe({
-      next: (response) => {
-        this.saving = false;
-
-        if (response.success) {
-          this.dialogRef.close({
-            action: 'saved',
-          });
-        }
-      },
-      error: (err) => {
-        this.saving = false;
-        console.error('Error al guardar anticipo:', err);
-      },
-    });
+    this.accountsReceivableService.addAdvance(this.data.id, payload)
+      .pipe(finalize(() => { this.saving = false; }))
+      .subscribe({
+        next: (response) => {
+          if (response.success) {
+            this.dialogRef.close({
+              action: 'saved',
+            });
+          }
+        },
+        error: (err) => {
+          console.error('Error al guardar anticipo:', err);
+        },
+      });
   }
 
   closeModal(): void {

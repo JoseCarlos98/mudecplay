@@ -1,4 +1,5 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -43,6 +44,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './client-modal.scss',
 })
 export class ClientModal implements OnInit {
+  readonly saving = signal(false);
+
   readonly data = inject<ClientsResponseDto | null>(MAT_DIALOG_DATA);
 
   private readonly clientsService = inject(ClientsService);
@@ -110,6 +113,7 @@ export class ClientModal implements OnInit {
   }
 
   saveData() {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -117,7 +121,8 @@ export class ClientModal implements OnInit {
 
     const formData = this.buildPayload();
 
-    this.clientsService.create(formData).subscribe({
+    this.saving.set(true);
+    this.clientsService.create(formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },
@@ -126,6 +131,7 @@ export class ClientModal implements OnInit {
   }
 
   updateData() {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -135,7 +141,8 @@ export class ClientModal implements OnInit {
 
     const formData = this.buildPayload();
 
-    this.clientsService.update(this.data.id, formData).subscribe({
+    this.saving.set(true);
+    this.clientsService.update(this.data.id, formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },
