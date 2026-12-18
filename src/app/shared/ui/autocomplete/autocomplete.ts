@@ -162,6 +162,9 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
     null;
 
   private optionsPool: Catalog[] = [];
+  // Respuestas del servidor por catálogo y término consultado.
+  private readonly searchCache = new Map<string, Catalog[]>();
+  private readonly maxCachedSearches = 50;
   private lastRemoteSearchFailed = false;
 
   displayValue: string = '';
@@ -222,30 +225,22 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
            * Modo remoto.
            */
           if (this.remote) {
-            const localMatches =
-              this.filterFromPool(term);
+            const searchKey = JSON.stringify([this.catalogType, term]);
+            const cached = this.searchCache.get(searchKey);
 
-            /**
-             * Si ya tenemos coincidencias
-             * en memoria evitamos otra llamada.
-             */
-            if (
-              localMatches.length > 0
-            ) {
-              return of(localMatches);
+            // El pool puede contener coincidencias parciales de otras búsquedas.
+            // Solo reutilizamos una respuesta del término ya consultado.
+            if (cached !== undefined) {
+              this.addToPool(cached);
+              return of(cached);
             }
 
-            /**
-             * Si no existe en el pool,
-             * consultamos backend.
-             */
             return defer(() => this.fetchRemote(term))
               .pipe(
-                tap((results) =>
-                  this.addToPool(
-                    results,
-                  ),
-                ),
+                tap((results) => {
+                  this.addToPool(results);
+                  this.cacheSearch(searchKey, results);
+                }),
                 // El interceptor conserva el manejo global de errores/401.
                 // Solo termina esta búsqueda, no el flujo de input$.
                 catchError(() => {
@@ -667,19 +662,14 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
       .reverse();
   }
 
-  private filterFromPool(
-    term: string,
-  ): Catalog[] {
+  private cacheSearch(key: string, results: Catalog[]): void {
+    this.searchCache.set(key, results);
 
-    const lower =
-      term.toLowerCase();
-
-    return this.optionsPool.filter(
-      (option) =>
-        option.name
-          .toLowerCase()
-          .includes(lower),
-    );
+    // Limitar la memoria adicional de la caché de consultas.
+    if (this.searchCache.size > this.maxCachedSearches) {
+      const oldest = this.searchCache.keys().next();
+      if (!oldest.done) this.searchCache.delete(oldest.value);
+    }
   }
 
   private addToPool(

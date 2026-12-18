@@ -36,6 +36,8 @@ import {
 
   debounceTime,
 
+  map,
+
   distinctUntilChanged,
 
   catchError,
@@ -43,6 +45,8 @@ import {
   defer,
 
   switchMap,
+
+  takeUntil,
 
   tap,
 
@@ -141,6 +145,11 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
     this.extraParamsSanitized = sanitized;
 
+    // Invalidar las consultas del contexto anterior, incluidas las pendientes.
+    this.searchRevision++;
+    this.scopeChanged$.next();
+    this.searchCache.clear();
+
     // 🔥 Opción A: reset del cache/pool cuando cambian parámetros
 
     this.resetRemotePoolKeepSelection();
@@ -175,6 +184,11 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
   private optionsPool: Catalog[] = [];
 
+  private readonly searchCache = new Map<string, Catalog[]>();
+  private readonly maxCachedSearches = 50;
+  private readonly scopeChanged$ = new Subject<void>();
+  private searchRevision = 0;
+
   private lastRemoteSearchFailed = false;
 
   private search$ = new Subject<string>();
@@ -203,12 +217,15 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
         debounceTime(300),
 
-        // Permitir reintentar el mismo término tras un error remoto.
+        // Permitir repetir el término al cambiar filtros o reabrir el selector.
+        map((term) => ({ term, revision: this.searchRevision })),
         distinctUntilChanged((previous, current) =>
-          previous === current && !this.lastRemoteSearchFailed,
+          previous.term === current.term &&
+          previous.revision === current.revision &&
+          !this.lastRemoteSearchFailed,
         ),
 
-        switchMap((term) => {
+        switchMap(({ term }) => {
 
           this.lastRemoteSearchFailed = false;
 
@@ -236,38 +253,38 @@ export class SearchMultiSelect implements ControlValueAccessor {
             return of(null);
           }
 
-          // ----- MODO REMOTO: primero cache -----
-
-          const local = this.filterFromPool(text);
-
-          if (local.length) {
-
-            this.filteredOptions = this.pinSelected(local);
-
+          // Mantener el comportamiento actual de la búsqueda vacía:
+          // mostrar el pool si ya hay opciones, sin recargar todo el catálogo.
+          if (!text && this.optionsPool.length) {
+            this.filteredOptions = this.pinSelected(this.optionsPool);
             this.cdr.markForCheck();
-
             return of(null);
-
           }
 
-          // Si no hay en cache → pegarle al backend
+          const searchKey = JSON.stringify([this.catalogType, this.extraParamsKey, text]);
+          const cached = this.searchCache.get(searchKey);
+
+          // Una coincidencia en el pool no garantiza que la búsqueda esté completa.
+          if (cached !== undefined) {
+            this.addToPool(cached);
+            this.filteredOptions = this.pinSelected(cached);
+            this.cdr.markForCheck();
+            return of(null);
+          }
 
           return defer(() => this.fetchRemote(text)).pipe(
+            takeUntil(this.scopeChanged$),
 
             tap((results) => {
 
               this.addToPool(results);
+              this.cacheSearch(searchKey, results);
 
-              this.filteredOptions = this.pinSelected(
-
-                this.filterFromPool(text),
-
-              );
-
+              // Conservar seleccionados y mostrar la respuesta del término consultado.
+              this.filteredOptions = this.pinSelected(results);
               this.cdr.markForCheck();
 
             }),
-
             catchError(() => {
               this.lastRemoteSearchFailed = true;
               // Conservar las selecciones y el pool; no cachear el error.
@@ -361,6 +378,8 @@ export class SearchMultiSelect implements ControlValueAccessor {
   onOpenedChange(opened: boolean) {
 
     if (!opened) return;
+
+    this.searchRevision++;
 
     if (!this.remote) {
 
@@ -531,7 +550,7 @@ export class SearchMultiSelect implements ControlValueAccessor {
     evt?.stopPropagation();
 
     this.selectedIds = [];
-
+    this.searchRevision++;
     const emptyValue = this.valueMode === 'ids' ? [] : ([] as Catalog[]);
 
     this.onChange(emptyValue);
@@ -574,12 +593,14 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
   }
 
-  private filterFromPool(term: string): Catalog[] {
+  private cacheSearch(key: string, results: Catalog[]): void {
+    this.searchCache.set(key, results);
 
-    const lower = term.toLowerCase();
-
-    return this.optionsPool.filter((o) => o.name.toLowerCase().includes(lower));
-
+    // Limitar la memoria adicional de la caché de consultas.
+    if (this.searchCache.size > this.maxCachedSearches) {
+      const oldest = this.searchCache.keys().next();
+      if (!oldest.done) this.searchCache.delete(oldest.value);
+    }
   }
 
   private pinSelected(list: Catalog[]): Catalog[] {
