@@ -101,7 +101,8 @@ export class BtnsSection implements OnDestroy {
   /**
    * Configuración de filtros.
    */
-  @Input() searchDisabled: boolean = true;
+  @Input() searchDisabled: boolean = false;
+  @Input() showClearButton: boolean = true;
   @Input() hasActiveFilters: boolean = false;
   @Input() hasActiveSearch: boolean = true;
 
@@ -166,6 +167,7 @@ export class BtnsSection implements OnDestroy {
 
       case 'search':
         return (
+          this.searchDisabled ||
           this.isSearchButtonDisabled() ||
           this.actionLocked()
         );
