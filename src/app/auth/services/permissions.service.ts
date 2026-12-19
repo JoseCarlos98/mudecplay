@@ -6,23 +6,21 @@ import { RoleCode } from '../interfaces/auth.interface';
 export class PermissionsService {
   private auth = inject(AuthService);
 
-   get roles(): RoleCode[] {
+  get roles(): RoleCode[] {
     return (this.auth.currentUser()?.roles ?? []) as RoleCode[];
   }
 
   isAdmin(): boolean {
-    return this.roles.includes('ADMIN_GENERAL');
+    return this.auth.hasRole('ADMIN_GENERAL');
   }
 
   hasRole(role: RoleCode): boolean {
-    // bypass admin
-    return this.isAdmin() || this.roles.includes(role);
+    return this.auth.hasRole(role);
   }
 
   hasAnyRole(required: RoleCode[]): boolean {
-    // bypass admin
+    // Conservar el contrato: una lista vacía no exige ningún rol.
     if (!required?.length) return true;
-    if (this.isAdmin()) return true;
-    return required.some(r => this.roles.includes(r));
+    return this.auth.hasAnyRole(required);
   }
 }
