@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { Layout } from './layout/layout/layout';
 import { authGuard } from './auth/guards/auth.guard';
 import { rolesGuard } from './auth/guards/roles.guard';
+import { homeRedirect } from './auth/guards/home-redirect';
 
 export const routes: Routes = [
   {
@@ -14,6 +15,11 @@ export const routes: Routes = [
       import('./auth/unauthorized/unauthorized').then((m) => m.Unauthorized),
   },
 
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: homeRedirect,
+  },
   {
     path: '',
     component: Layout,
@@ -187,5 +193,5 @@ export const routes: Routes = [
   },
 
 
-  { path: '**', redirectTo: 'gastos' },
+  { path: '**', redirectTo: homeRedirect },
 ];
