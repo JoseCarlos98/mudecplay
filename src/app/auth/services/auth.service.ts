@@ -2,7 +2,7 @@ import { DestroyRef, inject, Injectable, NgZone, signal, computed } from '@angul
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Observable, catchError, of, tap } from 'rxjs';
+import { Observable, catchError, defer, finalize, map, of, shareReplay, tap } from 'rxjs';
 import { AuthUser, LoginResponse } from '../interfaces/auth.interface';
 import { environment } from '../../../environments/environment';
 
@@ -18,6 +18,7 @@ export class AuthService {
   private readonly USER_KEY = 'mudecplay_user';
   private readonly MAX_TIMEOUT = 2_147_483_647;
   private expirationTimer: ReturnType<typeof setTimeout> | undefined;
+  private sessionRecovery: { token: string; result$: Observable<boolean> } | null = null;
 
   currentUser = signal<AuthUser | null>(null);
   isLoggedIn = computed(() => !!this.currentUser() && this.isTokenValid(this.getToken()));
@@ -45,8 +46,8 @@ export class AuthService {
     const storedUser = localStorage.getItem(this.USER_KEY);
     if (storedUser) {
       try {
-        const user = JSON.parse(storedUser) as AuthUser | null;
-        if (user) {
+        const user: unknown = JSON.parse(storedUser);
+        if (this.isAuthUser(user)) {
           this.currentUser.set(user);
           return;
         }
@@ -55,7 +56,62 @@ export class AuthService {
       }
     }
 
-    this.me().subscribe();
+    // Esperar a que Angular termine de crear AuthService antes de usar HTTP.
+    // El interceptor también inyecta este servicio.
+    queueMicrotask(() => {
+      if (this.getToken() === token && this.isTokenValid(token) && !this.currentUser()) {
+        this.ensureSessionReady().subscribe();
+      }
+    });
+  }
+
+  /**
+   * Valida la sesión inmediatamente cuando el usuario ya está cargado.
+   * Si falta, todos los guards comparten una recuperación para el token vigente.
+   */
+  ensureSessionReady(): Observable<boolean> {
+    return defer(() => {
+      const token = this.getToken();
+      if (!token || !this.validateSession(false)) return of(false);
+      if (this.isAuthUser(this.currentUser())) return of(true);
+
+      if (this.sessionRecovery?.token === token) {
+        return this.sessionRecovery.result$;
+      }
+
+      const result$: Observable<boolean> = this.me().pipe(
+        map(() => {
+          // Una sesión cerrada o reemplazada no se puede recuperar con datos viejos.
+          if (this.getToken() !== token || !this.validateSession(false)) return false;
+          if (this.isAuthUser(this.currentUser())) return true;
+
+          // No autorizar una respuesta sin la estructura esperada del usuario.
+          this.logout();
+          return false;
+        }),
+        finalize(() => {
+          if (this.sessionRecovery?.result$ === result$) {
+            this.sessionRecovery = null;
+          }
+        }),
+        // Si una navegación se cancela, la siguiente puede esperar la misma petición.
+        shareReplay({ bufferSize: 1, refCount: false }),
+      );
+
+      this.sessionRecovery = { token, result$ };
+      return result$;
+    });
+  }
+
+  private isAuthUser(value: unknown): value is AuthUser {
+    if (!value || typeof value !== 'object') return false;
+    const user = value as Partial<AuthUser>;
+    return typeof user.id === 'number' && Number.isInteger(user.id) && user.id > 0
+      && typeof user.name === 'string'
+      && typeof user.lastName === 'string'
+      && typeof user.email === 'string'
+      && Array.isArray(user.roles)
+      && user.roles.every((role) => typeof role === 'string');
   }
 
   login(email: string, password: string): Observable<LoginResponse> {
@@ -76,7 +132,8 @@ export class AuthService {
     return this.http.get<AuthUser>(`${environment.apiUrl}/auth/me`).pipe(
       tap((user) => {
         // Una respuesta antigua no debe restaurar una sesión cerrada.
-        if (!token || this.getToken() !== token) return;
+        if (!token || this.getToken() !== token || !this.isTokenValid(token)) return;
+        if (!this.isAuthUser(user)) return;
         this.currentUser.set(user);
         localStorage.setItem(this.USER_KEY, JSON.stringify(user));
       }),
@@ -179,6 +236,7 @@ export class AuthService {
   }
 
   private clearSession(): void {
+    this.sessionRecovery = null;
     this.clearExpirationTimer();
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
