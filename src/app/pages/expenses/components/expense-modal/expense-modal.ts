@@ -307,6 +307,7 @@ export class ExpenseModal implements OnInit {
   displayedColumns: string[] = [];
 
   items: ExpenseItemTableRow[] = [];
+  paginatedItems: ExpenseItemTableRow[] = [];
 
   pageIndex: number = 0;
   pageSize: number = 5;
@@ -328,18 +329,24 @@ export class ExpenseModal implements OnInit {
     this.items = normalized.items.map(
       (item) => this.mapItemToTableRow(item),
     );
+    this.updatePaginatedItems();
   }
 
-  get paginatedItems(): ExpenseItemTableRow[] {
+  private updatePaginatedItems(): void {
     const start = this.pageIndex * this.pageSize;
     const end = start + this.pageSize;
 
-    return this.items.slice(start, end);
+    this.paginatedItems = this.items.slice(start, end);
   }
 
   onPageChange(event: PageEvent): void {
+    if (this.pageIndex === event.pageIndex && this.pageSize === event.pageSize) {
+      return;
+    }
+
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
+    this.updatePaginatedItems();
   }
 
   get totalAmount(): number {

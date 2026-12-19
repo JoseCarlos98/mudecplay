@@ -271,6 +271,8 @@ export class PurchaseOrderDetails implements OnInit {
   photos: PurchaseOrderPhoto[] = [];
   expenses: PurchaseOrderExpense[] = [];
   history: PurchaseOrderHistoryItem[] = [];
+  paginatedExpenses: PurchaseOrderExpense[] = [];
+  paginatedHistory: PurchaseOrderHistoryItem[] = [];
 
   paymentSummary: PurchaseOrderPaymentSummary = this.getEmptyPaymentSummary();
 
@@ -379,23 +381,31 @@ export class PurchaseOrderDetails implements OnInit {
     this.loadDetail(id);
   }
 
-  get paginatedExpenses(): PurchaseOrderExpense[] {
+  private updatePaginatedExpenses(): void {
     const start = this.expensesPageIndex * this.expensesPageSize;
     const end = start + this.expensesPageSize;
 
-    return this.expenses.slice(start, end);
+    this.paginatedExpenses = this.expenses.slice(start, end);
   }
 
-  get paginatedHistory(): PurchaseOrderHistoryItem[] {
+  private updatePaginatedHistory(): void {
     const start = this.historyPageIndex * this.historyPageSize;
     const end = start + this.historyPageSize;
 
-    return this.history.slice(start, end);
+    this.paginatedHistory = this.history.slice(start, end);
   }
 
   onExpensesPageChange(event: PageEvent): void {
+    if (
+      this.expensesPageIndex === event.pageIndex &&
+      this.expensesPageSize === event.pageSize
+    ) {
+      return;
+    }
+
     this.expensesPageIndex = event.pageIndex;
     this.expensesPageSize = event.pageSize;
+    this.updatePaginatedExpenses();
   }
 
   onExpenseTableAction(event: ExpenseTableAction): void {
@@ -769,8 +779,16 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   onHistoryPageChange(event: PageEvent): void {
+    if (
+      this.historyPageIndex === event.pageIndex &&
+      this.historyPageSize === event.pageSize
+    ) {
+      return;
+    }
+
     this.historyPageIndex = event.pageIndex;
     this.historyPageSize = event.pageSize;
+    this.updatePaginatedHistory();
   }
 
   onHeaderAction(action: string): void {
@@ -1219,6 +1237,8 @@ export class PurchaseOrderDetails implements OnInit {
 
     this.expensesPageIndex = 0;
     this.historyPageIndex = 0;
+    this.updatePaginatedExpenses();
+    this.updatePaginatedHistory();
 
     this.loadPhotoPreviewUrls();
   }
