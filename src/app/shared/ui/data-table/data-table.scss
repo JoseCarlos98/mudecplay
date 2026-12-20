@@ -100,7 +100,8 @@
    * Información de sorting
    * ============================ */
 
-  .table-sort-info-btn {
+  .table-sort-info-btn,
+  .table-actions-visibility-btn {
     appearance: none;
 
     width: 20px;
@@ -147,6 +148,19 @@
 
       outline: 2px solid rgba(39, 170, 225, 0.25);
       outline-offset: 2px;
+    }
+  }
+
+  .table-actions-visibility-btn {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 24px;
+    cursor: pointer;
+
+    &[aria-pressed='true'] {
+      color: var(--color-primary-strong);
+      background: rgba(39, 170, 225, 0.09);
     }
   }
 
@@ -508,6 +522,14 @@
     white-space: nowrap;
   }
 
+  // La propia tabla ajusta el ancho a las acciones visibles. Conservar el
+  // ancho mínimo original y no forzar un width en las celdas sticky.
+  &.table-actions-compact {
+    .c-actions-header {
+      padding-inline: 10px;
+    }
+  }
+
   .c-actions-header::before,
   .c-actions-cells::before {
     content: '';
@@ -529,7 +551,7 @@
   }
 
   .c-actions-header {
-    z-index: 7;
+    z-index: 100!important;
     text-align: center;
   }
 

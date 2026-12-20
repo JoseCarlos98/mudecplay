@@ -1,4 +1,4 @@
-<div class="table-container">
+<div class="table-container" [class.table-actions-compact]="!showDisabledActions()">
   <div class="overflow-x-auto">
     <table
       mat-table
@@ -679,17 +679,32 @@
       }
 
       <!-- Columna de acciones -->
-      <ng-container
-        matColumnDef="actions"
-        [stickyEnd]="true"
-      >
+      <ng-container matColumnDef="actions" [stickyEnd]="true">
 
         <th
           mat-header-cell
           *matHeaderCellDef
           class="text-center c-actions-header"
         >
-          Acciones
+          <div class="table-header-content">
+            <span>Acciones</span>
+
+            <button
+              type="button"
+              class="table-actions-visibility-btn"
+              aria-label="Ocultar acciones deshabilitadas"
+              [attr.aria-pressed]="!showDisabledActions()"
+              [matTooltip]="showDisabledActions()
+                ? 'Ocultar acciones deshabilitadas'
+                : 'Mostrar acciones deshabilitadas'"
+              matTooltipPosition="above"
+              (click)="toggleDisabledActions($event)"
+            >
+              <mat-icon aria-hidden="true">
+                {{ showDisabledActions() ? 'visibility' : 'visibility_off' }}
+              </mat-icon>
+            </button>
+          </div>
         </th>
 
         <td
@@ -697,227 +712,102 @@
           *matCellDef="let element"
           class="c-actions-cells"
         >
-
           <div>
 
             <!-- EXTRA ACTIONS -->
-            @for (
-              extra of extraActions;
-              track extra.type
-            ) {
+            @for (extra of extraActions; track extra.type) {
+              @if (canShow(extra.roles) && isExtraActionVisible(extra, element)) {
+                @let actionDisabled = isExtraActionDisabled(extra, element);
 
-              @if (
-                canShow(extra.roles) &&
-                isExtraActionVisible(
-                  extra,
-                  element
-                )
-              ) {
+                @if (shouldRenderAction(actionDisabled)) {
+                  @let popover = getExtraActionPopover(extra, element);
 
-                @let popover =
-                  getExtraActionPopover(
-                    extra,
-                    element
-                  );
-
-                @if (popover) {
-
-                  <app-action-popover
-                    [title]="
-                      popover.title
-                    "
-                    [message]="
-                      popover.message ??
-                      null
-                    "
-                    [items]="
-                      popover.items ??
-                      []
-                    "
-                    [kind]="
-                      popover.kind ??
-                      'warning'
-                    "
-                  >
-                    <span
-                      popover-trigger
-                      class="popover-action-trigger"
+                  @if (popover) {
+                    <app-action-popover
+                      [title]="popover.title"
+                      [message]="popover.message ?? null"
+                      [items]="popover.items ?? []"
+                      [kind]="popover.kind ?? 'warning'"
                     >
+                      <span popover-trigger class="popover-action-trigger">
+                        <button
+                          type="button"
+                          mat-icon-button
+                          [class]="extra.buttonClass || ''"
+                          [class.is-action-disabled]="actionDisabled"
+                          [disabled]="actionDisabled"
+                          (click)="onRowAction(extra.type, element)"
+                        >
+                          <mat-icon [ngClass]="getExtraActionIconClass(extra, element)">
+                            {{ extra.icon }}
+                          </mat-icon>
+                        </button>
+                      </span>
+                    </app-action-popover>
+                  } @else {
+                    @let tooltip = getExtraActionTooltip(extra, element);
+
+                    <span [matTooltip]="tooltip" [matTooltipDisabled]="!tooltip">
                       <button
                         type="button"
                         mat-icon-button
-                        [class]="
-                          extra.buttonClass ||
-                          ''
-                        "
-                        [class.is-action-disabled]="
-                          isExtraActionDisabled(
-                            extra,
-                            element
-                          )
-                        "
-                        [disabled]="
-                          isExtraActionDisabled(
-                            extra,
-                            element
-                          )
-                        "
-                        (click)="
-                          onRowAction(
-                            extra.type,
-                            element
-                          )
-                        "
+                        [class]="extra.buttonClass || ''"
+                        [class.is-action-disabled]="actionDisabled"
+                        [disabled]="actionDisabled"
+                        (click)="onRowAction(extra.type, element)"
                       >
-                        <mat-icon
-                          [ngClass]="
-                            getExtraActionIconClass(
-                              extra,
-                              element
-                            )
-                          "
-                        >
+                        <mat-icon [ngClass]="getExtraActionIconClass(extra, element)">
                           {{ extra.icon }}
                         </mat-icon>
                       </button>
                     </span>
-                  </app-action-popover>
-
-                } @else {
-
-                  <span
-                    [matTooltip]="
-                      getExtraActionTooltip(
-                        extra,
-                        element
-                      )
-                    "
-                    [matTooltipDisabled]="
-                      !getExtraActionTooltip(
-                        extra,
-                        element
-                      )
-                    "
-                  >
-                    <button
-                      type="button"
-                      mat-icon-button
-                      [class]="
-                        extra.buttonClass ||
-                        ''
-                      "
-                      [class.is-action-disabled]="
-                        isExtraActionDisabled(
-                          extra,
-                          element
-                        )
-                      "
-                      [disabled]="
-                        isExtraActionDisabled(
-                          extra,
-                          element
-                        )
-                      "
-                      (click)="
-                        onRowAction(
-                          extra.type,
-                          element
-                        )
-                      "
-                    >
-                      <mat-icon
-                        [ngClass]="
-                          getExtraActionIconClass(
-                            extra,
-                            element
-                          )
-                        "
-                      >
-                        {{ extra.icon }}
-                      </mat-icon>
-                    </button>
-                  </span>
-
+                  }
                 }
               }
             }
 
             <!-- EDIT -->
-            @if (
-              showEditEffective &&
-              canShow(
-                editRolesEffective
-              )
-            ) {
+            @if (showEditEffective && canShow(editRolesEffective)) {
+              @let editDisabled = !canEdit(element);
 
-              <span
-                [matTooltip]="
-                  editTooltip(element) ||
-                  ''
-                "
-                [matTooltipDisabled]="
-                  !editTooltip(element)
-                "
-              >
-                <button
-                  type="button"
-                  matTooltip="Editar"
-                  mat-icon-button
-                  class="edit-btn"
-                  [disabled]="
-                    !canEdit(element)
-                  "
-                  (click)="
-                    onRowAction(
-                      'edit',
-                      element
-                    )
-                  "
-                >
-                  <mat-icon>
-                    edit
-                  </mat-icon>
-                </button>
-              </span>
+              @if (shouldRenderAction(editDisabled)) {
+                @let tooltip = editTooltip(element) || '';
+
+                <span [matTooltip]="tooltip" [matTooltipDisabled]="!tooltip">
+                  <button
+                    type="button"
+                    matTooltip="Editar"
+                    mat-icon-button
+                    class="edit-btn"
+                    [disabled]="editDisabled"
+                    (click)="onRowAction('edit', element)"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                </span>
+              }
             }
 
             <!-- DELETE -->
-            @if (
-              showDeleteEffective &&
-              canShow(
-                deleteRolesEffective
-              )
-            ) {
+            @if (showDeleteEffective && canShow(deleteRolesEffective)) {
+              @let deleteDisabled = !canDelete(element);
 
-              <span
-                [matTooltip]="
-                  deleteTooltip(element) ||
-                  ''
-                "
-                [matTooltipDisabled]="
-                  !deleteTooltip(element)
-                "
-              >
-                <button
-                  type="button"
-                  matTooltip="Eliminar"
-                  mat-icon-button
-                  class="delete-btn"
-                  [disabled]="
-                    !canDelete(element)
-                  "
-                  (click)="
-                    onRowAction(
-                      'delete',
-                      element
-                    )
-                  "
-                >
-                  <mat-icon>
-                    delete
-                  </mat-icon>
-                </button>
-              </span>
+              @if (shouldRenderAction(deleteDisabled)) {
+                @let tooltip = deleteTooltip(element) || '';
+
+                <span [matTooltip]="tooltip" [matTooltipDisabled]="!tooltip">
+                  <button
+                    type="button"
+                    matTooltip="Eliminar"
+                    mat-icon-button
+                    class="delete-btn"
+                    [disabled]="deleteDisabled"
+                    (click)="onRowAction('delete', element)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </span>
+              }
             }
 
           </div>
