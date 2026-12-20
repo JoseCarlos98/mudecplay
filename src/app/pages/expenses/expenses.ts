@@ -346,6 +346,13 @@ export class Expenses implements OnInit {
     return null;
   };
 
+  private getBlockedActionPopover(
+    title: string,
+    message: string | null,
+  ): DataTableActionPopover | null {
+    return message ? { title, message, kind: 'warning' } : null;
+  }
+
   private isDownloadingThisReceipt(row: entity.ExpenseResponseDto): boolean {
     return this.downloadingReceipt() && this.downloadingReceiptExpenseId() === row.id;
   }
@@ -499,6 +506,26 @@ export class Expenses implements OnInit {
       popoverContent: this.getCancelWarehouseExpensePopover,
       visible: (row) => this.isWarehouseExpense(row) && !this.isLaborAutoExpense(row),
       disabled: (row) => this.isPurchaseOrderLinkedExpense(row),
+    },
+    {
+      type: 'edit',
+      icon: 'edit',
+      buttonClass: 'edit-btn',
+      roles: ['GASTOS_EDITOR'],
+      tooltip: 'Editar',
+      disabled: (row) => !this.canEditRow(row),
+      popoverContent: (row) =>
+        this.getBlockedActionPopover('No se puede editar', this.editTooltip(row)),
+    },
+    {
+      type: 'delete',
+      icon: 'delete',
+      buttonClass: 'delete-btn',
+      roles: ['ADMIN_GENERAL'],
+      tooltip: 'Eliminar',
+      disabled: (row) => !this.canDeleteRow(row),
+      popoverContent: (row) =>
+        this.getBlockedActionPopover('No se puede eliminar', this.deleteTooltip(row)),
     },
   ];
 
