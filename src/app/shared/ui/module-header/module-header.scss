@@ -46,6 +46,33 @@
       font-size: 15px;
     }
 
+    /* Botón opcional de ayuda de cualquier módulo o modal.
+       Usa el ActionPopover existente; no altera los demás botones. */
+    button.c-module-header__help:not(.btn-close-modal) {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      min-width: 30px;
+      padding: 0;
+      margin-left: 6px;
+      border-radius: 50%;
+      color: var(--color-primary-strong);
+
+      mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+        line-height: 20px;
+      }
+
+      &:hover,
+      &:focus-visible {
+        background: rgba(30, 134, 177, 0.10);
+      }
+    }
+
     .btn-close-modal {
       display: flex;
       align-items: center;

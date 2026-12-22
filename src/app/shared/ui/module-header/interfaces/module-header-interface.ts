@@ -1,4 +1,5 @@
 import { RoleCode } from '../../../../auth/interfaces/auth.interface';
+import type { DataTableActionPopover } from '../../data-table/interfaces/table-interfaces';
 
 export type ModuleHeaderAction =
   | 'new'
@@ -35,6 +36,9 @@ export interface ModuleHeaderConfig {
   newRoles?: RoleCode[];
   uploadXmlRoles?: RoleCode[];
   downloadRoles?: RoleCode[];
+
+  /** Ayuda contextual opcional: se muestra junto al título sin agregar acciones. */
+  help?: DataTableActionPopover;
 
   /** Botón de carga genérico, sin alterar showUploadXml. */
   uploadButton?: ModuleHeaderUploadButton;

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActionPopover } from '../data-table/components/action-popover/action-popover';
 
 import { ExtraButton, ModuleHeaderAction, ModuleHeaderConfig } from './interfaces/module-header-interface';
 import { PermissionsService } from '../../../auth/services/permissions.service';
@@ -16,6 +17,7 @@ import { RoleCode } from '../../../auth/interfaces/auth.interface';
     MatIconModule,
     MatTooltipModule,
     MatButtonModule,
+    ActionPopover,
   ],
   templateUrl: './module-header.html',
   styleUrl: './module-header.scss',
