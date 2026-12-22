@@ -91,6 +91,50 @@ type ExpenseTableExtraAction =
     popoverContent?: (row: entity.ExpenseResponseDto) => DataTableActionPopover | null;
   };
 
+type ExpenseTypeLabel = 'Manual' | 'XML' | 'Mano de obra';
+
+type ExpenseTableRow = entity.ExpenseResponseDto & {
+  expense_type_display: ExpenseTypeLabel;
+};
+
+/** Tipo de presentación, sin modificar cfdi_uuid_name ni origin_type. */
+function getExpenseTypeLabel(row: entity.ExpenseResponseDto): ExpenseTypeLabel {
+  if (row.origin_type === 'labor_auto') return 'Mano de obra';
+  if (row.cfdi_uuid || row.cfdi_uuid_name === 'XML') return 'XML';
+  return 'Manual';
+}
+
+const EXPENSE_TYPE_DISPLAY: Record<ExpenseTypeLabel, {
+  variant: ColumnVariant;
+  popover: DataTableActionPopover;
+}> = {
+  Manual: {
+    variant: 'chip-neutral',
+    popover: {
+      title: 'Registro manual',
+      message: 'Gasto registrado manualmente, sin importar un archivo XML.',
+      kind: 'info',
+    },
+  },
+  XML: {
+    variant: 'chip-neutral',
+    popover: {
+      title: 'Factura XML',
+      message: 'Gasto registrado a partir de una factura electrónica (CFDI).',
+      kind: 'info',
+    },
+  },
+  'Mano de obra': {
+    variant: 'chip-success',
+    popover: {
+      title: 'Mano de obra',
+      message:
+        'Este gasto se genera automáticamente desde Mano de Obra. Realiza la corrección en su módulo de origen.',
+      kind: 'info',
+    },
+  },
+};
+
 function getWarehouseAssignmentColumnVariant(
   row: entity.ExpenseResponseDto,
 ): ColumnVariant {
@@ -146,10 +190,14 @@ function getWarehouseAssignmentColumnPopover(
 
 const COLUMNS_CONFIG: ColumnsConfig[] = [
   {
-    key: 'cfdi_uuid_name',
+    key: 'expense_type_display',
     label: 'Tipo',
     type: 'chip',
     typeVariant: 'chip-neutral',
+    variantResolver: (row: ExpenseTableRow) =>
+      EXPENSE_TYPE_DISPLAY[row.expense_type_display].variant,
+    popoverContent: (row: ExpenseTableRow) =>
+      EXPENSE_TYPE_DISPLAY[row.expense_type_display].popover,
   },
   {
     key: 'internal_folio',
@@ -543,7 +591,7 @@ export class Expenses implements OnInit {
     sorts: [],
   };
 
-  expensesTableData!: PaginatedResponse<entity.ExpenseResponseDto>;
+  expensesTableData!: PaginatedResponse<ExpenseTableRow>;
 
   formFilters = this.fb.group({
     dateRange: this.fb.control<DateRangeValue | null>(null),
@@ -632,9 +680,10 @@ export class Expenses implements OnInit {
     };
   }
 
-  private mapExpenseRow(row: entity.ExpenseResponseDto): entity.ExpenseResponseDto {
-    const mapped: entity.ExpenseResponseDto = {
+  private mapExpenseRow(row: entity.ExpenseResponseDto): ExpenseTableRow {
+    const mapped: ExpenseTableRow = {
       ...row,
+      expense_type_display: getExpenseTypeLabel(row),
       warehouse_assignment_status_display:
         row.warehouse_assignment_status_label ?? 'No aplica',
     };

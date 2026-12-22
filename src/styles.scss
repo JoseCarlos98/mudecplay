@@ -1095,6 +1095,32 @@ body {
   gap: 15px;
 }
 
+/*
+ * Variante opt-in para páginas con tabla que deben conservar el alto
+ * útil de una ventana de 1080px: header (50px), padding vertical
+ * del contenido (30px) y margen superior (1px).
+ * En pantallas altas sigue creciendo; en ventanas bajas se desplaza
+ * el área de contenido, sin mover el header ni el sidebar.
+ */
+@media screen and (min-width: 876px) {
+  .content:has(.c-table-page.c-table-page--min-height) {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .c-table-page.c-table-page--min-height {
+    min-height: calc(1080px - 50px - 30px - 1px);
+    grid-template-rows: max-content minmax(360px, 1fr);
+  }
+
+  /* Al alcanzar el límite vertical de la tabla, permite seguir
+     desplazando el área de contenido con la rueda/touchpad. */
+  .c-table-page--min-height > .c-module-table > app-data-table .table-container .overflow-x-auto,
+  .c-table-page--min-height > .c-module-table > app-data-table .table-container .table-scroll {
+    overscroll-behavior-y: auto;
+  }
+}
+
 /* La card de filtros SIEMPRE mide por contenido */
 .c-table-page > .card-content {
   align-self: start;
