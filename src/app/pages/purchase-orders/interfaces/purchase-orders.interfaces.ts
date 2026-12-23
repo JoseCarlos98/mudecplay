@@ -307,6 +307,8 @@ export interface PurchaseOrderResponseDto {
   // Campos solo cuando venga detalle / flow-detail
   // =========================================================
 
+  /** Conteo del listado, excluye tickets descartados. Opcional por compatibilidad. */
+  active_ticket_photos_count?: number;
   ticket_photos_count?: number;
   expense_links_count?: number;
 

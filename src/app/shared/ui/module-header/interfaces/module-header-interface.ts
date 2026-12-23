@@ -30,6 +30,8 @@ export interface ModuleHeaderConfig {
   formFull?: boolean;
 
   showNew?: boolean;
+  /** Etiqueta opcional para precisar qué se crea; por defecto "Nuevo". */
+  newLabel?: string;
   showUploadXml?: boolean;
   showDownload?: boolean;
 

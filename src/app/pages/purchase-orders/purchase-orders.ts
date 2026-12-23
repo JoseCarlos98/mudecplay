@@ -37,6 +37,7 @@ import { MatNativeDateModule } from '@angular/material/core';
 // UI compartidos
 import { BtnsSection } from '../../shared/ui/btns-section/btns-section';
 import { DataTable } from '../../shared/ui/data-table/data-table';
+import { ActionPopover } from '../../shared/ui/data-table/components/action-popover/action-popover';
 
 import {
   ColumnsConfig,
@@ -156,6 +157,8 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
     type: 'chip',
     variantResolver: (row: entity.PurchaseOrderResponseDto) =>
       resolvePurchaseOrderTrackingVariant(row),
+    popoverContent: (row: entity.PurchaseOrderResponseDto) =>
+      resolvePurchaseOrderTrackingHelp(row),
   },
   {
     key: 'printing_status_label',
@@ -163,6 +166,8 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
     type: 'chip',
     variantResolver: (row: entity.PurchaseOrderResponseDto) =>
       resolvePurchaseOrderPrintingVariant(row),
+    popoverContent: (row: entity.PurchaseOrderResponseDto) =>
+      resolvePurchaseOrderPrintingHelp(row),
   },
   {
     key: 'folio',
@@ -301,6 +306,78 @@ function resolvePurchaseOrderPrintingVariant(
 }
 
 
+/** El estado de seguimiento no es un conteo de fotos (p. ej., una O.C. pagada o cerrada). */
+function resolveActiveTicketPhotoCount(row: entity.PurchaseOrderResponseDto): number | null {
+  const count = row.active_ticket_photos_count;
+  if (typeof count === 'number' && Number.isInteger(count) && count >= 0) return count;
+  // Compatibilidad con respuestas que ya incluyen el detalle completo.
+  if (Array.isArray(row.ticket_photos)) {
+    return row.ticket_photos.filter(photo => !!photo.id && photo.status !== 'discarded').length;
+  }
+  return null;
+}
+
+function canViewListTicketPhoto(row: entity.PurchaseOrderResponseDto): boolean {
+  const count = resolveActiveTicketPhotoCount(row);
+  if (count !== null) return count > 0;
+  // Si aún no se desplegó el backend de este bloque, conserva la disponibilidad anterior.
+  return ['ticket_uploaded', 'ticket_reconciled', 'expense_registered', 'payment_completed']
+    .includes(String(row.tracking_status ?? ''));
+}
+
+function resolveMissingPhotoHelp(row: entity.PurchaseOrderResponseDto): DataTableActionPopover | null {
+  if (canViewListTicketPhoto(row)) return null;
+  return {
+    title: 'Ver ticket',
+    message: resolveActiveTicketPhotoCount(row) === 0
+      ? 'Esta orden todavía no tiene tickets relacionados disponibles.'
+      : 'No se dispone del conteo de tickets de esta orden.',
+    kind: 'info',
+  };
+}
+
+function canPrintListPurchaseOrder(row: entity.PurchaseOrderResponseDto): boolean {
+  return !!row.id && row.printing?.status === 'not_generated' && row.status !== 'cancelled';
+}
+
+function resolvePurchaseOrderTrackingHelp(row: entity.PurchaseOrderResponseDto): DataTableActionPopover {
+  const messages: Record<string, string> = {
+    created: 'La orden está registrada y necesita autorización.',
+    authorized: 'La orden está autorizada. El siguiente paso es registrar y conciliar el ticket.',
+    ticket_uploaded: 'Existe un ticket relacionado pendiente de conciliación.',
+    ticket_reconciled: row.will_have_invoice
+      ? 'Consulta los tickets conciliados para relacionar sus gastos XML.'
+      : 'Consulta los tickets conciliados para registrar sus gastos.',
+    expense_registered: 'Hay gastos relacionados. Consulta el detalle para revisar los tickets y el saldo de pago.',
+    payment_completed: 'El pago está completado. Consulta el detalle para saber si se requiere cierre manual.',
+    closed: 'La orden de compra está cerrada.',
+    cancelled: 'La orden de compra fue cancelada.',
+    not_authorized: 'La orden de compra no fue autorizada.',
+  };
+  return {
+    title: row.tracking_status_label || 'Seguimiento de la O.C.',
+    message: messages[String(row.tracking_status ?? '')] || row.tracking_status_detail || 'Consulta el detalle de la orden para revisar su avance.',
+    kind: 'info',
+  };
+}
+
+function resolvePurchaseOrderPrintingHelp(row: entity.PurchaseOrderResponseDto): DataTableActionPopover {
+  const messages: Record<string, string> = {
+    not_generated: 'No se ha generado una solicitud de impresión de esta O.C.',
+    pending: 'El ticket de la O.C. está en espera de impresión.',
+    dispatched: 'La solicitud se envió a la impresora.',
+    printed: 'La impresión del ticket de la O.C. está registrada.',
+    failed: 'La solicitud de impresión presentó un error.',
+    cancelled: 'La solicitud de impresión fue cancelada.',
+  };
+  return {
+    title: 'Impresión de la O.C.',
+    message: messages[row.printing?.status ?? ''] || 'No hay información de impresión disponible.',
+    items: ['Este estado corresponde al ticket impreso de la orden, no a la foto del comprobante del gasto.'],
+    kind: 'info',
+  };
+}
+
 const DISPLAYED_COLUMNS: string[] = [
   ...COLUMNS_CONFIG.map(
     (column) => column.key,
@@ -311,7 +388,18 @@ const DISPLAYED_COLUMNS: string[] = [
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   showNew: true,
+  newLabel: 'Nueva O.C.',
   newRoles: ['ORDENES_COMPRA_EDITOR'],
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta las órdenes de compra y su avance.',
+    items: [
+      'El seguimiento indica la etapa de la orden; la impresión es un proceso independiente.',
+      'Despliega una fila para consultar sus gastos y partidas relacionadas.',
+      'Las acciones disponibles dependen de los permisos y el estado de cada orden.',
+    ],
+    kind: 'info',
+  },
 };
 
 
@@ -332,6 +420,7 @@ type PurchaseOrderTableExtraAction =
     ModuleHeader,
     ProjectChangeRequests,
     DataTable,
+    ActionPopover,
     BtnsSection,
     InputDate,
     InputField,
@@ -599,88 +688,43 @@ export class PurchaseOrders
       },
 
       {
-        type:
-          'viewPurchaseOrderPhoto',
-
+        type: 'viewPurchaseOrderPhoto',
         roles: ['ORDENES_COMPRA_EDITOR'],
-
-        icon:
-          'image',
-
-        tooltip:
-          () => 'Ver foto',
-
-        visible:
-          (row) =>
-            [
-              'ticket_uploaded',
-              'ticket_reconciled',
-              'expense_registered',
-              'payment_completed',
-            ].includes(
-              String(
-                row.tracking_status ?? '',
-              ),
-            ),
-
-        disabled:
-          () => false,
+        icon: 'image',
+        tooltip: () => 'Ver ticket',
+        disabled: row => !canViewListTicketPhoto(row),
+        popoverContent: row => resolveMissingPhotoHelp(row),
       },
 
       {
-        type:
-          'printPurchaseOrder',
-
+        type: 'printPurchaseOrder',
         roles: ['ORDENES_COMPRA_EDITOR'],
-
-        icon:
-          'print',
-
-        tooltip:
-          () => 'Imprimir ticket',
-
-        visible:
-          (row) =>
-            row.printing?.status ===
-            'not_generated' &&
-            row.status !== 'cancelled',
-
-        disabled:
-          () => false,
+        icon: 'print',
+        tooltip: () => 'Imprimir ticket de O.C.',
+        // Un solo espacio para impresión/reimpresión, según la respuesta del servidor.
+        visible: row => row.printing?.can_reprint !== true,
+        disabled: row => !canPrintListPurchaseOrder(row),
+        popoverContent: row => canPrintListPurchaseOrder(row) ? null : {
+          title: 'Impresión no disponible',
+          message: row.status === 'cancelled'
+            ? 'No se puede generar una impresión para una orden cancelada.'
+            : 'La impresión no está disponible en este estado.',
+          kind: 'warning',
+        },
       },
 
       {
-        type:
-          'reprintPurchaseOrder',
-
+        type: 'reprintPurchaseOrder',
         roles: ['ORDENES_COMPRA_EDITOR'],
-
-        icon:
-          'print',
-
-        tooltip:
-          (row) => {
-            if (
-              row.printing?.status ===
-              'printed'
-            ) {
-              return 'Reimprimir ticket';
-            }
-
-            return row.printing?.last_error
-              ? `Enviar a impresora de respaldo. Error: ${row.printing.last_error}`
-              : 'Enviar a impresora de respaldo';
-          },
-
-        visible:
-          (row) =>
-            row.printing?.can_reprint ===
-            true,
-
-        disabled:
-          (row) =>
-            row.printing?.can_reprint !==
-            true,
+        icon: 'print',
+        tooltip: row => {
+          if (row.printing?.status === 'printed') return 'Reimprimir ticket';
+          return row.printing?.last_error
+            ? `Enviar a impresora de respaldo. Error: ${row.printing.last_error}`
+            : 'Enviar a impresora de respaldo';
+        },
+        visible: row => row.printing?.can_reprint === true,
+        disabled: row => row.printing?.can_reprint !== true,
       },
 
       {
@@ -712,15 +756,24 @@ export class PurchaseOrders
         type: 'requestProjectChange',
         icon: 'swap_horiz',
         tooltip: () => 'Solicitar cambio de proyecto',
-        visible: row => this.canRequestProjectChanges && row.status !== 'cancelled' && !row.pending_project_change_request,
-        disabled: () => this.loadingTable(),
+        visible: row => this.canRequestProjectChanges && !row.pending_project_change_request,
+        disabled: row => row.status === 'cancelled' || this.loadingTable(),
+        popoverContent: row => row.status === 'cancelled' ? {
+          title: 'Cambio de proyecto no disponible',
+          message: 'La orden de compra está cancelada.',
+          kind: 'warning',
+        } : null,
       },
       {
         type: 'pendingProjectChange',
         icon: 'schedule',
-        tooltip: () => 'Cambio de proyecto pendiente de autorización',
         visible: row => this.canRequestProjectChanges && !!row.pending_project_change_request,
         disabled: () => true,
+        popoverContent: () => ({
+          title: 'Cambio de proyecto pendiente',
+          message: 'Ya existe una solicitud de cambio de proyecto pendiente de autorización.',
+          kind: 'info',
+        }),
       },
       {
         type:
@@ -937,8 +990,9 @@ export class PurchaseOrders
         'Sin seguimiento',
 
       printing_status_label:
-        row.printing?.status_label ??
-        'Sin ticket',
+        row.printing?.status === 'not_generated'
+          ? 'Sin impresión'
+          : row.printing?.status_label ?? 'Sin dato',
 
       created_at_date:
         row.created_at,
@@ -1790,7 +1844,7 @@ export class PurchaseOrders
       entity.PurchaseOrderResponseDto,
   ): void {
 
-    if (!row?.id) {
+    if (!row?.id || !this.canOperateOrders || !canViewListTicketPhoto(row)) {
       return;
     }
 
@@ -1823,9 +1877,9 @@ export class PurchaseOrders
           photo,
           row,
         );
+        return;
       }
-
-      return;
+      // Si había un detalle anterior sin tickets, verifica el dato actualizado del listado.
     }
 
 
@@ -1864,6 +1918,8 @@ export class PurchaseOrders
 
 
           if (!photo) {
+            // El ticket pudo haberse desvinculado después de cargar la tabla.
+            row.active_ticket_photos_count = 0;
             return;
           }
 

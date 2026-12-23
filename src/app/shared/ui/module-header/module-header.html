@@ -61,7 +61,7 @@
         class="radius bg-[#1e86b1] text-white hover:bg-[#167195] transition-all"
         (click)="emit('new')">
         <mat-icon>add</mat-icon>
-        Nuevo
+        {{ config.newLabel || 'Nuevo' }}
       </button>
     }
 

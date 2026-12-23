@@ -1,10 +1,11 @@
-@if (canReviewProjectChanges) {
-  <div class="card-content shadow-md purchase-orders-navigation">
-    <app-module-header title="Órdenes de compra"
-      [config]="activeTab() === 'orders' ? headerConfig : projectChangeHeaderConfig"
-      (action)="onHeaderAction($event)">
-    </app-module-header>
+<!-- Un encabezado compartido por las pestañas; en Órdenes integra también los filtros. -->
+<ng-template #purchaseOrdersHeader>
+  <app-module-header title="Órdenes de compra"
+    [config]="activeTab() === 'orders' ? headerConfig : projectChangeHeaderConfig"
+    (action)="onHeaderAction($event)">
+  </app-module-header>
 
+  @if (canReviewProjectChanges) {
     <nav class="purchase-orders-tabs" aria-label="Secciones de órdenes de compra">
       <button type="button" class="purchase-orders-tab"
         [class.purchase-orders-tab--active]="activeTab() === 'orders'"
@@ -25,471 +26,248 @@
         }
       </button>
     </nav>
-  </div>
-}
+  }
+</ng-template>
+
 @if (activeTab() === 'project-changes' && canReviewProjectChanges) {
+  <div class="card-content shadow-md purchase-orders-navigation">
+    <ng-container *ngTemplateOutlet="purchaseOrdersHeader"></ng-container>
+  </div>
   <app-project-change-requests (requestsChanged)="refreshProjectChangeSummary()"></app-project-change-requests>
 } @else {
-<div class="c-table-page">
-  <div class="card-content shadow-md">
-    @if (!canReviewProjectChanges) {
-      <app-module-header title="Órdenes de compra" [config]="headerConfig" (action)="onHeaderAction($event)">
-      </app-module-header>
-    }
+  <div class="c-table-page c-table-page--min-height">
+    <div class="card-content shadow-md">
+      <ng-container *ngTemplateOutlet="purchaseOrdersHeader"></ng-container>
 
-    <form [formGroup]="formFilters">
-      <div class="c-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+      <form [formGroup]="formFilters">
+        <div class="c-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+          <app-input-date formControlName="dateRange" label="Fecha" mode="range">
+          </app-input-date>
 
-        <app-input-date formControlName="dateRange" label="Fecha" mode="range">
-        </app-input-date>
+          <app-input-field formControlName="search" label="Buscar" placeholder="Folio, proyecto, concepto o solicitante"
+            [isFilter]="true">
+          </app-input-field>
 
-        <app-input-field formControlName="search" label="Buscar" placeholder="Folio, proyecto, concepto o solicitante"
-          [isFilter]="true">
-        </app-input-field>
+          <app-input-field formControlName="requested_amount" label="Importe solicitado" type="money" [isFilter]="true">
+          </app-input-field>
 
-        <app-input-field formControlName="requested_amount" label="Importe solicitado" type="money" [isFilter]="true">
-        </app-input-field>
+          <app-input-field formControlName="related_expense_amount" label="Importe gasto relacionado" type="money"
+            [isFilter]="true">
+          </app-input-field>
 
-        <app-input-field formControlName="related_expense_amount" label="Importe gasto relacionado" type="money"
-          [isFilter]="true">
-        </app-input-field>
+          <app-input-select formControlName="tracking_status" label="Seguimiento" [options]="trackingStatusOptions">
+          </app-input-select>
 
-        <app-input-select formControlName="tracking_status" label="Seguimiento" [options]="trackingStatusOptions">
-        </app-input-select>
+          <app-input-select formControlName="destination_type" label="Destino" [options]="destinationTypeOptions">
+          </app-input-select>
 
-        <app-input-select formControlName="destination_type" label="Destino" [options]="destinationTypeOptions">
-        </app-input-select>
+          <app-input-select formControlName="will_have_invoice" label="Factura" [options]="invoiceOptions">
+          </app-input-select>
 
-        <app-input-select formControlName="will_have_invoice" label="Factura" [options]="invoiceOptions">
-        </app-input-select>
+          <app-input-select formControlName="is_extra_work" label="Trabajo extra" [options]="extraWorkOptions">
+          </app-input-select>
 
-        <app-input-select formControlName="is_extra_work" label="Trabajo extra" [options]="extraWorkOptions">
-        </app-input-select>
+          <div class="purchase-orders-filter-actions">
+            <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters" (action)="onBtnsSectionAction($event)">
+            </app-btns-section>
 
-        <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters" (action)="onBtnsSectionAction($event)">
-        </app-btns-section>
+            @if (canManageRequesters) {
+            <div class="purchase-orders-catalog-actions">
+              <button type="button" class="btn-outline purchase-orders-catalog-actions__button"
+                (click)="openRequestersModal()">
+                <mat-icon>manage_accounts</mat-icon>
+                <span>Solicitantes</span>
+              </button>
 
-        @if (canManageRequesters) {
-        <div class="purchase-orders-catalog-actions">
-          <button type="button" class="btn-outline purchase-orders-catalog-actions__button"
-            (click)="openRequestersModal()">
-
-            <mat-icon>manage_accounts</mat-icon>
-            <span>Solicitantes</span>
-          </button>
-
-          <button type="button" class="btn-outline purchase-orders-catalog-actions__button"
-            (click)="openAuthorizersModal()">
-
-            <mat-icon>verified_user</mat-icon>
-            <span>Autorizadores</span>
-          </button>
-        </div>
-        }
-
-      </div>
-    </form>
-  </div>
-
-  @if (purchaseOrdersTableData?.data) {
-  <div class="c-module-table">
-<app-data-table
-  [data]="purchaseOrdersTableData.data"
-  [columnsConfig]="columnsConfig"
-  [displayedColumns]="displayedColumns"
-  [extraActions]="extraActions"
-  [sorts]="sorts"
-  [actionPermissions]="{
-    showEdit: false,
-    showDelete: false
-  }"
-  [expandable]="true"
-  [expandedRowTemplate]="purchaseOrderDetailTemplate"
-  expandTooltip="Ver información relacionada"
-  (sortChange)="onSortChange($event)"
-  (action)="onTableAction($event)"
-  (rowExpansionChange)="onPurchaseOrderExpansionChange($event)">
-</app-data-table>
-
-
-    <ng-template #purchaseOrderDetailTemplate let-row="row">
-      <div class="purchase-order-expanded">
-
-        @if (isExpandedOrderLoading(row.id)) {
-
-        <div class="purchase-order-expanded__loading">
-          <mat-icon>
-            progress_activity
-          </mat-icon>
-
-          <span>
-            Cargando gastos y XML relacionados...
-          </span>
-        </div>
-
-        } @else if (
-        getExpandedOrderError(row.id);
-        as error
-        ) {
-
-        <div class="purchase-order-expanded__error">
-          <div>
-            <mat-icon>
-              error_outline
-            </mat-icon>
-
-            <span>
-              {{ error }}
-            </span>
-          </div>
-
-          <p>Cierra y vuelve a abrir el detalle para consultarlo nuevamente.</p>
-        </div>
-
-        } @else if (
-        getExpandedOrderDetail(row.id);
-        as detail
-        ) {
-
-        <section class="purchase-order-expenses">
-
-          <header class="purchase-order-expenses__header">
-
-            <div class="purchase-order-expenses__title">
-              <mat-icon>
-                receipt_long
-              </mat-icon>
-
-              <strong>
-                Gastos / XML relacionados
-              </strong>
+              <button type="button" class="btn-outline purchase-orders-catalog-actions__button"
+                (click)="openAuthorizersModal()">
+                <mat-icon>verified_user</mat-icon>
+                <span>Autorizadores</span>
+              </button>
             </div>
-
-            <span class="purchase-order-expenses__count">
-              {{
-              getExpandedExpenses(
-              detail
-              ).length
-              }}
-            </span>
-
-          </header>
-
-
-          @if (
-          getExpandedExpenses(detail).length > 0
-          ) {
-
-          <div class="purchase-order-expenses__list">
-
-            @for (
-            expenseLink of getExpandedExpenses(detail);
-            track expenseLink.id
-            ) {
-
-            <article class="purchase-order-expense">
-
-              <div class="purchase-order-expense__summary">
-
-                <div class="purchase-order-expense__metadata">
-
-                  <div class="purchase-order-expense__field">
-                    <span>
-                      Proveedor
-                    </span>
-
-                    <strong>
-                      {{
-                      getExpandedExpenseSupplierName(
-                      expenseLink
-                      )
-                      }}
-                    </strong>
-                  </div>
-
-
-                  <div class="purchase-order-expense__field">
-                    <span>
-                      Folio / factura
-                    </span>
-
-                    <strong>
-                      {{
-                      getExpandedExpenseFolio(
-                      expenseLink
-                      )
-                      }}
-                    </strong>
-                  </div>
-
-
-                  <div class="purchase-order-expense__field purchase-order-expense__field--amount">
-                    <span>
-                      Total gasto / XML
-                    </span>
-
-                    <strong>
-                      {{
-                      getExpandedExpenseTotal(
-                      expenseLink
-                      )
-                      | currency
-                      : 'MXN'
-                      : 'symbol-narrow'
-                      : '1.2-2'
-                      }}
-                    </strong>
-                  </div>
-
-
-                  <div class="purchase-order-expense__field purchase-order-expense__field--amount">
-                    <span>
-                      Monto relacionado
-                    </span>
-
-                    <strong>
-                      {{
-                      getExpandedExpenseLinkedTotal(
-                      expenseLink
-                      )
-                      | currency
-                      : 'MXN'
-                      : 'symbol-narrow'
-                      : '1.2-2'
-                      }}
-                    </strong>
-                  </div>
-
-                </div>
-
-
-                <div class="purchase-order-expense__actions">
-
-                  <span class="purchase-order-expense__type">
-                    {{
-                    getExpandedExpenseTypeLabel(
-                    expenseLink
-                    )
-                    }}
-                  </span>
-
-
-                  @if (
-                  getExpandedExpensePhoto(
-                  expenseLink
-                  );
-                  as photo
-                  ) {
-
-                  <button type="button" class="btn-outline purchase-order-expense__button" [disabled]="!canViewRelatedPhotos" (click)="
-                                openExpandedPhoto(
-                                  photo,
-                                  row
-                                )
-                              ">
-                    <mat-icon>
-                      visibility
-                    </mat-icon>
-
-                    <span>
-                      Ver imagen
-                    </span>
-                  </button>
-
-                  } @else {
-
-                  <button type="button" class="btn-outline purchase-order-expense__button" disabled>
-                    <mat-icon>
-                      image_not_supported
-                    </mat-icon>
-
-                    <span>
-                      Sin imagen
-                    </span>
-                  </button>
-
-                  }
-
-
-                  @if (
-                  getExpandedExpenseId(
-                  expenseLink
-                  )
-                  ) {
-
-                  <button type="button" class="btn-outline purchase-order-expense__button" [disabled]="!canOpenRelatedExpenses" (click)="
-                                openExpandedExpense(
-                                  expenseLink
-                                )
-                              ">
-                    <mat-icon>
-                      open_in_new
-                    </mat-icon>
-
-                    <span>
-                      Ver gasto
-                    </span>
-                  </button>
-
-                  }
-
-                </div>
-              </div>
-
-
-              <div class="purchase-order-expense__items-wrap">
-
-                <table class="purchase-order-expense__items">
-
-                  <thead>
-                    <tr>
-                      <th>
-                        Concepto
-                      </th>
-
-                      <th>
-                        Cantidad
-                      </th>
-
-                      <th>
-                        Unidad
-                      </th>
-
-                      <th class="is-amount">
-                        Monto relacionado
-                      </th>
-                    </tr>
-                  </thead>
-
-
-                  <tbody>
-
-                    @if (
-                    getExpandedExpenseLinkedItems(
-                    expenseLink
-                    ).length > 0
-                    ) {
-
-                    @for (
-                    item of
-                    getExpandedExpenseLinkedItems(
-                    expenseLink
-                    );
-                    track
-                    item.link_item_id ||
-                    item.expense_item_id ||
-                    item.id
-                    ) {
-
-                    <tr>
-
-                      <td>
-                        <strong>
-                          {{
-                          getExpandedExpenseItemConcept(
-                          item
-                          )
-                          }}
-                        </strong>
-                      </td>
-
-
-                      <td>
-                        {{
-                        getExpandedExpenseItemQuantity(
-                        item
-                        )
-                        }}
-                      </td>
-
-
-                      <td>
-                        {{
-                        getExpandedExpenseItemUnit(
-                        item
-                        )
-                        }}
-                      </td>
-
-
-                      <td class="is-amount">
-                        {{
-                        getExpandedExpenseItemAmount(
-                        item
-                        )
-                        | currency
-                        : 'MXN'
-                        : 'symbol-narrow'
-                        : '1.2-2'
-                        }}
-                      </td>
-
-                    </tr>
-
-                    }
-
-                    } @else {
-
-                    <tr>
-                      <td class="purchase-order-expense__items-empty" colspan="4">
-                        No hay partidas vinculadas
-                        para mostrar.
-                      </td>
-                    </tr>
-
-                    }
-
-                  </tbody>
-                </table>
-
-              </div>
-
-            </article>
-
             }
-
           </div>
+        </div>
+      </form>
+    </div>
 
-          } @else {
+    @if (purchaseOrdersTableData?.data) {
+      <div class="c-module-table purchase-orders-table">
+        <app-data-table
+          #ordersTable
+          [data]="purchaseOrdersTableData.data"
+          [columnsConfig]="columnsConfig"
+          [displayedColumns]="displayedColumns"
+          [extraActions]="extraActions"
+          [sorts]="sorts"
+          [actionPermissions]="{
+            showEdit: false,
+            showDelete: false
+          }"
+          [expandable]="true"
+          [expandedRowTemplate]="purchaseOrderDetailTemplate"
+          expandTooltip="Consultar gastos y partidas relacionadas"
+          (sortChange)="onSortChange($event)"
+          (action)="onTableAction($event)"
+          (rowExpansionChange)="onPurchaseOrderExpansionChange($event)">
+        </app-data-table>
 
-          <div class="purchase-order-expenses__empty">
+        <ng-template #purchaseOrderDetailTemplate let-row="row">
+          <div class="purchase-order-expanded">
+            @if (isExpandedOrderLoading(row.id)) {
+              <div class="purchase-order-expanded__loading" role="status">
+                <mat-icon>progress_activity</mat-icon>
+                <span>Cargando gastos y XML relacionados...</span>
+              </div>
+            } @else if (getExpandedOrderError(row.id); as error) {
+              <div class="purchase-order-expanded__error" role="alert">
+                <div>
+                  <mat-icon>error_outline</mat-icon>
+                  <span>{{ error }}</span>
+                </div>
+                <button type="button" class="btn-outline" (click)="loadExpandedOrderDetail(row, true)">
+                  Reintentar
+                </button>
+              </div>
+            } @else if (getExpandedOrderDetail(row.id); as detail) {
+              <section class="purchase-order-expenses">
+                <header class="purchase-order-expenses__header">
+                  <div class="purchase-order-expenses__title">
+                    <mat-icon>receipt_long</mat-icon>
+                    <strong>Gastos / XML relacionados</strong>
+                    <app-action-popover
+                      [infoTrigger]="true"
+                      kind="info"
+                      title="Importes de la relación"
+                      message="El total del gasto o XML puede ser diferente del importe vinculado con esta orden."
+                      [items]="['El desglose muestra únicamente las partidas vinculadas a esta O.C.', 'Consulta el gasto para revisar su información completa.']">
+                    </app-action-popover>
+                  </div>
+                  <span class="purchase-order-expenses__count">{{ getExpandedExpenses(detail).length }}</span>
+                </header>
 
-            <mat-icon>
-              receipt
-            </mat-icon>
+                @if (getExpandedExpenses(detail).length > 0) {
+                  <div class="purchase-order-expenses__list">
+                    @for (expenseLink of getExpandedExpenses(detail); track expenseLink.id) {
+                      <article class="purchase-order-expense">
+                        <div class="purchase-order-expense__summary">
+                          <div class="purchase-order-expense__actions">
+                            <span class="purchase-order-expense__type">{{ getExpandedExpenseTypeLabel(expenseLink) }}</span>
+                            <div class="purchase-order-expense__buttons">
+                              @if (canViewRelatedPhotos) {
+                                @if (getExpandedExpensePhoto(expenseLink); as photo) {
+                                  <button type="button" class="btn-outline purchase-order-expense__button"
+                                    (click)="openExpandedPhoto(photo, row)">
+                                    <mat-icon>visibility</mat-icon>
+                                    <span>Ver imagen</span>
+                                  </button>
+                                } @else if (ordersTable.showDisabledActions()) {
+                                  <app-action-popover kind="info" title="Sin imagen"
+                                    message="Este gasto no tiene un ticket con imagen relacionado.">
+                                    <span popover-trigger class="purchase-order-expense__disabled-trigger" tabindex="0"
+                                      aria-label="Este gasto no tiene imagen">
+                                      <button type="button" class="btn-outline purchase-order-expense__button" disabled>
+                                        <mat-icon>image_not_supported</mat-icon>
+                                        <span>Sin imagen</span>
+                                      </button>
+                                    </span>
+                                  </app-action-popover>
+                                }
+                              }
 
-            <div>
-              <strong>
-                Sin gastos relacionados
-              </strong>
+                              @if (getExpandedExpenseId(expenseLink) && canOpenRelatedExpenses) {
+                                <button type="button" class="btn-outline purchase-order-expense__button"
+                                  (click)="openExpandedExpense(expenseLink)">
+                                  <mat-icon>open_in_new</mat-icon>
+                                  <span>Ver gasto</span>
+                                </button>
+                              }
+                            </div>
+                          </div>
 
-              <span>
-                Esta O.C. todavía no tiene gastos o
-                XML vinculados.
-              </span>
-            </div>
+                          <!-- Reutiliza el resumen global de los modales de detalle, con grid local. -->
+                          <div class="c-modal-table__summary purchase-order-expense__metadata">
+                            <div class="c-modal-table__summary-item">
+                              <span class="c-modal-table__summary-label">Proveedor</span>
+                              <strong class="c-modal-table__summary-value">{{ getExpandedExpenseSupplierName(expenseLink) }}</strong>
+                            </div>
+                            <div class="c-modal-table__summary-item">
+                              <span class="c-modal-table__summary-label">Folio / factura</span>
+                              <strong class="c-modal-table__summary-value">{{ getExpandedExpenseFolio(expenseLink) }}</strong>
+                            </div>
+                            <div class="c-modal-table__summary-item">
+                              <span class="c-modal-table__summary-label">Total gasto / XML</span>
+                              <strong class="c-modal-table__summary-value">
+                                {{ getExpandedExpenseTotal(expenseLink) | currency : 'MXN' : 'symbol-narrow' : '1.2-2' }}
+                              </strong>
+                            </div>
+                            <div class="c-modal-table__summary-item c-modal-table__summary-item--soft">
+                              <span class="c-modal-table__summary-label">Monto relacionado</span>
+                              <strong class="c-modal-table__summary-value">
+                                {{ getExpandedExpenseLinkedTotal(expenseLink) | currency : 'MXN' : 'symbol-narrow' : '1.2-2' }}
+                              </strong>
+                            </div>
+                          </div>
+                        </div>
 
+                        <div class="purchase-order-expense__items-wrap">
+                          <table class="purchase-order-expense__items">
+                            <thead>
+                              <tr>
+                                <th>Concepto</th>
+                                <th>Cantidad</th>
+                                <th>Unidad</th>
+                                <th class="is-amount">Monto relacionado</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @if (getExpandedExpenseLinkedItems(expenseLink).length > 0) {
+                                @for (item of getExpandedExpenseLinkedItems(expenseLink);
+                                  track item.link_item_id || item.expense_item_id || item.id) {
+                                  <tr>
+                                    <td><strong>{{ getExpandedExpenseItemConcept(item) }}</strong></td>
+                                    <td>{{ getExpandedExpenseItemQuantity(item) }}</td>
+                                    <td>{{ getExpandedExpenseItemUnit(item) }}</td>
+                                    <td class="is-amount">
+                                      {{ getExpandedExpenseItemAmount(item) | currency : 'MXN' : 'symbol-narrow' : '1.2-2' }}
+                                    </td>
+                                  </tr>
+                                }
+                              } @else {
+                                <tr>
+                                  <td class="purchase-order-expense__items-empty" colspan="4">
+                                    No hay partidas vinculadas para mostrar.
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <div class="purchase-order-expenses__empty">
+                    <mat-icon>receipt</mat-icon>
+                    <div>
+                      <strong>Sin gastos relacionados</strong>
+                      <span>Esta O.C. todavía no tiene gastos o XML vinculados.</span>
+                    </div>
+                  </div>
+                }
+              </section>
+            }
           </div>
+        </ng-template>
 
-          }
-
-        </section>
-
-        }
-
+        <mat-paginator [length]="purchaseOrdersTableData.pagination.total" [pageSize]="filters.limit"
+          [pageIndex]="filters.page - 1" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPageChange($event)"
+          showFirstLastButtons>
+        </mat-paginator>
       </div>
-    </ng-template>
-
-
-    <mat-paginator [length]="purchaseOrdersTableData.pagination.total" [pageSize]="filters.limit"
-      [pageIndex]="filters.page - 1" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onPageChange($event)"
-      showFirstLastButtons>
-    </mat-paginator>
+    }
   </div>
-  }
-</div>
 
-
-<app-loading-overlay [visible]="loadingTable()" [fullscreen]="true" text="Cargando órdenes de compra...">
-</app-loading-overlay>
+  <app-loading-overlay [visible]="loadingTable()" [fullscreen]="true" text="Cargando órdenes de compra...">
+  </app-loading-overlay>
 }
