@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   inject,
   OnInit,
   signal,
@@ -15,6 +16,8 @@ import {
   Router,
 } from '@angular/router';
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PhotoWithoutCost } from './components/photo-without-cost/photo-without-cost';
 import { ProjectChangeRequests } from './components/project-change-requests/project-change-requests';
 import { ModalProjectChange, ProjectChangeModalData } from './components/modal-project-change/modal-project-change';
 
@@ -419,6 +422,7 @@ type PurchaseOrderTableExtraAction =
 
     ModuleHeader,
     ProjectChangeRequests,
+    PhotoWithoutCost,
     DataTable,
     ActionPopover,
     BtnsSection,
@@ -474,6 +478,7 @@ export class PurchaseOrders
 
   private readonly route =
     inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly workstationPrinterService =
     inject(WorkstationPrinterService);
@@ -630,6 +635,14 @@ export class PurchaseOrders
   // =========================================================
 
   readonly activeTab = signal('orders');
+  readonly ticketsVisited = signal(false);
+  readonly projectChangesVisited = signal(false);
+  private ordersNeedRefresh = false;
+  readonly ticketsHeaderConfig: ModuleHeaderConfig = {
+    showNew: true, newLabel: 'Subir ticket', newRoles: ['ORDENES_COMPRA_TICKETS_SUBIDOR'],
+    help: { title: 'Tickets por conciliar', message: 'Consulta comprobantes pendientes y vincúlalos con una O.C. autorizada.' },
+  };
+  get canReviewTickets(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'); }
   readonly pendingProjectChanges = signal(0);
   readonly projectChangeHeaderConfig: ModuleHeaderConfig = {};
   get canReviewProjectChanges(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_PROYECTO_AUTORIZADOR'); }
@@ -644,20 +657,37 @@ export class PurchaseOrders
       error: err => console.error('Error al consultar contador de cambios de proyecto:', err),
     });
   }
+  private resolveTab(tab: string | null): string {
+    if (tab === 'tickets' && this.canReviewTickets) return tab;
+    if (tab === 'project-changes' && this.canReviewProjectChanges) return tab;
+    return 'orders';
+  }
+
   onProjectTabChange(tab: string): void {
-    if (tab !== 'orders' && (tab !== 'project-changes' || !this.canReviewProjectChanges)) return;
+    if (this.resolveTab(tab) !== tab || tab === this.activeTab()) return;
+    void this.router.navigate([], {
+      relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge',
+      queryParams: { tab: tab === 'orders' ? null : tab },
+    });
+  }
+
+  onProjectRequestsChanged(): void {
+    this.ordersNeedRefresh = true;
+    this.refreshProjectChangeSummary();
+  }
+
+  private applyTab(tab: string): void {
     const changed = this.activeTab() !== tab;
     this.activeTab.set(tab);
-    if (changed) {
-      void this.router.navigate([], {
-        relativeTo: this.route, replaceUrl: true, queryParamsHandling: 'merge', queryParams: {
-          tab: tab === 'project-changes' ? tab : null,
-          pcPage: null, pcLimit: null, pcStatus: null, pcSearch: null, pcStartDate: null, pcEndDate: null,
-        }
-      });
-    }
+    if (tab === 'tickets') this.ticketsVisited.set(true);
+    if (tab === 'project-changes') this.projectChangesVisited.set(true);
+    if (!changed) return;
     this.refreshProjectChangeSummary();
-    if (tab === 'orders') { this.expandedOrderDetails.set({}); this.loadPurchaseOrders(); }
+    if (tab === 'orders' && this.ordersNeedRefresh) {
+      this.ordersNeedRefresh = false;
+      this.expandedOrderDetails.set({});
+      this.loadPurchaseOrders();
+    }
   }
   private openProjectChangeModal(row: entity.PurchaseOrderResponseDto): void {
     if (!this.canRequestProjectChanges || row.status === 'cancelled' || row.pending_project_change_request) return;
@@ -857,11 +887,13 @@ export class PurchaseOrders
   // =========================================================
 
   ngOnInit(): void {
-    if (this.canReviewProjectChanges && this.route.snapshot.queryParamMap.get('tab') === 'project-changes') {
-      this.activeTab.set('project-changes');
-    }
+    this.applyTab(this.resolveTab(this.route.snapshot.queryParamMap.get('tab')));
+    if (this.activeTab() === 'orders') this.refreshProjectChangeSummary();
     this.configureWorkstationPrinterFromUrl();
     this.restoreFiltersFromStorage();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.applyTab(this.resolveTab(params.get('tab')));
+    });
   }
 
 
@@ -1651,6 +1683,13 @@ export class PurchaseOrders
     switch (action) {
 
       case 'new':
+        if (this.activeTab() === 'tickets') {
+          if (!this.canReviewTickets || !this.permissionsService.hasRole('ORDENES_COMPRA_TICKETS_SUBIDOR')) return;
+          void this.router.navigate(['/ordenes-compra/subir-ticket-gasto'], {
+            state: { ticketReturnTarget: 'tickets-tab' },
+          });
+          break;
+        }
         if (!this.canOperateOrders) return;
 
         this.router.navigate([

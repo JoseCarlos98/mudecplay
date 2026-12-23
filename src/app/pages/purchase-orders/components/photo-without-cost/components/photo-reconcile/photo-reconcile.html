@@ -11,9 +11,9 @@
         <section class="c-form-section photo-reconcile-orders">
           <div class="c-form-section__header">
             <div>
-              <h3 class="c-form-section__title">Órdenes de compra disponibles</h3>
+              <h3 class="c-form-section__title">{{ orderContext ? 'Orden de compra seleccionada' : 'Órdenes de compra disponibles' }}</h3>
               <p class="c-form-section__desc">
-                Selecciona la O.C. autorizada que corresponde a esta foto.
+                {{ orderContext ? 'Verifica que el ticket corresponde a ' + orderContext.folio + ' y confirma la conciliación.' : 'Selecciona la O.C. autorizada que corresponde a este ticket.' }}
               </p>
             </div>
 
@@ -22,6 +22,7 @@
             </span>
           </div>
 
+          @if (!orderContext) {
           <form [formGroup]="formFilters">
             <div class="c-filters photo-reconcile-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5">
               <app-input-date
@@ -33,6 +34,7 @@
               <app-input-field
                 formControlName="search"
                 label="Buscar O.C."
+                placeholder="Folio, concepto o solicitante"
                 type="text"
                 [isFilter]="true">
               </app-input-field>
@@ -47,7 +49,7 @@
 
               <app-input-select
                 formControlName="ticket_filter"
-                label="Fotos"
+                label="Tickets"
                 [options]="ticketFilterOptions">
               </app-input-select>
 
@@ -58,7 +60,23 @@
               </app-btns-section>
             </div>
           </form>
+          }
 
+          @if (photoDetailError()) {
+            <div class="c-info-card" role="alert">
+              <div class="c-info-card__content">
+                <strong>{{ photoDetailError() }}</strong>
+                <button type="button" class="btn-outline" [disabled]="loadingPhotoDetail()" (click)="loadTicketPhotoDetail()">Actualizar ticket</button>
+              </div>
+            </div>
+          } @else if (ordersError()) {
+            <div class="c-info-card" role="alert">
+              <div class="c-info-card__content">
+                <strong>{{ ordersError() }}</strong>
+                <button type="button" class="btn-outline" (click)="loadAvailableOrders()">Reintentar</button>
+              </div>
+            </div>
+          }
           <div class="photo-reconcile-table">
             @if (loadingOrders()) {
               <app-loading-overlay
@@ -68,17 +86,17 @@
               </app-loading-overlay>
             }
 
-            @if (!loadingOrders() && orders.length === 0) {
+            @if (!loadingPhotoDetail() && !loadingOrders() && !photoDetailError() && !ordersError() && orders.length === 0) {
               <div class="photo-reconcile-empty">
                 <mat-icon>assignment_late</mat-icon>
                 <strong>No hay O.C. disponibles</strong>
                 <p>
-                  No se encontraron órdenes autorizadas para conciliar con esta foto.
+                  {{ orderContext ? 'La O.C. indicada no está disponible para conciliar. Puede que ya no esté autorizada o que su pago esté completo.' : 'No se encontraron órdenes disponibles. Revisa el proyecto, las fechas o el filtro de tickets.' }}
                 </p>
               </div>
             }
 
-            @if (!loadingOrders() && orders.length > 0) {
+            @if (!loadingPhotoDetail() && !loadingOrders() && !photoDetailError() && !ordersError() && orders.length > 0) {
               <div class="photo-reconcile-table__content">
                 <app-data-table
                   class="photo-reconcile-table__data"
@@ -93,6 +111,7 @@
                   (action)="onTableAction($event)">
                 </app-data-table>
 
+                @if (!orderContext) {
                 <mat-paginator
                   [length]="ordersTableData.total"
                   [pageSize]="filters.limit"
@@ -101,6 +120,7 @@
                   (page)="onPageChange($event)"
                   showFirstLastButtons>
                 </mat-paginator>
+                }
               </div>
             }
           </div>
@@ -135,18 +155,32 @@
 
                 <span class="c-info-card__item">
                   Importe:
-                  <strong>{{ selectedOrder.requested_amount | currency:'$ ':'symbol':'1.2-2' }}</strong>
+                  <strong>{{ selectedOrder.requested_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
                 </span>
               </div>
             </div>
           </section>
+        }
+        @if (projectWillChange) {
+          <div class="c-info-card" role="alert">
+            <div class="c-info-card__icon"><mat-icon>warning_amber</mat-icon></div>
+            <div class="c-info-card__content">
+              <strong>Los proyectos son diferentes.</strong>
+              <p>Al confirmar, el ticket quedará asignado al proyecto de la O.C. ({{ selectedOrder?.project_name }}).</p>
+            </div>
+          </div>
+        }
+        @if (saveError()) {
+          <div class="c-info-card" role="alert">
+            <div class="c-info-card__content"><strong>{{ saveError() }}</strong></div>
+          </div>
         }
       </div>
 
       <aside class="c-form-aside c-form-aside--sticky photo-reconcile-aside">
         <div class="c-form-section__header photo-reconcile-photo-header">
           <div>
-            <h3 class="c-form-section__title">Foto del gasto</h3>
+            <h3 class="c-form-section__title">Ticket del gasto</h3>
             <p class="c-form-section__desc">
               Revisa el ticket antes de relacionarlo con una O.C.
             </p>
@@ -154,7 +188,7 @@
         </div>
 
         <div class="photo-reconcile-preview">
-          @if (loadingPhoto()) {
+          @if (loadingPhotoDetail() || loadingPhoto()) {
             <app-loading-overlay
               [visible]="true"
               [fullscreen]="false"
@@ -162,11 +196,10 @@
             </app-loading-overlay>
           }
 
-          @if (!loadingPhoto() && photoUrl && !imageError) {
+          @if (!loadingPhotoDetail() && !loadingPhoto() && photoUrl && !imageError) {
             <button
               type="button"
               class="photo-reconcile-preview__button"
-              title="Ampliar imagen"
               aria-label="Ampliar imagen"
               (click)="openPhotoModal()">
               <img
@@ -182,11 +215,14 @@
             </button>
           }
 
-          @if (!loadingPhoto() && (!photoUrl || imageError || errorMessage)) {
+          @if (!loadingPhotoDetail() && !loadingPhoto() && (!photoUrl || imageError || errorMessage)) {
             <div class="photo-reconcile-preview__empty">
               <mat-icon>broken_image</mat-icon>
               <strong>No se pudo mostrar la foto</strong>
               <p>{{ errorMessage || 'La foto no está disponible.' }}</p>
+              @if (data) {
+                <button type="button" class="btn-outline" (click)="loadPhotoUrl()">Reintentar imagen</button>
+              }
             </div>
           }
         </div>
@@ -226,7 +262,8 @@
   </div>
 
   <app-btns-section
-    type="save"
+    type="save" saveLabel="Conciliar ticket"
+    [cancelDisabled]="saving()"
     [saveDisabled]="!canReconcile"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>

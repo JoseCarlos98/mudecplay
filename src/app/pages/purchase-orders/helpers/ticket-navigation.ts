@@ -1,0 +1,56 @@
+import { Catalog } from '../../../shared/interfaces/general-interfaces';
+import { RoleCode } from '../../../auth/interfaces/auth.interface';
+
+export const ORDER_DETAIL_ROLES: RoleCode[] = [
+  'ORDENES_COMPRA_EDITOR',
+  'ORDENES_COMPRA_PROYECTO_EDITOR',
+  'ORDENES_COMPRA_PROYECTO_AUTORIZADOR',
+];
+
+export type TicketReturnTarget = 'tickets-list' | 'tickets-tab' | 'order-detail';
+
+export interface TicketOrderContext {
+  orderId: number;
+  folio: string;
+  project: Catalog | null;
+}
+
+export interface TicketNavigationState {
+  ticketOrderContext?: TicketOrderContext | null;
+  ticketReturnTarget?: TicketReturnTarget;
+}
+
+export function validTicketId(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && !/^\d+$/.test(value)) return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/** El estado de navegación orienta la interfaz, nunca sustituye la validación del backend. */
+export function readTicketNavigationState(value: unknown): TicketNavigationState {
+  if (!value || typeof value !== 'object') return {};
+  const state = value as TicketNavigationState;
+  const order = state.ticketOrderContext;
+  const orderId = validTicketId(order?.orderId);
+  const projectId = validTicketId(order?.project?.id);
+  const target = state.ticketReturnTarget;
+  return {
+    ticketOrderContext: orderId
+      ? {
+        orderId,
+        folio: typeof order?.folio === 'string' ? order.folio : 'O.C. #' + orderId,
+        project: projectId ? {
+          id: projectId,
+          name: typeof order?.project?.name === 'string' ? order.project.name : 'Proyecto #' + projectId,
+        } : null,
+      } : null,
+    ticketReturnTarget: target === 'tickets-list' || target === 'tickets-tab' || target === 'order-detail' ? target : undefined,
+  };
+}
+
+export function ticketErrorMessage(error: any, fallback: string): string {
+  const message = error?.error?.message;
+  return Array.isArray(message) ? message.join(' · ') || fallback
+    : typeof message === 'string' && message.trim() ? message : fallback;
+}

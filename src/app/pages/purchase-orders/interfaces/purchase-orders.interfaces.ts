@@ -375,6 +375,8 @@ export interface AvailableForReconciliationResponse {
 }
 
 export interface PurchaseOrderFilters {
+  /** Identidad exacta, utilizada únicamente por conciliación. */
+  purchase_order_id?: number | null;
   page: number;
   limit: number;
 

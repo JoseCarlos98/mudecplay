@@ -153,6 +153,12 @@ export class PurchaseOrdersService {
       .set('page', filters.page)
       .set('limit', filters.limit);
 
+    if (filters.purchase_order_id !== null && filters.purchase_order_id !== undefined) {
+      params = params.set('purchase_order_id', filters.purchase_order_id);
+    }
+    if (filters.startDate) params = params.set('startDate', filters.startDate);
+    if (filters.endDate) params = params.set('endDate', filters.endDate);
+
     if (filters.project_id) {
       params = params.set(
         'project_id',

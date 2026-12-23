@@ -1,13 +1,15 @@
-import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
+import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { catchError, finalize, switchMap, throwError } from 'rxjs';
+import { finalize, switchMap } from 'rxjs';
 
 import { Autocomplete } from '../../../../shared/ui/autocomplete/autocomplete';
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
 import { PurchaseOrdersService } from '../../services/purchase-orders.service';
+import { PermissionsService } from '../../../../auth/services/permissions.service';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, TicketReturnTarget, readTicketNavigationState, ticketErrorMessage, validTicketId } from '../../helpers/ticket-navigation';
 import { BtnsSection, ModuleFooterAction } from '../../../../shared/ui/btns-section/btns-section';
 
 interface TicketFilePreview {
@@ -29,9 +31,14 @@ interface TicketFilePreview {
   templateUrl: './uploa-ticket.html',
   styleUrl: './uploa-ticket.scss',
 })
-export class UploaTicket {
+export class UploaTicket implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly permissions = inject(PermissionsService);
+  orderContext: TicketOrderContext | null = null;
+  returnTarget?: TicketReturnTarget;
+  successMessage: string | null = null;
   private readonly purchaseOrdersService = inject(PurchaseOrdersService);
 
   readonly maxFileSizeMb = 10;
@@ -50,8 +57,25 @@ export class UploaTicket {
   saving = false;
   errorMessage: string | null = null;
 
+  ngOnInit(): void {
+    const state = readTicketNavigationState(this.router.getCurrentNavigation()?.extras.state ?? this.location.getState());
+    if (this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+      this.orderContext = state.ticketOrderContext ?? null;
+    }
+    const canReview = this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR');
+    if (state.ticketReturnTarget === 'order-detail' && this.orderContext) {
+      this.returnTarget = 'order-detail';
+    } else if (canReview && (state.ticketReturnTarget === 'tickets-list' || state.ticketReturnTarget === 'tickets-tab')) {
+      this.returnTarget = state.ticketReturnTarget;
+    }
+    if (this.orderContext?.project) {
+      this.form.patchValue({ project_id: this.orderContext.project });
+    }
+  }
+
   get canSave(): boolean {
-    return this.form.valid && !!this.selectedFile && !this.saving;
+    return this.form.valid && !!this.getCatalogId(this.form.getRawValue().project_id) &&
+      !!this.selectedFile && !this.saving;
   }
 
   onDragOver(event: DragEvent): void {
@@ -102,25 +126,44 @@ export class UploaTicket {
   }
 
   removeFile(): void {
+    if (this.saving) return;
     this.selectedFile = null;
     this.filePreview = null;
     this.errorMessage = null;
   }
 
   cancel(): void {
-    this.form.reset({
-      project_id: null,
-    });
-
+    if (this.saving) return;
+    if (this.returnTarget) {
+      this.goBack();
+      return;
+    }
+    this.form.reset({ project_id: null });
     this.removeFile();
+    this.successMessage = null;
   }
 
   goBack(): void {
-    this.router.navigateByUrl('/ordenes-compra');
+    if (this.saving) return;
+    if (this.returnTarget === 'order-detail' && this.orderContext && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+      void this.router.navigate(['/ordenes-compra/detalle', this.orderContext.orderId], {
+        replaceUrl: true, state: { purchaseOrderDetailWithoutHistory: true },
+      });
+    } else if (this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR')) {
+      if (this.returnTarget === 'tickets-tab' && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+        void this.router.navigate(['/ordenes-compra'], { queryParams: { tab: 'tickets' }, replaceUrl: true });
+      } else {
+        void this.router.navigate(['/ordenes-compra/fotos-sin-gasto'], {
+          replaceUrl: true, state: { ticketOrderContext: this.orderContext },
+        });
+      }
+    }
   }
 
   save(): void {
+    if (this.saving) return;
     this.errorMessage = null;
+    this.successMessage = null;
 
     if (!this.canSave) {
       this.form.markAllAsTouched();
@@ -173,35 +216,41 @@ export class UploaTicket {
               ),
             ),
         ),
-        catchError((err) => {
-          console.error('Error al subir ticket:', err);
-
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudo subir el ticket. Intenta nuevamente.';
-
-          return throwError(() => err);
-        }),
         finalize(() => {
           this.saving = false;
         }),
       )
       .subscribe({
-        next: () => {
-          this.form.reset({
-            project_id: null,
-          });
+        next: (response) => {
+          if (!response.success) {
+            this.errorMessage = response.message || 'No se pudo confirmar la carga del ticket.';
+            return;
+          }
+          const photoId = validTicketId(response.data?.id);
+          this.form.reset({ project_id: this.orderContext?.project ?? null });
+          this.selectedFile = null;
+          this.filePreview = null;
+          this.successMessage = 'Ticket cargado correctamente. Queda pendiente de conciliación; todavía no se ha registrado un gasto.';
 
-          this.removeFile();
-
-          // Después podemos cambiar esto por snackbar o redirección.
-          console.log('Ticket subido correctamente.');
+          // La carga siempre permanece independiente: solo abre la revisión, nunca concilia automáticamente.
+          if (photoId && this.returnTarget && this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR')) {
+            void this.router.navigate(['/ordenes-compra/fotos-sin-gasto', photoId, 'conciliar'], {
+              replaceUrl: true,
+              state: { ticketOrderContext: this.orderContext, ticketReturnTarget: this.returnTarget },
+            });
+          }
+        },
+        error: (err) => {
+          console.error('Error al subir ticket:', err);
+          this.errorMessage = ticketErrorMessage(err, 'No se pudo subir el ticket. Intenta nuevamente.');
         },
       });
   }
 
   private setFile(file: File): void {
+    if (this.saving) return;
     this.errorMessage = null;
+    this.successMessage = null;
 
     if (!this.isValidImage(file)) {
       this.selectedFile = null;
@@ -229,6 +278,7 @@ export class UploaTicket {
     const reader = new FileReader();
 
     reader.onload = () => {
+      if (this.selectedFile !== file || !this.filePreview) return;
       this.filePreview = {
         ...this.filePreview!,
         previewUrl: String(reader.result),
@@ -280,21 +330,6 @@ export class UploaTicket {
   }
 
   private getCatalogId(value: Catalog | number | string | null): number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
-    if (typeof value === 'number') {
-      return Number.isFinite(value) ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : null;
-    }
-
-    const parsed = Number(value.id);
-
-    return Number.isFinite(parsed) ? parsed : null;
+    return validTicketId(value && typeof value === 'object' ? value.id : value);
   }
 }

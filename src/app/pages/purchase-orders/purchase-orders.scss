@@ -9,9 +9,16 @@
 }
 
 :host > .c-table-page,
+:host > app-photo-without-cost,
 :host > app-project-change-requests {
   flex: 1 1 0;
   height: auto;
+}
+
+:host > .c-table-page[hidden],
+:host > app-photo-without-cost[hidden],
+:host > app-project-change-requests[hidden] {
+  display: none !important;
 }
 
 // No sobrescribir el min-height opt-in de c-table-page.

@@ -1,0 +1,11 @@
+/* El contenedor embebido mantiene el layout global y permite el scroll de DataTable. */
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+:host > .c-table-page {
+  flex: 1 1 0;
+  min-width: 0;
+}

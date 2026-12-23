@@ -27,6 +27,8 @@ import { PermissionsService } from '../../../../auth/services/permissions.servic
 import { ActionPopover } from '../../../../shared/ui/data-table/components/action-popover/action-popover';
 import { ModalAuthorizePurchaseOrder } from '../modal-authorize-purchase-order/modal-authorize-purchase-order';
 
+import { TicketOrderContext, readTicketNavigationState } from '../../helpers/ticket-navigation';
+
 type DetailStatusVariant =
   | 'success'
   | 'warning'
@@ -531,7 +533,7 @@ export class PurchaseOrderDetails implements OnInit {
       return {
         title: 'Pendiente de comprobante',
         message: upload || find
-          ? 'Sube el ticket indicando el proyecto en el formulario o busca uno ya cargado. Después deberá conciliarse con esta O.C.; subirlo no lo vincula automáticamente.'
+          ? 'Sube un ticket o busca uno del proyecto. Confirma la conciliación para vincularlo con esta O.C.; la carga por sí sola no lo relaciona.'
           : 'Se necesita cargar y conciliar un comprobante. Estas operaciones corresponden a usuarios con permisos de tickets.',
         icon: 'photo_camera', variant: 'info', action: upload ?? find,
         secondaryAction: upload ? find : undefined,
@@ -576,8 +578,16 @@ export class PurchaseOrderDetails implements OnInit {
     const photo = this.photos.find(item => item.id === action.photoId);
     switch (action.type) {
       case 'authorize': this.authorizeFromDetail(); break;
-      case 'upload': void this.router.navigateByUrl('/ordenes-compra/subir-ticket-gasto'); break;
-      case 'findTickets': void this.router.navigateByUrl('/ordenes-compra/fotos-sin-gasto'); break;
+      case 'upload':
+        void this.router.navigate(['/ordenes-compra/subir-ticket-gasto'], {
+          state: { ticketOrderContext: this.getTicketOrderContext(), ticketReturnTarget: 'order-detail' },
+        });
+        break;
+      case 'findTickets':
+        void this.router.navigate(['/ordenes-compra/fotos-sin-gasto'], {
+          state: { ticketOrderContext: this.getTicketOrderContext(), ticketReturnTarget: 'order-detail' },
+        });
+        break;
       case 'reconcile': if (photo) this.goToReconcileTicket(photo); break;
       case 'registerDirect': if (photo) this.goToRegisterExpense(photo); break;
       case 'relateXml': if (photo) this.goToRegisterDirectXmlExpense(photo); break;
@@ -595,9 +605,16 @@ export class PurchaseOrderDetails implements OnInit {
     }
   }
 
+  private getTicketOrderContext(): TicketOrderContext | null {
+    if (!this.order.id || this.detailResponse?.id !== this.order.id) return null;
+    return { orderId: this.order.id, folio: this.order.folio, project: this.detailResponse.project };
+  }
+
   goToReconcileTicket(photo: PurchaseOrderPhoto): void {
     if (!this.canReconcilePendingTicket(photo)) return;
-    void this.router.navigateByUrl(`/ordenes-compra/fotos-sin-gasto/${photo.id}/conciliar`);
+    void this.router.navigate(['/ordenes-compra/fotos-sin-gasto', photo.id, 'conciliar'], {
+      state: { ticketOrderContext: this.getTicketOrderContext(), ticketReturnTarget: 'order-detail' },
+    });
   }
 
   private authorizeFromDetail(): void {
@@ -1043,6 +1060,16 @@ export class PurchaseOrderDetails implements OnInit {
     const state = this.location.getState() as {
       purchaseOrderDetailWithoutHistory?: boolean;
     } | null;
+
+    const ticketReturn = readTicketNavigationState(state).ticketReturnTarget;
+    if (this.canOperatePhotos && (ticketReturn === 'tickets-tab' || ticketReturn === 'tickets-list')) {
+      if (ticketReturn === 'tickets-tab') {
+        void this.router.navigate(['/ordenes-compra'], { queryParams: { tab: 'tickets' }, replaceUrl: true });
+      } else {
+        void this.router.navigateByUrl('/ordenes-compra/fotos-sin-gasto', { replaceUrl: true });
+      }
+      return;
+    }
 
     // Respaldo para un gasto abierto por URL, sin un detalle previo en el historial.
     if (state?.purchaseOrderDetailWithoutHistory === true) {

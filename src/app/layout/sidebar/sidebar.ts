@@ -221,13 +221,13 @@ export class Sidebar {
           roles: ['ORDENES_COMPRA_EDITOR'],
         },
         {
-          name: 'Subir Ticket de gasto',
+          name: 'Subir ticket',
           icon: 'image_search',
           route: '/ordenes-compra/subir-ticket-gasto',
           roles: ['ORDENES_COMPRA_TICKETS_SUBIDOR'],
         },
         {
-          name: 'Fotos sin gasto',
+          name: 'Tickets por conciliar',
           icon: 'image_search',
           route: '/ordenes-compra/fotos-sin-gasto',
           roles: ['ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'],
