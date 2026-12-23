@@ -29,6 +29,10 @@ export interface ModuleHeaderConfig {
   modal?: boolean;
   formFull?: boolean;
 
+  /** Regreso contextual opcional, sin cambiar la tipografía normal del módulo. */
+  showBack?: boolean;
+  backLabel?: string;
+
   showNew?: boolean;
   /** Etiqueta opcional para precisar qué se crea; por defecto "Nuevo". */
   newLabel?: string;

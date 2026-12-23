@@ -1429,6 +1429,7 @@ export type TreasuryPendingPurchaseOrderPaymentStatus =
   | 'paid'
   | 'no_amount';
 export interface TreasuryPendingPurchaseOrderFilters {
+  purchase_order_id?: number | null;
   supplier_id?: number | null;
   supplier_ids?: number[];
   project_id?: number | null;

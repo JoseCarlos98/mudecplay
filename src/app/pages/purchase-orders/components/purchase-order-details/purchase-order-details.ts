@@ -585,7 +585,12 @@ export class PurchaseOrderDetails implements OnInit {
       case 'relateWarehouseXml': if (photo) this.goToRegisterWarehouseXmlExpense(photo); break;
       case 'reviewTickets': ticketsSection.scrollIntoView({ block: 'start' }); break;
       case 'reviewExpenses': expensesSection.scrollIntoView({ block: 'start' }); break;
-      case 'treasury': void this.router.navigateByUrl('/tesoreria/cuentas-por-pagar'); break;
+      case 'treasury':
+        void this.router.navigate(['/tesoreria/cuentas-por-pagar'], {
+          queryParams: { purchaseOrderId: this.order.id },
+          state: { returnPurchaseOrderDetailId: this.order.id },
+        });
+        break;
       case 'close': this.closePurchaseOrder(); break;
     }
   }

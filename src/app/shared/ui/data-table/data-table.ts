@@ -216,6 +216,10 @@ export class DataTable<T>
   expandable =
     false;
 
+  /** Expansión inicial opcional de una fila visible. No selecciona ni emite acciones. */
+  @Input()
+  initialExpandedRowKey: DataTableRowKey | null = null;
+
   /**
    * Plantilla enviada desde
    * el componente padre.
@@ -378,6 +382,15 @@ export class DataTable<T>
     ) {
       this.expandedRowKey =
         null;
+    } else if (
+      changes['initialExpandedRowKey'] &&
+      this.initialExpandedRowKey !== null &&
+      this.dataSource.data.some((row) =>
+        this.getRowKey(row) === this.initialExpandedRowKey && this.canExpandRow(row),
+      )
+    ) {
+      // Solo al suministrar la clave; los clics posteriores siguen controlando la expansión.
+      this.expandedRowKey = this.initialExpandedRowKey;
     }
   }
 

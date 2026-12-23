@@ -31,7 +31,11 @@
 
   <header class="treasury-pending-purchase-orders__header">
     <div>
-      <h2>Órdenes de compra pendientes</h2>
+      @if (contextOrderId(); as orderId) {
+        <h2>O.C. {{ contextOrderFolio() || ('#' + orderId) }}</h2>
+      } @else {
+        <h2>Órdenes de compra pendientes</h2>
+      }
       <p>Selecciona una O.C. completa o sus conceptos para conciliarlos con banco o prepararlos para efectivo.</p>
     </div>
     <div class="treasury-pending-purchase-orders__balance">
@@ -50,6 +54,7 @@
   }
 
   <!-- Componentes reutilizables: mismo patrón de Cuentas por Pagar original. -->
+  @if (contextOrderId() === null) {
   <form [formGroup]="filterForm">
     <div class="c-filters treasury-pending-purchase-orders__filters">
       <app-input-date formControlName="dateRange" label="Fecha del gasto" mode="range">
@@ -71,11 +76,17 @@
       </app-btns-section>
     </div>
   </form>
+  }
   @if (filterError(); as error) {
   <p class="treasury-pending-purchase-orders__validation" role="alert">{{ error }}</p>
   }
 
-  <div class="treasury-pending-purchase-orders__quick-actions">
+  <div class="treasury-pending-purchase-orders__quick-actions treasury-pending-purchase-orders__cash-actions">
+    @if (contextOrderId() !== null) {
+      <button type="button" class="treasury-pending-purchase-orders__action" (click)="leaveOrderContext()">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon> Volver al listado
+      </button>
+    }
     <button type="button"
       class="treasury-pending-purchase-orders__action treasury-pending-purchase-orders__action--cash-page"
       [disabled]="loading() || tableData().data.length === 0" (click)="selectPageForCash()">
@@ -95,7 +106,11 @@
       
     </div>
     } @else if (tableData().data.length === 0) {
-    <p class="treasury-pending-purchase-orders__message">No hay órdenes de compra que coincidan con los filtros.</p>
+    <p class="treasury-pending-purchase-orders__message">
+      {{ contextOrderId() !== null
+        ? 'Esta orden no tiene conceptos pendientes o no está disponible para pago.'
+        : 'No hay órdenes de compra que coincidan con los filtros.' }}
+    </p>
     } @else {
       <ng-template #bankCheckCell let-order>
         <div class="treasury-pending-purchase-orders__check-cell">
@@ -200,6 +215,7 @@
         [sorts]="filters().sorts ?? []"
         [expandable]="true"
         [rowKeyResolver]="orderRowKey"
+        [initialExpandedRowKey]="contextOrderId()"
         [expandedRowTemplate]="orderDetails"
         [cellTemplates]="{
           bank_check: bankCheckCell,

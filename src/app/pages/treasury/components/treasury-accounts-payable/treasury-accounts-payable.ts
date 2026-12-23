@@ -1,7 +1,10 @@
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   Component,
+  DestroyRef,
   OnInit,
   ViewChild,
   computed,
@@ -804,6 +807,10 @@ export class TreasuryAccountsPayable
   // =========================================================
 
   private readonly dialogService = inject(DialogService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly location = inject(Location);
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly permissionsService =
     inject(PermissionsService);
@@ -839,7 +846,23 @@ export class TreasuryAccountsPayable
   // UI
   // =========================================================
 
-  readonly headerConfig = HEADER_CONFIG;
+  // Solo las entradas desde el detalle de O.C. incluyen este contexto de regreso.
+  private readonly returnPurchaseOrderId = signal<number | null>(null);
+
+  private readonly canReturnToPurchaseOrder = computed(() =>
+    this.returnPurchaseOrderId() !== null &&
+    this.permissionsService.hasAnyRole([
+      'ORDENES_COMPRA_EDITOR',
+      'ORDENES_COMPRA_PROYECTO_EDITOR',
+      'ORDENES_COMPRA_PROYECTO_AUTORIZADOR',
+    ]),
+  );
+
+  readonly headerConfig = computed<ModuleHeaderConfig>(() =>
+    this.canReturnToPurchaseOrder()
+      ? { ...HEADER_CONFIG, showBack: true, backLabel: 'Volver al detalle de la O.C.' }
+      : HEADER_CONFIG,
+  );
 
   readonly activeTab =
     signal<AccountsPayableTab>('pending');
@@ -1720,12 +1743,39 @@ export class TreasuryAccountsPayable
   // =========================================================
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((params) => {
+      const rawId = params.get('purchaseOrderId');
+      const id = Number(rawId);
+      const state = (
+        this.router.getCurrentNavigation()?.extras.state ?? this.location.getState()
+      ) as { returnPurchaseOrderDetailId?: unknown } | null;
+
+      // Una URL consultada por sí sola puede filtrar una O.C., pero no habilita el regreso.
+      this.returnPurchaseOrderId.set(
+        rawId && /^\d+$/.test(rawId) && Number.isSafeInteger(id) && id > 0 &&
+        state?.returnPurchaseOrderDetailId === id ? id : null,
+      );
+    });
+
     this.restoreFiltersFromStorage();
     this.loadCatalogs();
 
     this.loadAvailableOutflows();
     this.loadPendingExpenseItems();
     this.loadHistoricalPayments();
+  }
+
+  onHeaderAction(action: string): void {
+    const id = this.returnPurchaseOrderId();
+    if (action !== 'back' || id === null || !this.canReturnToPurchaseOrder()) return;
+
+    // Cargar el detalle exacto; su flecha interna vuelve al listado y no a Tesorería.
+    void this.router.navigate(['/ordenes-compra/detalle', id], {
+      replaceUrl: true,
+      state: { purchaseOrderDetailWithoutHistory: true },
+    });
   }
 
   // =========================================================

@@ -4,6 +4,19 @@
       <button class="go-back" mat-icon-button (click)="emit('back')">
         <mat-icon>arrow_back</mat-icon>
       </button>
+    } @else if (config.showBack) {
+      <app-action-popover #backHelp kind="info" [title]="config.backLabel || 'Regresar'">
+        <button
+          type="button"
+          class="go-back"
+          mat-icon-button
+          popover-trigger
+          [attr.aria-label]="config.backLabel || 'Regresar'"
+          (click)="$event.stopPropagation(); backHelp.closeNow(); emit('back')"
+          (keydown.escape)="$event.stopPropagation(); backHelp.closeNow()">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+        </button>
+      </app-action-popover>
     }
 
     <h2 class="color-secundary" [ngClass]="{ 'modal-text-format': config.modal || config.formFull }">
