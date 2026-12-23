@@ -160,12 +160,7 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
 
 .purchase-order-info-summary {
   display: grid;
-  grid-template-columns:
-    minmax(180px, 0.9fr)
-    minmax(180px, 0.9fr)
-    minmax(220px, 1.15fr)
-    minmax(190px, 0.95fr)
-    minmax(200px, 0.95fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin: 0 0 12px;
 
@@ -197,11 +192,6 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
 
     mat-icon {
       @include icon-size(18px);
-    }
-
-    &--folio {
-      background: $blue-soft;
-      color: #1164a3;
     }
 
     &--success {
@@ -248,7 +238,7 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
 .purchase-order-payment-overview {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(150px, 0.8fr) repeat(3, minmax(170px, 0.95fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   margin: 0 0 10px;
   padding: 0;
@@ -262,10 +252,7 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
     0 10px 24px rgba(15, 23, 42, 0.035);
 
   &--with-difference {
-    grid-template-columns:
-      minmax(150px, 0.8fr)
-      repeat(3, minmax(170px, 0.95fr))
-      minmax(230px, 1.05fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   &__item {
@@ -362,7 +349,7 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
 
 .purchase-order-info-panels {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 0.95fr) minmax(330px, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -1074,19 +1061,6 @@ $chip-variants: (
 }
 
 @media screen and (max-width: 1400px) {
-  .purchase-order-info-summary {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .purchase-order-info-panels {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .purchase-order-info-panel--text {
-    grid-column: 1 / -1;
-  }
-
-  .purchase-order-payment-overview,
   .purchase-order-payment-overview--with-difference {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -1135,10 +1109,6 @@ $chip-variants: (
 
   .purchase-order-info-panels {
     grid-template-columns: 1fr;
-  }
-
-  .purchase-order-info-panel--text {
-    grid-column: auto;
   }
 
   .purchase-order-payment-overview,
@@ -1250,3 +1220,108 @@ $chip-variants: (
 .project-change-pending { display: flex; align-items: flex-start; gap: .5rem; margin: .75rem; padding: .65rem; border: 1px solid #f2d39a; border-radius: .65rem; background: #fffaeb; color: #854a0e; font-size: .8rem; }
 .project-change-pending mat-icon { flex: 0 0 auto; }
 .project-change-pending div { display: grid; gap: .2rem; overflow-wrap: anywhere; min-width: 0; }
+
+
+/* Identidad compacta: folio, proyecto, destino y factura encima de los importes. */
+.purchase-order-detail-card__header--compact {
+  flex-wrap: wrap;
+}
+.purchase-order-detail-card__title-wrap {
+  min-width: 0;
+  > div { min-width: 0; }
+}
+.purchase-order-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 5px;
+  font-size: 12px;
+  color: $text-dark;
+  overflow-wrap: anywhere;
+}
+.purchase-order-action-with-help,
+.purchase-order-label-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.purchase-order-info-summary__content,
+.purchase-order-payment-overview__item > div {
+  min-width: 0;
+}
+.purchase-order-info-summary__content .purchase-order-detail-chip {
+  white-space: normal;
+  text-align: left;
+}
+.purchase-order-detail-card--main .project-change-pending {
+  margin: 0 0 10px;
+}
+
+/* Siguiente paso: destacado contextual, no un nuevo estado de negocio.
+   Usa las variantes visuales y los botones globales ya utilizados en el ERP. */
+.purchase-order-next-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  @include card-border(12px, rgba(39, 170, 225, .25), #f2f9fd);
+
+  &__icon {
+    @include rounded-icon(36px);
+    mat-icon { @include icon-size(20px); }
+  }
+  &__text {
+    display: grid;
+    gap: 4px;
+    flex: 1 1 0;
+    min-width: 0;
+    > span { @include text-label(11px, 700, $primary); }
+    > strong { color: $secondary; font-size: 15px; font-weight: 800; }
+    > p { margin: 0; color: $text-dark; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+  }
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    flex: 0 0 auto;
+    max-width: 48%;
+    &:empty { display: none; }
+  }
+  &--warning {
+    background: $warning-soft;
+    border-color: rgba(245, 158, 11, .32);
+    .purchase-order-next-step__icon { background: #fff1d6; color: #b45309; }
+    .purchase-order-next-step__text > span { color: #8a5a13; }
+  }
+  &--success {
+    background: #f2faf5;
+    border-color: rgba(40, 115, 72, .22);
+    .purchase-order-next-step__icon { background: $success-soft; color: #287348; }
+    .purchase-order-next-step__text > span { color: #287348; }
+  }
+  &--neutral {
+    background: #f8fafc;
+    border-color: $border;
+    .purchase-order-next-step__icon { background: $neutral-soft; color: $text; }
+    .purchase-order-next-step__text > span { color: $text; }
+  }
+}
+.purchase-order-detail-loading { margin: 12px 16px; }
+.purchase-order-detail-split > article { scroll-margin-top: 16px; }
+
+@media screen and (max-width: 875px) {
+  .purchase-order-next-step {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    &__actions { flex: 1 1 100%; max-width: 100%; }
+  }
+}
+@media screen and (max-width: 640px) {
+  .purchase-order-next-step__actions {
+    justify-content: stretch;
+    > button { flex: 1 1 auto; }
+  }
+}

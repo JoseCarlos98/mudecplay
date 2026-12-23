@@ -24,7 +24,8 @@ import { DialogService } from '../../../../shared/services/dialog.service';
 import { ModalSeePhoto } from '../photo-without-cost/components/modal-see-photo/modal-see-photo';
 import { PendingTicketPhotoRow, ProjectChangeRequest } from '../../interfaces/purchase-orders.interfaces';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActionPopover } from '../../../../shared/ui/data-table/components/action-popover/action-popover';
+import { ModalAuthorizePurchaseOrder } from '../modal-authorize-purchase-order/modal-authorize-purchase-order';
 
 type DetailStatusVariant =
   | 'success'
@@ -33,6 +34,27 @@ type DetailStatusVariant =
   | 'info'
   | 'neutral'
   | 'primary';
+
+// Presentación del siguiente paso. No representa un nuevo estado de la O.C.
+type NextStepActionType =
+  | 'authorize' | 'upload' | 'findTickets' | 'reconcile'
+  | 'registerDirect' | 'relateXml' | 'registerWarehouse' | 'relateWarehouseXml'
+  | 'reviewTickets' | 'reviewExpenses' | 'treasury' | 'close';
+
+interface NextStepAction {
+  type: NextStepActionType;
+  label: string;
+  photoId?: number;
+}
+
+interface PurchaseOrderNextStep {
+  title: string;
+  message: string;
+  icon: string;
+  variant: 'info' | 'warning' | 'success' | 'neutral';
+  action?: NextStepAction;
+  secondaryAction?: NextStepAction;
+}
 
 type FlowStepStatus = 'done' | 'current' | 'pending' | 'blocked';
 
@@ -215,6 +237,16 @@ interface PurchaseOrderFlowDetailResponse {
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: '¿Cómo continuar una orden?',
+    message: 'Consulta el avance, los importes vinculados y el siguiente paso disponible.',
+    items: [
+      'La autorización, la conciliación y el registro de gastos conservan sus permisos independientes.',
+      'Un XML se relaciona con un gasto existente; sin factura se registra el gasto desde el ticket.',
+      'El pago se gestiona en Tesorería. El cierre manual solo aplica cuando todos los gastos están pagados y queda un sobrante, sin tickets pendientes.',
+    ],
+    kind: 'info',
+  },
 };
 
 @Component({
@@ -226,7 +258,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     MatPaginatorModule,
     ModuleHeader,
     DataTable,
-    MatTooltipModule
+    ActionPopover,
   ],
   templateUrl: './purchase-order-details.html',
   styleUrl: './purchase-order-details.scss',
@@ -247,6 +279,8 @@ export class PurchaseOrderDetails implements OnInit {
   loadingDetail = false;
   cancellingOrder = false;
   closingOrder = false;
+  authorizingOrder = false;
+  private detailResponse: PurchaseOrderFlowDetailResponse | null = null;
 
   unreconcilingPhotoId: number | null = null;
   unlinkingExpenseLinkId: number | null = null;
@@ -258,10 +292,20 @@ export class PurchaseOrderDetails implements OnInit {
   historyPageSize = 5;
 
   pendingProjectChange: ProjectChangeRequest | null = null;
+  // Los accesos a pantallas de tickets se verifican con el mismo rol de sus rutas.
+  get canOperatePhotos(): boolean {
+    return this.permissionsService.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR');
+  }
+  get canUploadTickets(): boolean {
+    return this.permissionsService.hasRole('ORDENES_COMPRA_TICKETS_SUBIDOR');
+  }
+  get canAccessPayments(): boolean {
+    return this.permissionsService.hasRole('TESORERIA_CUENTAS_POR_PAGAR_EDITOR');
+  }
+
   get canOperateOrders(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_EDITOR'); }
-  get canOperatePhotos(): boolean { return this.canOperateOrders || this.permissionsService.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'); }
-  get canViewRelatedPhotos(): boolean { return this.canOperateOrders || this.permissionsService.hasAnyRole(['ORDENES_COMPRA_TICKETS_SUBIDOR', 'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR']); }
-  get canOpenRelatedExpenses(): boolean { return this.canOperateOrders || this.permissionsService.hasRole('GASTOS_EDITOR'); }
+  get canViewRelatedPhotos(): boolean { return this.permissionsService.hasAnyRole(['ORDENES_COMPRA_TICKETS_SUBIDOR', 'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR']); }
+  get canOpenRelatedExpenses(): boolean { return this.permissionsService.hasRole('GASTOS_EDITOR'); }
 
   order: PurchaseOrderDetailViewModel = this.getEmptyOrder();
 
@@ -331,7 +375,7 @@ export class PurchaseOrderDetails implements OnInit {
     },
     {
       type: 'unlinkExpense',
-      roles: ['ORDENES_COMPRA_EDITOR', 'ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'],
+      roles: ['ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'],
       icon: 'delete_outline',
       tooltip: (row) => this.getUnlinkExpenseTooltip(row),
       popoverContent: (row) => this.getUnlinkExpensePopover(row),
@@ -369,6 +413,197 @@ export class PurchaseOrderDetails implements OnInit {
   readonly historyDisplayedColumns: string[] = this.historyColumnsConfig.map(
     (column) => column.key,
   );
+
+  // El backend impide asociar más tickets/gastos cuando ya existe pago completo.
+  private get paymentBlocksNewTickets(): boolean {
+    return this.paymentSummary.hasExpenses && this.paymentSummary.totalBalance <= 0.01;
+  }
+
+  private get canAuthorizeFromDetail(): boolean {
+    return this.canOperateOrders && !this.loadingDetail && !this.authorizingOrder &&
+      !!this.order.id && this.detailResponse?.id === this.order.id &&
+      ['in_review', 'not_authorized'].includes(this.order.status);
+  }
+
+  private getRegistrationAction(photo: PurchaseOrderPhoto): NextStepAction | undefined {
+    const photoId = photo.id;
+    if (this.canRegisterExpense(photo)) return { type: 'registerDirect', label: 'Registrar gasto', photoId };
+    if (this.canRegisterDirectXmlExpense(photo)) return { type: 'relateXml', label: 'Relacionar gasto XML', photoId };
+    if (this.canRegisterWarehouseExpense(photo)) return { type: 'registerWarehouse', label: 'Registrar entrada', photoId };
+    if (this.canRegisterWarehouseXmlExpense(photo)) return { type: 'relateWarehouseXml', label: 'Relacionar XML almacén', photoId };
+    return undefined;
+  }
+
+  canReconcilePendingTicket(photo: PurchaseOrderPhoto): boolean {
+    return this.canOperatePhotos && !this.paymentBlocksNewTickets &&
+      this.order.status === 'authorized' && !!photo.id &&
+      photo.status === 'pending' && !photo.hasExpense;
+  }
+
+  /**
+   * Orientación visual calculada a partir de las relaciones y las validaciones existentes.
+   * No modifica estados, importes, permisos ni ejecuta operaciones automáticamente.
+   * Los pendientes de TODOS los tickets tienen prioridad sobre el saldo.
+   */
+  get nextStep(): PurchaseOrderNextStep | null {
+    if (this.loadingDetail || !this.order.id) return null;
+
+    const { status } = this.order;
+    const summary = this.paymentSummary;
+    const pending = this.photos.filter(photo => photo.status !== 'discarded' && !photo.hasExpense);
+    const ticketReview: NextStepAction = { type: 'reviewTickets', label: 'Revisar tickets' };
+    const expenseReview: NextStepAction = { type: 'reviewExpenses', label: 'Ver gastos relacionados' };
+
+    if (status === 'closed') return {
+      title: 'Orden cerrada', message: 'La orden ya fue cerrada. Puedes consultar sus comprobantes, gastos e historial.',
+      icon: 'task_alt', variant: 'success',
+    };
+    if (status === 'cancelled') return {
+      title: 'Orden cancelada', message: 'Esta orden no admite nuevas operaciones de compra.',
+      icon: 'cancel', variant: 'neutral',
+    };
+    if (status === 'in_review' || status === 'not_authorized') return {
+      title: status === 'not_authorized' ? 'Orden no autorizada' : 'Pendiente de autorización',
+      message: status === 'not_authorized'
+        ? 'La orden requiere autorización para continuar. Solo un usuario con permiso puede autorizarla nuevamente.'
+        : 'La orden debe estar autorizada antes de conciliar tickets o registrar gastos.',
+      icon: 'verified_user', variant: 'warning',
+      action: this.canAuthorizeFromDetail ? { type: 'authorize', label: 'Autorizar O.C.' } : undefined,
+    };
+    if (status !== 'authorized') return {
+      title: 'Consultar estado de la orden', message: 'Revisa el seguimiento y el historial antes de continuar.',
+      icon: 'info', variant: 'neutral',
+    };
+
+    // Un pago completo bloquea nuevos gastos, aunque haya comprobantes pendientes.
+    if (this.paymentBlocksNewTickets && pending.length > 0) return {
+      title: 'Tickets pendientes con pago completado',
+      message: 'El sistema no permite conciliar más tickets ni registrar más gastos cuando la O.C. ya está pagada al 100%. Revisa los comprobantes pendientes con el responsable antes de continuar.',
+      icon: 'warning', variant: 'warning', action: ticketReview,
+    };
+
+    if (pending.length > 0) {
+      const reconciled = pending.filter(photo => photo.status === 'reconciled');
+      const unconciled = pending.filter(photo => photo.status === 'pending');
+      if (pending.length > 1) return {
+        title: 'Hay tickets pendientes de revisar',
+        message: `Sin conciliar: ${unconciled.length}. Conciliados sin gasto: ${reconciled.length}.` +
+          (pending.length > unconciled.length + reconciled.length ? ' Hay otros tickets pendientes de revisión.' : '') +
+          (this.canOperatePhotos ? ' Revisa cada comprobante para continuar.' : ' La conciliación y el registro requieren permiso de tickets.'),
+        icon: 'receipt_long', variant: 'warning', action: ticketReview,
+      };
+      const photo = pending[0];
+      if (photo.status === 'reconciled') {
+        const action = this.getRegistrationAction(photo);
+        return {
+          title: this.order.willHaveInvoice ? 'Pendiente de relacionar XML' : 'Pendiente de registrar gasto',
+          message: !this.canOperatePhotos
+            ? 'El ticket está conciliado. Un usuario con permiso de conciliación y registro de tickets debe continuar.'
+            : this.order.willHaveInvoice
+              ? 'El ticket ya está conciliado. Relaciona las partidas de un XML existente en Gastos; no se creará un gasto nuevo.'
+              : 'El ticket ya está conciliado. Registra sus conceptos e importes desde esta O.C., según su destino.',
+          icon: 'receipt_long', variant: 'info', action: action ?? ticketReview,
+        };
+      }
+      if (photo.status === 'pending') return {
+        title: 'Pendiente de conciliación',
+        message: this.canOperatePhotos
+          ? `Confirma que el ticket corresponde a la O.C. ${this.order.folio} antes de relacionarlo.`
+          : 'El ticket está pendiente. Un usuario con permiso de conciliación debe relacionarlo con la O.C.',
+        icon: 'fact_check', variant: 'info',
+        action: this.canReconcilePendingTicket(photo)
+          ? { type: 'reconcile', label: 'Conciliar ticket', photoId: photo.id }
+          : ticketReview,
+      };
+      return {
+        title: 'Revisar comprobante pendiente', message: 'Revisa el estado del ticket antes de continuar.',
+        icon: 'info', variant: 'warning', action: ticketReview,
+      };
+    }
+
+    if (!summary.hasExpenses) {
+      const upload: NextStepAction | undefined = this.canUploadTickets
+        ? { type: 'upload', label: 'Subir ticket' } : undefined;
+      const find: NextStepAction | undefined = this.canOperatePhotos
+        ? { type: 'findTickets', label: 'Buscar tickets' } : undefined;
+      return {
+        title: 'Pendiente de comprobante',
+        message: upload || find
+          ? 'Sube el ticket indicando el proyecto en el formulario o busca uno ya cargado. Después deberá conciliarse con esta O.C.; subirlo no lo vincula automáticamente.'
+          : 'Se necesita cargar y conciliar un comprobante. Estas operaciones corresponden a usuarios con permisos de tickets.',
+        icon: 'photo_camera', variant: 'info', action: upload ?? find,
+        secondaryAction: upload ? find : undefined,
+      };
+    }
+
+    if (summary.totalBalance > 0.01) return {
+      title: 'Pendiente de pago',
+      message: `Quedan ${this.formatMoney(summary.totalBalance)} de gastos relacionados por pagar. El pago se gestiona en Tesorería, no desde esta orden.`,
+      icon: 'payments', variant: 'warning',
+      action: this.canAccessPayments ? { type: 'treasury', label: 'Ir a cuentas por pagar' } : expenseReview,
+      secondaryAction: this.canAccessPayments ? expenseReview : undefined,
+    };
+
+    if (this.hasManualCloseSurplus()) return {
+      title: 'Pago completado · pendiente de cierre',
+      message: 'Los gastos están pagados y quedó un importe solicitado sin utilizar. El cierre manual debe confirmarlo un usuario autorizado.',
+      icon: 'task_alt', variant: 'info',
+      action: this.canClosePurchaseOrder() ? { type: 'close', label: 'Cerrar O.C.' } : undefined,
+    };
+
+    if (Math.round(summary.totalRegistered * 100) > Math.round(summary.requestedAmount * 100)) return {
+      title: 'Pago completado con excedente',
+      message: 'El gasto registrado supera el monto solicitado. No corresponde el cierre manual por sobrante; revisa los importes vinculados.',
+      icon: 'warning', variant: 'warning', action: expenseReview,
+    };
+
+    return {
+      title: 'Compra completada',
+      message: 'Los gastos están pagados y se utilizó el monto solicitado. No se requiere un cierre manual.',
+      icon: 'task_alt', variant: 'success',
+    };
+  }
+
+  onNextStepAction(action: NextStepAction, ticketsSection: HTMLElement, expensesSection: HTMLElement): void {
+    // Revalidar la recomendación al pulsar, sin evitar los guards ni las validaciones actuales.
+    const step = this.nextStep;
+    const available = [step?.action, step?.secondaryAction].some(candidate =>
+      candidate?.type === action.type && candidate?.photoId === action.photoId);
+    if (!available) return;
+
+    const photo = this.photos.find(item => item.id === action.photoId);
+    switch (action.type) {
+      case 'authorize': this.authorizeFromDetail(); break;
+      case 'upload': void this.router.navigateByUrl('/ordenes-compra/subir-ticket-gasto'); break;
+      case 'findTickets': void this.router.navigateByUrl('/ordenes-compra/fotos-sin-gasto'); break;
+      case 'reconcile': if (photo) this.goToReconcileTicket(photo); break;
+      case 'registerDirect': if (photo) this.goToRegisterExpense(photo); break;
+      case 'relateXml': if (photo) this.goToRegisterDirectXmlExpense(photo); break;
+      case 'registerWarehouse': if (photo) this.goToRegisterWarehouseExpense(photo); break;
+      case 'relateWarehouseXml': if (photo) this.goToRegisterWarehouseXmlExpense(photo); break;
+      case 'reviewTickets': ticketsSection.scrollIntoView({ block: 'start' }); break;
+      case 'reviewExpenses': expensesSection.scrollIntoView({ block: 'start' }); break;
+      case 'treasury': void this.router.navigateByUrl('/tesoreria/cuentas-por-pagar'); break;
+      case 'close': this.closePurchaseOrder(); break;
+    }
+  }
+
+  goToReconcileTicket(photo: PurchaseOrderPhoto): void {
+    if (!this.canReconcilePendingTicket(photo)) return;
+    void this.router.navigateByUrl(`/ordenes-compra/fotos-sin-gasto/${photo.id}/conciliar`);
+  }
+
+  private authorizeFromDetail(): void {
+    if (!this.canAuthorizeFromDetail || !this.detailResponse) return;
+    this.authorizingOrder = true;
+    this.dialogService
+      .open(ModalAuthorizePurchaseOrder, this.detailResponse, 'small')
+      .afterClosed()
+      .pipe(finalize(() => { this.authorizingOrder = false; }))
+      .subscribe(result => {
+        if (result) this.reloadCurrentDetail();
+      });
+  }
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
@@ -424,7 +659,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterDirectXmlExpense(photo: PurchaseOrderPhoto): boolean {
-    if (!this.canOperatePhotos) return false;
+    if (!this.canOperatePhotos || this.paymentBlocksNewTickets) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -436,7 +671,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterWarehouseExpense(photo: PurchaseOrderPhoto): boolean {
-    if (!this.canOperatePhotos) return false;
+    if (!this.canOperatePhotos || this.paymentBlocksNewTickets) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -460,7 +695,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterWarehouseXmlExpense(photo: PurchaseOrderPhoto): boolean {
-    if (!this.canOperatePhotos) return false;
+    if (!this.canOperatePhotos || this.paymentBlocksNewTickets) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
@@ -480,7 +715,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   goToExpenseForm(expense: PurchaseOrderExpense): void {
-    if (!expense?.id) return;
+    if (!this.canOpenRelatedExpenses || !expense?.id) return;
 
     const returnUrl = this.router.url;
     this.router.navigate(['/gastos/editar', expense.id], {
@@ -1203,6 +1438,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   private setDetailData(detail: PurchaseOrderFlowDetailResponse): void {
+    this.detailResponse = detail;
     const expenseLinks = detail.expense_links ?? [];
 
     this.photos = (detail.ticket_photos ?? [])
@@ -2281,7 +2517,7 @@ export class PurchaseOrderDetails implements OnInit {
   }
 
   canRegisterExpense(photo: PurchaseOrderPhoto): boolean {
-    if (!this.canOperatePhotos) return false;
+    if (!this.canOperatePhotos || this.paymentBlocksNewTickets) return false;
     return (
       !!photo?.id &&
       photo.status === 'reconciled' &&
