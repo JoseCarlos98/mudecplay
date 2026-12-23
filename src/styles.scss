@@ -2863,3 +2863,95 @@ body {
 ::-webkit-scrollbar {
     width: 6px;
   }
+
+/* =========================================================
+ * GLOBAL: AYUDA CONTEXTUAL EN FORMULARIOS (opt-in)
+ *
+ * c-context-help-icon: icono pequeño junto a etiquetas o títulos.
+ * Utilizar con el disparador [infoTrigger]="true" de ActionPopover.
+ * Este componente controla el botón, el foco y la ayuda informativa.
+ * Cursor de flecha normal en las ayudas; no modifica botones de acción.
+ * ========================================================= */
+mat-icon.c-context-help-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  font-size: 16px;
+  line-height: 16px;
+  vertical-align: middle;
+  color: var(--color-primary-strong);
+  cursor: default;
+}
+
+mat-icon.c-context-help-icon:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+/* =========================================================
+ * GLOBAL: PIE DE FORMULARIO CON RESUMEN OPCIONAL (opt-in)
+ *
+ * c-form-footer: agrupa el resumen y app-btns-section; los
+ * controles conservan sus acciones, estados y form asociado.
+ * c-form-footer__summary: superficie compacta de solo lectura.
+ * c-form-footer__count: número de elementos del formulario.
+ * c-form-footer__total, __label, __value: importe destacado.
+ * Se adapta por flex-wrap sin fijar alto ni bloquear desplazamiento.
+ * ========================================================= */
+.c-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.c-form-footer > app-btns-section {
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.c-form-footer__summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.c-form-footer__count {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* El total admite cantidades largas y no obliga al footer a desbordarse. */
+.c-form-footer__total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.c-form-footer__label {
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.c-form-footer__value {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}

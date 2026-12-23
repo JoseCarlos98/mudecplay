@@ -8,6 +8,20 @@
   (focusout)="scheduleClose()"
   (click)="toggle()">
 
+  @if (infoTrigger && hasContent) {
+    <button
+      type="button"
+      class="c-action-popover__info-trigger"
+      [disabled]="disabled"
+      [attr.aria-label]="'Ayuda: ' + title"
+      [attr.aria-expanded]="opened()"
+      (click)="$event.stopPropagation(); open()"
+      (keydown.escape)="$event.stopPropagation(); closeNow()">
+      <mat-icon class="c-context-help-icon" aria-hidden="true">info_outline</mat-icon>
+    </button>
+  }
+
+  <!-- Mantener la proyección original para acciones, chips y otros disparadores. -->
   <ng-content select="[popover-trigger]"></ng-content>
 
 </span>

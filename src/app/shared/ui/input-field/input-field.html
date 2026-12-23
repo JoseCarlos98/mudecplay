@@ -3,6 +3,14 @@
     <p class="label">
       {{ label }}
       @if (showRequiredMark) { <span class="required">*</span> }
+      @if (showInfo && infoTooltip) {
+        <app-action-popover
+          [title]="label"
+          [message]="infoTooltip"
+          kind="info"
+          [infoTrigger]="true">
+        </app-action-popover>
+      }
     </p>
 
     <mat-form-field appearance="outline" class="w-100" [ngClass]="{ 'field-invalid': hasError }">

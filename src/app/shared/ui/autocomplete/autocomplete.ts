@@ -36,6 +36,7 @@ import {
 import { MatIcon, MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
+import { ActionPopover } from '../data-table/components/action-popover/action-popover';
 
 import { CatalogsService } from '../../services/catalogs.service';
 import { Catalog } from '../../interfaces/general-interfaces';
@@ -53,6 +54,7 @@ import { Catalog } from '../../interfaces/general-interfaces';
     MatTooltipModule,
     MatIconModule,
     MatButtonModule,
+    ActionPopover,
   ],
   templateUrl: './autocomplete.html',
   styleUrls: ['./autocomplete.scss'],

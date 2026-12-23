@@ -280,7 +280,7 @@
     font-weight: 800;
     line-height: 1;
 
-    cursor: help;
+    cursor: default;
   }
 
   /* ============================
@@ -551,7 +551,9 @@
   }
 
   .c-actions-header {
-    z-index: 100!important;
+    // El CDK asigna z-index en línea al fijar la columna.
+    // El encabezado sticky debe quedar por encima de los demás th.
+    z-index: 7 !important;
     text-align: center;
   }
 
@@ -757,6 +759,8 @@
 .cell-popover-trigger {
   display: inline-flex;
   align-items: center;
+  /* Chip informativo, no acción de la fila. */
+  cursor: default;
 }
 
 .table-visually-hidden {

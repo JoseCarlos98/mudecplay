@@ -14,12 +14,12 @@
         showInfo &&
         infoTooltip
       ) {
-        <mat-icon
-          class="autocomplete-info-icon"
-          [matTooltip]="infoTooltip"
-          matTooltipPosition="above">
-          info
-        </mat-icon>
+        <app-action-popover
+          [title]="label"
+          [message]="infoTooltip"
+          kind="info"
+          [infoTrigger]="true">
+        </app-action-popover>
       }
     </p>
 
