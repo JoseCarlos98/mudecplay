@@ -18,14 +18,25 @@
           </span>
 
           <div>
-            <h3>{{ order.id ? order.folio : 'Información de la orden de compra' }}</h3>
+            <div class="purchase-order-heading">
+              <h3>{{ order.id ? order.folio : 'Información de la orden de compra' }}</h3>
+              @if (orderInfoItems.length >= 8) {
+              <span class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[1].variant)">
+                {{ orderInfoItems[1].value }}
+              </span>
+              }
+            </div>
             @if (order.id) {
             <div class="purchase-order-identity">
-              <span>{{ order.project }}</span>
+              <span><strong>Proyecto:</strong> {{ order.project }}</span>
               <span class="purchase-order-detail-chip purchase-order-detail-chip--neutral">{{ order.destinationLabel }}</span>
               <span class="purchase-order-detail-chip" [ngClass]="getChipClass(order.willHaveInvoice ? 'success' : 'neutral')">
                 {{ order.invoiceLabel }}
               </span>
+            </div>
+            <div class="purchase-order-identity purchase-order-identity--context">
+              <span><strong>Concepto:</strong> {{ order.concept }}</span>
+              <span><strong>Solicitante:</strong> {{ order.requester }}</span>
             </div>
             }
           </div>
@@ -85,80 +96,16 @@
       </div>
       }
 
-      <!-- Resumen principal -->
-      <div class="purchase-order-info-summary">
-        <article class="purchase-order-info-summary__item">
-          <span class="purchase-order-info-summary__icon purchase-order-info-summary__icon--success">
-            <mat-icon>verified_user</mat-icon>
-          </span>
-
-          <div class="purchase-order-info-summary__content">
-            <span>{{ orderInfoItems[1].label }}</span>
-
-            <strong class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[1].variant)">
-              {{ orderInfoItems[1].value }}
-            </strong>
-          </div>
-        </article>
-
-        <article class="purchase-order-info-summary__item">
-          <span class="purchase-order-info-summary__icon purchase-order-info-summary__icon--primary">
-            <mat-icon>timeline</mat-icon>
-          </span>
-
-          <div class="purchase-order-info-summary__content">
-            <span>{{ orderInfoItems[2].label }}</span>
-
-            <strong class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[2].variant)">
-              {{ orderInfoItems[2].value }}
-            </strong>
-          </div>
-        </article>
-
-        <article class="purchase-order-info-summary__item">
-          <span class="purchase-order-info-summary__icon purchase-order-info-summary__icon--warning">
-            <mat-icon>paid</mat-icon>
-          </span>
-
-          <div class="purchase-order-info-summary__content">
-            <span>{{ orderInfoItems[3].label }}</span>
-
-            <strong class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[3].variant)">
-              {{ orderInfoItems[3].value }}
-            </strong>
-          </div>
-        </article>
-
-        <article class="purchase-order-info-summary__item purchase-order-info-summary__item--amount">
-          <span class="purchase-order-info-summary__icon purchase-order-info-summary__icon--money">
-            <mat-icon>monetization_on</mat-icon>
-          </span>
-
-          <div class="purchase-order-info-summary__content">
-            <span>{{ orderInfoItems[7].label }}</span>
-            <strong>{{ orderInfoItems[7].value }}</strong>
-          </div>
-        </article>
-      </div>
-
-      <!-- Resumen financiero -->
-      <div class="purchase-order-payment-overview"
-        [class.purchase-order-payment-overview--with-difference]="paymentSummary.hasExpenses && paymentSummary.requestedAmount > 0">
+      <!-- Resumen financiero: mismos importes y validaciones, en una sola fila. -->
+      <div class="purchase-order-payment-overview">
 
         <article class="purchase-order-payment-overview__item">
           <span class="purchase-order-payment-overview__icon">
-            <mat-icon>image</mat-icon>
+            <mat-icon>monetization_on</mat-icon>
           </span>
-
           <div>
-            <span class="purchase-order-label-with-help">Tickets con gasto
-              <app-action-popover [infoTrigger]="true" kind="info" title="Tickets con gasto"
-                message="Cantidad de tickets con gasto relacionado respecto de los tickets conciliados. Los tickets aún sin conciliar se consultan abajo.">
-              </app-action-popover>
-            </span>
-            <strong>
-              {{ paymentSummary.photosWithExpenseCount }} de {{ paymentSummary.reconciledPhotosCount }}
-            </strong>
+            <span>{{ orderInfoItems[7].label }}</span>
+            <strong>{{ orderInfoItems[7].value }}</strong>
           </div>
         </article>
 
@@ -199,24 +146,23 @@
           </div>
         </article>
 
-        @if (paymentSummary.hasExpenses && paymentSummary.requestedAmount > 0) {
-        <article class="purchase-order-payment-overview__item purchase-order-payment-overview__item--difference"
-          [class.purchase-order-payment-overview__item--warning]="paymentSummary.exceedsRequested"
-          [class.purchase-order-payment-overview__item--savings]="paymentSummary.isUnderRequested">
+      </div>
 
-          <span class="purchase-order-payment-overview__icon"
-            [class.purchase-order-payment-overview__icon--warning]="paymentSummary.exceedsRequested"
-            [class.purchase-order-payment-overview__icon--success]="paymentSummary.isUnderRequested">
-            <mat-icon>{{ paymentSummary.requestedDifferenceIcon }}</mat-icon>
-          </span>
-
-          <div>
-            <span>{{ paymentSummary.requestedDifferenceLabel }}</span>
-            <strong>{{ formatMoney(paymentSummary.requestedDifferenceDisplay) }}</strong>
-          </div>
-        </article>
+      <!-- Estado de pago y diferencia: etiquetas compactas, sin tarjetas extra. -->
+      @if (paymentSummary.hasExpenses) {
+      <div class="purchase-order-financial-context">
+        <span class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[3].variant)">
+          Pago: {{ orderInfoItems[3].value }}
+        </span>
+        @if (paymentSummary.requestedAmount > 0) {
+        <span class="purchase-order-detail-chip" [ngClass]="getChipClass(paymentSummary.exceedsRequested ? 'warning' : paymentSummary.isUnderRequested ? 'info' : 'neutral')">
+          <mat-icon aria-hidden="true">{{ paymentSummary.requestedDifferenceIcon }}</mat-icon>
+          {{ paymentSummary.requestedDifferenceLabel }}:
+          <strong>{{ formatMoney(paymentSummary.requestedDifferenceDisplay) }}</strong>
+        </span>
         }
       </div>
+      }
 
       @if (nextStep; as step) {
       <div class="purchase-order-next-step" [ngClass]="'purchase-order-next-step--' + step.variant">
@@ -252,7 +198,6 @@
 
           <div>
             <h3>Seguimiento de la orden</h3>
-            <p>Avance actual de la O.C. dentro del flujo de compra.</p>
           </div>
         </div>
       </div>
@@ -288,16 +233,20 @@
 
             <div>
               <h3>Tickets relacionados ({{ photos.length }})</h3>
-              <p>Tickets o comprobantes vinculados a esta O.C.</p>
             </div>
+          </div>
+          <div class="purchase-order-label-with-help purchase-order-ticket-count">
+            <span>Con gasto: <strong>{{ paymentSummary.photosWithExpenseCount }} de {{ paymentSummary.reconciledPhotosCount }}</strong></span>
+            <app-action-popover [infoTrigger]="true" kind="info" title="Tickets con gasto"
+              message="Cantidad de tickets con gasto relacionado respecto de los tickets conciliados. Los tickets aún sin conciliar se consultan en esta sección.">
+            </app-action-popover>
           </div>
         </div>
 
         @if (photos.length === 0) {
-        <div class="purchase-order-empty">
-          <mat-icon>image_not_supported</mat-icon>
+        <div class="purchase-order-empty purchase-order-empty--compact">
+          <mat-icon aria-hidden="true">image_not_supported</mat-icon>
           <strong>No hay tickets relacionados</strong>
-          <span>Los comprobantes aparecen aquí cuando están vinculados a esta O.C.</span>
         </div>
         } @else {
         <div class="purchase-order-photo-list">
@@ -337,7 +286,7 @@
                   </span>
 
                   <span>
-                    Subida por <strong>{{ photo.uploadedBy }}</strong>
+                    Subido por <strong>{{ photo.uploadedBy }}</strong>
                   </span>
                 </div>
 
@@ -376,7 +325,7 @@
             <div class="purchase-order-photo-card__actions">
               <button type="button" class="btn-outline purchase-order-photo-card__button" [disabled]="!photo.id || !canViewRelatedPhotos"
                 (click)="openPhoto(photo)">
-                <span>Ver foto</span>
+                <span>Ver ticket</span>
               </button>
 
               @if (canReconcilePendingTicket(photo)) {
@@ -436,16 +385,14 @@
 
             <div>
               <h3>Gastos relacionados ({{ expenses.length }})</h3>
-              <p>Importes registrados o vinculados a esta orden de compra.</p>
             </div>
           </div>
         </div>
 
         @if (expenses.length === 0) {
-        <div class="purchase-order-empty">
-          <mat-icon>receipt_long</mat-icon>
+        <div class="purchase-order-empty purchase-order-empty--compact">
+          <mat-icon aria-hidden="true">receipt_long</mat-icon>
           <strong>No hay gastos relacionados</strong>
-          <span>Cuando se registre un gasto aparecerá aquí.</span>
         </div>
         } @else {
         <div class="purchase-order-related-table purchase-order-related-table--expenses">
@@ -465,103 +412,103 @@
       </article>
     </section>
 
-    <!-- Datos de respaldo: el flujo operativo queda primero. -->
+    <!-- Consultas secundarias: secciones expandibles sin cambiar estados ni permisos. -->
     @if (orderInfoItems.length >= 8) {
-    <section class="purchase-order-detail-card">
-      <div class="purchase-order-detail-card__header purchase-order-detail-card__header--compact">
-        <div class="purchase-order-detail-card__title-wrap">
-          <span class="purchase-order-detail-card__icon"><mat-icon>article</mat-icon></span>
-          <div><h3>Datos de la orden</h3></div>
-        </div>
-      </div>
-      <div class="purchase-order-info-panels">
-        <article class="purchase-order-info-panel purchase-order-info-panel--authorization">
-          <div class="purchase-order-info-panel__header">
-            <span>
-              <mat-icon>shield</mat-icon>
-            </span>
-
-            <h4>Autorización</h4>
+    <section class="purchase-order-detail-card purchase-order-detail-card--secondary">
+      <details class="purchase-order-disclosure">
+        <summary>
+          <span class="purchase-order-detail-card__icon"><mat-icon aria-hidden="true">article</mat-icon></span>
+          <strong class="purchase-order-disclosure__label">Datos de autorización y notas</strong>
+          <mat-icon aria-hidden="true" class="purchase-order-disclosure__chevron">expand_more</mat-icon>
+        </summary>
+        <div class="purchase-order-disclosure__body">
+          <div class="purchase-order-identity purchase-order-identity--secondary">
+            <span><strong>Avance del flujo:</strong> {{ orderInfoItems[2].value }}</span>
+            <span><strong>Estado de pago:</strong> {{ orderInfoItems[3].value }}</span>
           </div>
+          <div class="purchase-order-info-panels">
+            <article class="purchase-order-info-panel purchase-order-info-panel--authorization">
+              <div class="purchase-order-info-panel__header">
+                <span>
+                  <mat-icon>shield</mat-icon>
+                </span>
 
-          <div class="purchase-order-info-panel__body">
-            @for (item of authorizationInfoItems; track item.label) {
-            <div class="purchase-order-info-item">
-              <span>{{ item.label }}</span>
+                <h4>Autorización</h4>
+              </div>
 
-              @if (item.chip) {
-              <strong class="purchase-order-detail-chip" [ngClass]="getChipClass(item.variant)">
-                {{ item.value }}
-              </strong>
-              } @else {
-              <strong>
-                @if (item.icon) {
-                <mat-icon class="purchase-order-inline-icon">{{ item.icon }}</mat-icon>
+              <div class="purchase-order-info-panel__body">
+                @for (item of authorizationInfoItems; track item.label) {
+                <div class="purchase-order-info-item">
+                  <span>{{ item.label }}</span>
+
+                  @if (item.chip) {
+                  <strong class="purchase-order-detail-chip" [ngClass]="getChipClass(item.variant)">
+                    {{ item.value }}
+                  </strong>
+                  } @else {
+                  <strong>
+                    @if (item.icon) {
+                    <mat-icon class="purchase-order-inline-icon">{{ item.icon }}</mat-icon>
+                    }
+
+                    {{ item.value }}
+                  </strong>
+                  }
+                </div>
                 }
+              </div>
+            </article>
 
-                {{ item.value }}
-              </strong>
-              }
-            </div>
-            }
+            <article class="purchase-order-info-panel purchase-order-info-panel--text">
+              <div class="purchase-order-info-panel__header">
+                <span>
+                  <mat-icon>notes</mat-icon>
+                </span>
+
+                <h4>Notas</h4>
+              </div>
+
+              <div class="purchase-order-text-block">
+                <strong>{{ order.notes || 'Sin notas registradas.' }}</strong>
+              </div>
+            </article>
           </div>
-        </article>
-
-        <article class="purchase-order-info-panel purchase-order-info-panel--text">
-          <div class="purchase-order-info-panel__header">
-            <span>
-              <mat-icon>notes</mat-icon>
-            </span>
-
-            <h4>Concepto y notas</h4>
-          </div>
-
-          <div class="purchase-order-text-block">
-            <span>Concepto</span>
-            <strong>{{ order.concept }}</strong>
-          </div>
-
-          <div class="purchase-order-text-block">
-            <span>Notas</span>
-            <strong>{{ order.notes || 'Sin notas registradas.' }}</strong>
-          </div>
-        </article>
-      </div>
+        </div>
+      </details>
     </section>
     }
 
-    <!-- HISTORIAL -->
-    <section class="purchase-order-detail-card mt-5">
-      <div class="purchase-order-detail-card__header">
-        <div class="purchase-order-detail-card__title-wrap">
-          <span class="purchase-order-detail-card__icon">
-            <mat-icon>history</mat-icon>
-          </span>
-
-          <div>
-            <h3>Historial / movimientos</h3>
-            <p>Eventos principales registrados sobre esta orden.</p>
+    <!-- Historial: se monta la tabla al abrir por primera vez para evitar
+         medir una tabla oculta, y permanece montada al volver a cerrar. -->
+    <section class="purchase-order-detail-card purchase-order-detail-card--secondary">
+      <details #historyDisclosure class="purchase-order-disclosure"
+        (toggle)="historyPanelActivated = historyPanelActivated || historyDisclosure.open">
+        <summary>
+          <span class="purchase-order-detail-card__icon"><mat-icon aria-hidden="true">history</mat-icon></span>
+          <strong class="purchase-order-disclosure__label">Historial / movimientos ({{ history.length }})</strong>
+          <mat-icon aria-hidden="true" class="purchase-order-disclosure__chevron">expand_more</mat-icon>
+        </summary>
+        @if (historyPanelActivated) {
+        <div class="purchase-order-disclosure__body">
+          @if (history.length === 0) {
+          <div class="purchase-order-empty purchase-order-empty--compact">
+            <mat-icon aria-hidden="true">history</mat-icon>
+            <strong>No hay movimientos registrados</strong>
           </div>
+          } @else {
+          <div class="purchase-order-related-table purchase-order-related-table--history">
+            <app-data-table class="purchase-order-related-table__data purchase-order-related-table__data--history"
+              [data]="paginatedHistory" [columnsConfig]="historyColumnsConfig" [displayedColumns]="historyDisplayedColumns">
+            </app-data-table>
+
+            <mat-paginator [length]="history.length" [pageSize]="historyPageSize" [pageIndex]="historyPageIndex"
+              [pageSizeOptions]="tablePageSizeOptions" (page)="onHistoryPageChange($event)" showFirstLastButtons>
+            </mat-paginator>
+          </div>
+          }
         </div>
-      </div>
-
-      @if (history.length === 0) {
-      <div class="purchase-order-empty">
-        <mat-icon>history</mat-icon>
-        <strong>No hay movimientos registrados</strong>
-        <span>Cuando exista actividad sobre esta orden aparecerá aquí.</span>
-      </div>
-      } @else {
-      <div class="purchase-order-related-table purchase-order-related-table--history">
-        <app-data-table class="purchase-order-related-table__data purchase-order-related-table__data--history"
-          [data]="paginatedHistory" [columnsConfig]="historyColumnsConfig" [displayedColumns]="historyDisplayedColumns">
-        </app-data-table>
-
-        <mat-paginator [length]="history.length" [pageSize]="historyPageSize" [pageIndex]="historyPageIndex"
-          [pageSizeOptions]="tablePageSizeOptions" (page)="onHistoryPageChange($event)" showFirstLastButtons>
-        </mat-paginator>
-      </div>
-      }
+        }
+      </details>
     </section>
   </div>
   }

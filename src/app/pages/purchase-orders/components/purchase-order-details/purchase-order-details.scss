@@ -85,22 +85,19 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
 .purchase-order-detail-layout {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .purchase-order-detail-card {
   width: 100%;
-  padding: 16px;
+  padding: 12px 16px 8px;
   padding-top: 0 !important;
   background: $white;
 
-  &--main {
-    padding-bottom: 16px;
-  }
-
-  &--flow {
-    padding-top: 16px;
-    padding-bottom: 16px;
+  &--main,
+  &--flow,
+  &--secondary {
+    padding-bottom: 0;
   }
 
   &--half {
@@ -116,21 +113,19 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
 
-    &--compact {
-      margin-bottom: 10px;
-    }
-
+    &--compact,
     &--flow {
-      margin-bottom: 12px;
+      margin-bottom: 8px;
     }
   }
 
   &__title-wrap {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
 
     h3 {
@@ -150,87 +145,10 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
   }
 
   &__icon {
-    @include rounded-icon(34px, $blue-soft, $primary, 10px);
+    @include rounded-icon(30px, $blue-soft, $primary, 8px);
 
     mat-icon {
-      @include icon-size(19px);
-    }
-  }
-}
-
-.purchase-order-info-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 0 12px;
-
-  &__item {
-    min-width: 0;
-    min-height: 66px;
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 11px 15px;
-    @include card-border(
-      12px,
-      rgba(148, 163, 184, 0.28),
-      linear-gradient(180deg, $white 0%, #fbfdff 100%)
-    );
-
-    &--amount {
-      background: linear-gradient(180deg, $white 0%, #f8fffb 100%);
-
-      .purchase-order-info-summary__content > strong {
-        font-size: 19px;
-        letter-spacing: 0.3px;
-      }
-    }
-  }
-
-  &__icon {
-    @include rounded-icon(34px);
-
-    mat-icon {
-      @include icon-size(18px);
-    }
-
-    &--success {
-      background: $success-soft;
-      color: #287348;
-    }
-
-    &--primary {
-      background: rgba(39, 170, 225, 0.14);
-      color: $primary;
-    }
-
-    &--warning {
-      background: $warning-soft;
-      color: #b45309;
-    }
-
-    &--money {
-      background: $success-soft;
-      color: #199c49;
-    }
-  }
-
-  &__content {
-    min-width: 0;
-    display: grid;
-    gap: 4px;
-
-    > span {
-      @include text-label(12px, 700, $text);
-    }
-
-    > strong:not(.purchase-order-detail-chip) {
-      min-width: 0;
-      color: $secondary;
-      font-size: 15px;
-      font-weight: 800;
-      line-height: 1.2;
-      word-break: break-word;
+      @include icon-size(17px);
     }
   }
 }
@@ -240,7 +158,7 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   padding: 0;
   overflow: hidden;
   @include card-border(14px, rgba(148, 163, 184, 0.24));
@@ -251,17 +169,13 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
     0 1px 0 rgba(255, 255, 255, 0.95) inset,
     0 10px 24px rgba(15, 23, 42, 0.035);
 
-  &--with-difference {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
   &__item {
     min-width: 0;
-    min-height: 64px;
+    min-height: 58px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 11px 18px;
+    gap: 9px;
+    padding: 9px 14px;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -291,39 +205,6 @@ $shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.035);
       font-weight: 800;
       line-height: 1.15;
       word-break: break-word;
-    }
-
-    &--difference {
-      min-height: 52px;
-      margin: 7px 8px;
-      padding: 10px 14px;
-      border: 1px solid rgba(148, 163, 184, 0.18);
-      border-left: 1px dashed rgba(148, 163, 184, 0.42);
-      border-radius: 12px;
-      background:
-        radial-gradient(circle at 100% 0%, rgba(39, 170, 225, 0.08) 0, transparent 42%),
-        linear-gradient(180deg, $white 0%, #fbfdff 100%);
-
-      &.purchase-order-payment-overview__item--warning {
-        border-color: rgba(245, 158, 11, 0.4);
-        border-left-color: rgba(245, 158, 11, 0.58);
-        background:
-          radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.16) 0, transparent 42%),
-          linear-gradient(180deg, $white 0%, #fff7e6 100%);
-
-        .purchase-order-payment-overview__icon {
-          background: #fff3d6;
-          color: #b45309;
-        }
-
-        span {
-          color: #8a5a13;
-        }
-
-        strong {
-          color: #7c3f05;
-        }
-      }
     }
   }
 
@@ -519,7 +400,7 @@ $chip-variants: (
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: start;
-  padding: 35px 24px 20px;
+  padding: 18px 18px 13px;
   @include card-border(12px);
   background:
     radial-gradient(circle at 77% 18%, rgba(39, 170, 225, 0.065) 0, transparent 28%),
@@ -533,13 +414,13 @@ $chip-variants: (
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 15px;
+  gap: 8px;
   text-align: center;
 
   &__circle {
     position: relative;
     z-index: 2;
-    @include size(40px);
+    @include size(32px);
     @include center;
     border: 2px solid #cbd5e1;
     border-radius: 999px;
@@ -552,29 +433,31 @@ $chip-variants: (
       border-color 180ms ease;
 
     mat-icon {
-      @include icon-size(19px);
+      @include icon-size(17px);
     }
   }
 
   &__line {
     position: absolute;
-    top: 20px;
-    left: calc(50% + 22px);
+    top: 16px;
+    left: calc(50% + 18px);
     z-index: 1;
-    width: calc(100% - 44px);
+    width: calc(100% - 36px);
     height: 2px;
     background: #cbd5e1;
   }
 
   &__text {
     min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     display: grid;
     justify-items: center;
-    gap: 3px;
+    gap: 2px;
 
     strong {
       color: $secondary;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 800;
       line-height: 1.25;
     }
@@ -604,13 +487,13 @@ $chip-variants: (
         top: 50%;
         left: 50%;
         transform: translate(-50%, -50%);
-        @include size(18px);
+        @include size(14px);
         @include center;
         border-radius: 999px;
         background: #69ad32;
         color: $white;
         font-family: 'Material Icons';
-        font-size: 13px;
+        font-size: 11px;
         line-height: 1;
         font-weight: normal;
         font-style: normal;
@@ -627,24 +510,24 @@ $chip-variants: (
 
   &--current {
     .purchase-order-flow-step__circle {
-      @include size(44px);
+      @include size(36px);
       transform: translateY(-2px);
       background: $primary;
       border-color: $primary;
       color: $white;
       box-shadow:
-        0 0 0 13px rgba(39, 170, 225, 0.13),
+        0 0 0 6px rgba(39, 170, 225, 0.13),
         0 8px 18px rgba(30, 134, 177, 0.22);
 
       mat-icon {
-        @include icon-size(20px);
+        @include icon-size(18px);
       }
     }
 
     .purchase-order-flow-step__line {
-      top: 20px;
-      left: calc(50% + 28px);
-      width: calc(100% - 56px);
+      top: 16px;
+      left: calc(50% + 22px);
+      width: calc(100% - 44px);
       background: repeating-linear-gradient(
         90deg,
         rgba(30, 134, 177, 0.42) 0,
@@ -657,18 +540,18 @@ $chip-variants: (
     .purchase-order-flow-step__text {
       strong {
         color: $primary;
-        font-size: 14px;
+        font-size: 12.5px;
       }
 
       &::after {
         content: '●  Actual';
         width: fit-content;
-        margin-top: 7px;
-        padding: 4px 10px;
+        margin-top: 3px;
+        padding: 3px 8px;
         border-radius: 999px;
         background: rgba(39, 170, 225, 0.12);
         color: #1164a3;
-        font-size: 11.5px;
+        font-size: 10.5px;
         font-weight: 700;
         line-height: 1;
         letter-spacing: 0.2px;
@@ -719,7 +602,7 @@ $chip-variants: (
 .purchase-order-detail-split {
   display: grid;
   grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr);
-  gap: 14px;
+  gap: 10px;
 }
 
 .purchase-order-empty {
@@ -748,6 +631,28 @@ $chip-variants: (
   span {
     color: $muted;
     font-size: 12px;
+  }
+
+  // Tickets, gastos e historial sin registros: una sola línea si hay espacio.
+  &--compact {
+    min-height: 58px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+
+    mat-icon {
+      @include icon-size(22px);
+      flex: 0 0 auto;
+    }
+
+    strong {
+      font-size: 13px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
   }
 }
 
@@ -1060,32 +965,9 @@ $chip-variants: (
   }
 }
 
-@media screen and (max-width: 1400px) {
-  .purchase-order-payment-overview--with-difference {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .purchase-order-payment-overview__item--difference {
-    margin: 0;
-    border-left: 0;
-    border-top: 1px dashed rgba(148, 163, 184, 0.35);
-    border-radius: 0;
-  }
-}
-
 @media screen and (max-width: 1240px) {
   .purchase-order-detail-split {
     grid-template-columns: 1fr;
-  }
-
-  .purchase-order-flow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 24px;
-    padding: 20px 18px;
-  }
-
-  .purchase-order-flow-step__line {
-    display: none;
   }
 
   .purchase-order-photo-card {
@@ -1103,33 +985,46 @@ $chip-variants: (
 }
 
 @media screen and (max-width: 1040px) {
-  .purchase-order-info-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .purchase-order-info-panels {
     grid-template-columns: 1fr;
   }
 
-  .purchase-order-payment-overview,
-  .purchase-order-payment-overview--with-difference {
+  .purchase-order-payment-overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .purchase-order-payment-overview__item:nth-child(2) {
+    border-right: 0;
+  }
+
+  .purchase-order-payment-overview__item:nth-child(-n + 2) {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  }
+
+  .purchase-order-flow {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 14px;
+    padding: 14px 12px;
+  }
+
+  .purchase-order-flow-step__line {
+    display: none;
   }
 }
 
 @media screen and (max-width: 875px) {
   .purchase-order-detail-card {
-    padding: 13px;
+    padding: 10px 12px;
 
     &--half {
-      padding: 13px !important;
+      padding: 10px 12px !important;
     }
   }
 
   .purchase-order-flow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 12px;
-    padding: 18px 12px;
+    gap: 12px;
+    padding: 14px 12px;
   }
 
   .purchase-order-related-table__data {
@@ -1144,30 +1039,16 @@ $chip-variants: (
 }
 
 @media screen and (max-width: 640px) {
-  .purchase-order-info-summary,
-  .purchase-order-payment-overview,
-  .purchase-order-payment-overview--with-difference {
+  .purchase-order-payment-overview {
     grid-template-columns: 1fr;
   }
 
-  .purchase-order-info-summary__item {
-    min-height: unset;
-    padding: 11px 12px;
-
-    &--amount .purchase-order-info-summary__content > strong {
-      font-size: 18px;
-    }
-  }
-
   .purchase-order-payment-overview__item {
-    border-right: 0 !important;
+    min-height: 50px;
 
     &:not(:last-child) {
+      border-right: 0;
       border-bottom: 1px solid rgba(148, 163, 184, 0.22);
-    }
-
-    &--difference {
-      border-top: 0;
     }
   }
 
@@ -1199,7 +1080,7 @@ $chip-variants: (
 @media screen and (max-width: 560px) {
   .purchase-order-flow {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 12px;
   }
 
   .purchase-order-photo-card__image {
@@ -1222,23 +1103,38 @@ $chip-variants: (
 .project-change-pending div { display: grid; gap: .2rem; overflow-wrap: anywhere; min-width: 0; }
 
 
-/* Identidad compacta: folio, proyecto, destino y factura encima de los importes. */
-.purchase-order-detail-card__header--compact {
-  flex-wrap: wrap;
+/* Identidad compacta: datos clave visibles antes de autorizar.
+   El concepto conserva su texto completo y ajusta las líneas si es largo. */
+.purchase-order-detail-card--main .purchase-order-detail-card__title-wrap {
+  flex: 1 1 260px;
+  align-items: flex-start;
 }
 .purchase-order-detail-card__title-wrap {
   min-width: 0;
   > div { min-width: 0; }
 }
-.purchase-order-identity {
+.purchase-order-heading {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 10px;
-  margin-top: 5px;
+}
+.purchase-order-identity {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
   font-size: 12px;
   color: $text-dark;
   overflow-wrap: anywhere;
+
+  &--context {
+    gap: 4px 18px;
+    line-height: 1.4;
+    > span { min-width: 0; }
+  }
+  &--secondary { margin: 0 0 8px; }
 }
 .purchase-order-action-with-help,
 .purchase-order-label-with-help {
@@ -1246,16 +1142,79 @@ $chip-variants: (
   align-items: center;
   gap: 5px;
 }
-.purchase-order-info-summary__content,
-.purchase-order-payment-overview__item > div {
-  min-width: 0;
+.purchase-order-ticket-count {
+  font-size: 12px;
+  color: $text;
+  flex-wrap: wrap;
 }
-.purchase-order-info-summary__content .purchase-order-detail-chip {
-  white-space: normal;
-  text-align: left;
+.purchase-order-financial-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin: 0 0 8px;
+
+  .purchase-order-detail-chip {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    gap: 4px;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+
+    mat-icon {
+      @include icon-size(15px);
+      flex: 0 0 auto;
+    }
+  }
 }
 .purchase-order-detail-card--main .project-change-pending {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
+}
+
+/* Consultas expandibles nativas, como el detalle de impuestos de Gastos.
+   Estilo local: no modifica el diseño global de modales ni otras pantallas. */
+.purchase-order-disclosure {
+  @include card-border(10px, $border, $white);
+  min-width: 0;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    list-style: none;
+    cursor: pointer;
+    padding: 7px 12px;
+    min-width: 0;
+    border-radius: 10px;
+
+    &::-webkit-details-marker { display: none; }
+    &:hover { background: #f5f9fc; }
+    &:focus-visible {
+      outline: 2px solid $primary;
+      outline-offset: -2px;
+    }
+  }
+  &__label {
+    color: $secondary;
+    font-size: 13px;
+    font-weight: 700;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  &__chevron {
+    color: $primary;
+    flex: 0 0 auto;
+    @include icon-size(21px);
+  }
+  &[open] > summary {
+    border-bottom: 1px solid $border;
+    border-radius: 10px 10px 0 0;
+
+    .purchase-order-disclosure__chevron { transform: rotate(180deg); }
+  }
+  &__body { padding: 10px 12px; min-width: 0; }
 }
 
 /* Siguiente paso: destacado contextual, no un nuevo estado de negocio.
@@ -1263,17 +1222,17 @@ $chip-variants: (
 .purchase-order-next-step {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 15px;
+  gap: 10px;
+  padding: 9px 12px;
   @include card-border(12px, rgba(39, 170, 225, .25), #f2f9fd);
 
   &__icon {
-    @include rounded-icon(36px);
+    @include rounded-icon(32px);
     mat-icon { @include icon-size(20px); }
   }
   &__text {
     display: grid;
-    gap: 4px;
+    gap: 3px;
     flex: 1 1 0;
     min-width: 0;
     > span { @include text-label(11px, 700, $primary); }
@@ -1323,5 +1282,18 @@ $chip-variants: (
   .purchase-order-next-step__actions {
     justify-content: stretch;
     > button { flex: 1 1 auto; }
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .purchase-order-detail-card--main .purchase-order-detail-card__title-wrap {
+    flex-basis: 100%;
+  }
+  .purchase-order-detail-card--main .purchase-order-detail-card__actions {
+    justify-content: flex-start;
+  }
+  .purchase-order-disclosure > summary,
+  .purchase-order-disclosure__body {
+    padding-inline: 9px;
   }
 }

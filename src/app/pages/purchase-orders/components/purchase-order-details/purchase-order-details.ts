@@ -317,6 +317,8 @@ export class PurchaseOrderDetails implements OnInit {
   history: PurchaseOrderHistoryItem[] = [];
   paginatedExpenses: PurchaseOrderExpense[] = [];
   paginatedHistory: PurchaseOrderHistoryItem[] = [];
+  // La tabla de historial se monta al abrir por primera vez y conserva su paginación.
+  historyPanelActivated = false;
 
   paymentSummary: PurchaseOrderPaymentSummary = this.getEmptyPaymentSummary();
 
@@ -1806,7 +1808,7 @@ export class PurchaseOrderDetails implements OnInit {
           ? 'Pago parcial'
           : hasExpenses
             ? 'Pago pendiente'
-            : 'Pago completado';
+            : 'Pago de gastos';
 
     const paymentStepDate =
       hasFullPayment
@@ -1828,19 +1830,28 @@ export class PurchaseOrderDetails implements OnInit {
     const reconciledPhoto =
       reconciledPhotos[0];
 
+    // Etiquetas de presentación: no describir como realizada una etapa pendiente.
     const photoStepLabel =
-      this.photos.length > 1
-        ? 'Fotos subidas'
-        : 'Foto subida';
+      hasPhotos
+        ? this.photos.length > 1
+          ? 'Tickets cargados'
+          : 'Ticket cargado'
+        : isAuthorized
+          ? 'Pendiente de ticket'
+          : 'Carga de ticket';
 
     const reconciledStepLabel =
-      reconciledPhotosCount > 1
-        ? 'Fotos conciliadas'
-        : 'Foto conciliada';
+      hasReconciledPhoto
+        ? reconciledPhotosCount > 1
+          ? 'Tickets conciliados'
+          : 'Ticket conciliado'
+        : hasPhotos
+          ? 'Pendiente de conciliar'
+          : 'Conciliación de ticket';
 
     const reconciledStepDate =
       reconciledPhotosCount > 1
-        ? `${reconciledPhotosCount} fotos`
+        ? `${reconciledPhotosCount} tickets`
         : hasReconciledPhoto
           ? reconciledPhoto
             ?.reconciledAt ??
@@ -1852,9 +1863,15 @@ export class PurchaseOrderDetails implements OnInit {
     // =========================================================
 
     const expenseStepLabel =
-      reconciledPhotosCount > 1
-        ? 'Gastos registrados'
-        : 'Gasto registrado';
+      allReconciledPhotosHaveExpense
+        ? reconciledPhotosCount > 1
+          ? 'Gastos registrados'
+          : 'Gasto registrado'
+        : hasExpenses || hasReconciledPhoto
+          ? detail.will_have_invoice
+            ? 'Pendiente de relacionar XML'
+            : 'Pendiente de registrar gasto'
+          : 'Registro de gastos';
 
     const expenseStepDate =
       hasExpenses &&
@@ -1937,7 +1954,7 @@ export class PurchaseOrderDetails implements OnInit {
 
         date:
           this.photos.length > 1
-            ? `${this.photos.length} fotos`
+            ? `${this.photos.length} tickets`
             : firstPhoto
               ?.uploadedAt ??
             'Pendiente',
@@ -2748,14 +2765,14 @@ export class PurchaseOrderDetails implements OnInit {
       detail.status === 'authorized' &&
       !hasPhotos
     ) {
-      return 'Autorizada sin foto';
+      return 'Pendiente de ticket';
     }
 
     if (
       hasPhotos &&
       !hasReconciledPhoto
     ) {
-      return 'Foto pendiente de conciliar';
+      return 'Ticket pendiente de conciliar';
     }
 
     if (
@@ -2763,8 +2780,8 @@ export class PurchaseOrderDetails implements OnInit {
       !hasExpenses
     ) {
       return reconciledPhotosCount > 1
-        ? 'Fotos conciliadas sin gasto'
-        : 'Foto conciliada sin gasto';
+        ? 'Tickets conciliados sin gasto'
+        : 'Ticket conciliado sin gasto';
     }
 
     if (hasExpenses) {
@@ -2912,7 +2929,7 @@ export class PurchaseOrderDetails implements OnInit {
   private getPhotoStatusLabel(status: string): string {
     switch (status) {
       case 'reconciled':
-        return 'Foto conciliada';
+        return 'Ticket conciliado';
 
       case 'discarded':
         return 'Descartada';
@@ -3045,7 +3062,7 @@ export class PurchaseOrderDetails implements OnInit {
     );
 
     const requestedDifferenceLabel = exceedsRequested
-      ? 'Excedente vs solicitado'
+      ? 'Gasto superior al solicitado'
       : isUnderRequested
         ? 'Sobrante vs solicitado'
         : 'Diferencia vs solicitado';
