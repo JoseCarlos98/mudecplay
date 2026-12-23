@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, EventEmitter, OnInit, Output, inject, signal } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, OnInit, Output, TemplateRef, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -37,6 +37,7 @@ export class ProjectChangeRequests implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   @Output() readonly requestsChanged = new EventEmitter<void>();
+  readonly sharedHeader = input<TemplateRef<unknown> | null>(null);
   readonly loading = signal(false);
   readonly resolving = signal(false);
   readonly error = signal('');

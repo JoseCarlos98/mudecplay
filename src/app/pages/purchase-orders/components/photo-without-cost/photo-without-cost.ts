@@ -1,5 +1,5 @@
 import { CommonModule, Location } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, TemplateRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -19,7 +19,7 @@ import {
   DataTableActionEvent,
   DataTableExtraAction,
 } from '../../../../shared/ui/data-table/interfaces/table-interfaces';
-import { Autocomplete } from '../../../../shared/ui/autocomplete/autocomplete';
+import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
 import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
 
@@ -29,7 +29,7 @@ import { DialogService } from '../../../../shared/services/dialog.service';
 import { PurchaseOrdersService } from '../../services/purchase-orders.service';
 import { AuthService } from '../../../../auth/services/auth.service';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
-import { ORDER_DETAIL_ROLES, TicketOrderContext, readTicketNavigationState, validTicketId } from '../../helpers/ticket-navigation';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, readTicketNavigationState, normalizeTicketProjects, validTicketId } from '../../helpers/ticket-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -131,7 +131,7 @@ function resolvePhotoStatusVariant(
     // UI
     ModuleHeader,
     DataTable,
-    Autocomplete,
+    SearchMultiSelect,
     BtnsSection,
     LoadingOverlay,
 
@@ -157,6 +157,7 @@ export class PhotoWithoutCost implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly embedded = input(false);
+  readonly sharedHeader = input<TemplateRef<unknown> | null>(null);
   orderContext: TicketOrderContext | null = null;
   readonly loadError = signal(false);
   private requestSequence = 0;
@@ -220,8 +221,9 @@ export class PhotoWithoutCost implements OnInit {
   filters: entity.FiltersTicketPhotos = {
     page: 1,
     limit: 5,
-    project_id: null,
+    project_ids: [],
   };
+  private appliedProjects: Catalog[] = [];
 
   photoTicketsTableData: PendingTicketPhotosTableData = {
     data: [],
@@ -232,7 +234,7 @@ export class PhotoWithoutCost implements OnInit {
   };
 
   formFilters = this.fb.group({
-    project: this.fb.control<Catalog | number | string | null>(null),
+    projects: this.fb.nonNullable.control<Catalog[]>([]),
   });
 
   // ==========================
@@ -245,16 +247,14 @@ export class PhotoWithoutCost implements OnInit {
       this.orderContext = state.ticketOrderContext ?? null;
     }
     if (this.orderContext) {
-      this.formFilters.patchValue({ project: this.orderContext.project }, { emitEvent: false });
+      this.formFilters.patchValue({
+        projects: this.orderContext.project ? [this.orderContext.project] : [],
+      }, { emitEvent: false });
       this.filters = this.buildBackendFiltersFromUi();
       this.loadPhotos();
     } else {
       this.restoreFiltersFromStorage();
     }
-  }
-
-  onProjectSelected(project: Catalog): void {
-    this.formFilters.patchValue({ project }, { emitEvent: false });
   }
 
   returnToOrder(): void {
@@ -267,8 +267,9 @@ export class PhotoWithoutCost implements OnInit {
   leaveOrderContext(): void {
     this.orderContext = null;
     // La salida contextual no modifica los filtros ordinarios guardados.
-    this.formFilters.reset({ project: null }, { emitEvent: false });
-    this.filters = { page: 1, limit: 5, project_id: null };
+    this.formFilters.reset({ projects: [] }, { emitEvent: false });
+    this.appliedProjects = [];
+    this.filters = { page: 1, limit: 5, project_ids: [] };
     this.location.replaceState(this.router.url, '', {
       ...(this.location.getState() as object), ticketOrderContext: null, ticketReturnTarget: undefined,
     });
@@ -281,7 +282,8 @@ export class PhotoWithoutCost implements OnInit {
   get hasActiveFilters(): boolean {
     const value = this.formFilters.getRawValue();
 
-    return !!this.getCatalogId(value.project ?? null);
+    return normalizeTicketProjects(value.projects).length > 0 ||
+      this.appliedProjects.length > 0;
   }
 
   get photos(): entity.PendingTicketPhotoRow[] {
@@ -300,12 +302,11 @@ export class PhotoWithoutCost implements OnInit {
   //  HELPER: UI → FILTROS BACKEND
   // ==========================
   private buildBackendFiltersFromUi(): entity.FiltersTicketPhotos {
-    const value = this.formFilters.getRawValue();
-
+    this.appliedProjects = normalizeTicketProjects(this.formFilters.getRawValue().projects);
     return {
       page: 1,
       limit: this.filters.limit,
-      project_id: this.getCatalogId(value.project ?? null),
+      project_ids: this.appliedProjects.map(project => Number(project.id)),
     };
   }
 
@@ -322,15 +323,16 @@ export class PhotoWithoutCost implements OnInit {
   clearAllAndSearch(): void {
     this.formFilters.reset(
       {
-        project: null,
+        projects: [],
       },
       { emitEvent: false },
     );
 
+    this.appliedProjects = [];
     this.filters = {
       page: 1,
       limit: this.filters.limit,
-      project_id: null,
+      project_ids: [],
     };
 
     if (!this.orderContext) this.storage.removeItem(PHOTO_WITHOUT_COST_FILTERS_KEY);
@@ -588,7 +590,10 @@ export class PhotoWithoutCost implements OnInit {
   //  LOCAL STORAGE
   // ==========================
   private restoreFiltersFromStorage(): void {
-    const saved = this.storage.getItem<entity.FiltersTicketPhotos & { project?: Catalog | null }>(
+    const saved = this.storage.getItem<entity.FiltersTicketPhotos & {
+      projects?: Catalog[];
+      project?: Catalog | null;
+    }>(
       PHOTO_WITHOUT_COST_FILTERS_KEY,
     );
 
@@ -597,34 +602,31 @@ export class PhotoWithoutCost implements OnInit {
       return;
     }
 
+    // Compatibilidad con el filtro singular guardado antes de OC-03.1.
+    const savedIds = Array.isArray(saved.project_ids)
+      ? saved.project_ids : saved.project_id ? [saved.project_id] : [];
+    const savedCatalog = normalizeTicketProjects(Array.isArray(saved.projects)
+      ? saved.projects : saved.project ? [saved.project] : []);
+    this.appliedProjects = normalizeTicketProjects(savedIds).map(project =>
+      savedCatalog.find(item => item.id === project.id) ?? project);
     this.filters = {
-      page: saved.page ?? 1,
-      limit: saved.limit ?? this.filters.limit,
-      project_id: saved.project_id ?? null,
+      page: validTicketId(saved.page) ?? 1,
+      limit: PAGE_SIZE_OPTIONS.includes(saved.limit) ? saved.limit : this.filters.limit,
+      project_ids: this.appliedProjects.map(project => Number(project.id)),
     };
 
-    this.formFilters.patchValue(
-      {
-        project: this.filters.project_id
-          ? saved.project && validTicketId(saved.project.id) === validTicketId(this.filters.project_id)
-            ? saved.project
-            : { id: this.filters.project_id, name: 'Proyecto #' + this.filters.project_id }
-          : null,
-      },
-      { emitEvent: false },
-    );
+    this.formFilters.patchValue({ projects: [...this.appliedProjects] }, { emitEvent: false });
 
     this.loadPhotos();
   }
 
   private saveFiltersToStorage(): void {
     if (this.orderContext) return;
-    const project = this.formFilters.getRawValue().project;
     this.storage.setItem(PHOTO_WITHOUT_COST_FILTERS_KEY, {
-      project: project && typeof project === 'object' ? project : null,
+      projects: this.appliedProjects,
       page: this.filters.page,
       limit: this.filters.limit,
-      project_id: this.filters.project_id ?? null,
+      project_ids: this.filters.project_ids ?? [],
     });
   }
 
@@ -708,7 +710,4 @@ export class PhotoWithoutCost implements OnInit {
     }
   }
 
-  private getCatalogId(value: Catalog | number | string | null): number | null {
-    return validTicketId(value && typeof value === 'object' ? value.id : value);
-  }
 }

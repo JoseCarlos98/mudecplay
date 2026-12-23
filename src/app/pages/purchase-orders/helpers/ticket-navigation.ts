@@ -54,3 +54,18 @@ export function ticketErrorMessage(error: any, fallback: string): string {
   return Array.isArray(message) ? message.join(' · ') || fallback
     : typeof message === 'string' && message.trim() ? message : fallback;
 }
+
+/** Normaliza las selecciones de catálogo y los IDs guardados por versiones anteriores. */
+export function normalizeTicketProjects(value: unknown): Catalog[] {
+  if (!Array.isArray(value)) return [];
+  const projects = new Map<number, Catalog>();
+  for (const item of value) {
+    const catalog = item && typeof item === 'object' ? item as Partial<Catalog> : null;
+    const id = validTicketId(catalog ? catalog.id : item);
+    if (!id || projects.has(id)) continue;
+    const name = typeof catalog?.name === 'string' && catalog.name.trim()
+      ? catalog.name : 'Proyecto #' + id;
+    projects.set(id, { id, name });
+  }
+  return [...projects.values()];
+}

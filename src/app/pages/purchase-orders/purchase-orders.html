@@ -40,11 +40,6 @@
   }
 </ng-template>
 
-@if ((activeTab() === 'project-changes' && canReviewProjectChanges) || (activeTab() === 'tickets' && canReviewTickets)) {
-  <div class="card-content shadow-md purchase-orders-navigation">
-    <ng-container *ngTemplateOutlet="purchaseOrdersHeader"></ng-container>
-  </div>
-}
   <div class="c-table-page c-table-page--min-height" [hidden]="activeTab() !== 'orders'">
     <div class="card-content shadow-md">
       <ng-container *ngTemplateOutlet="purchaseOrdersHeader"></ng-container>
@@ -283,9 +278,11 @@
 
 <!-- Las pestañas consultadas se mantienen montadas para conservar sus filtros y página. -->
 @if (ticketsVisited() && canReviewTickets) {
-  <app-photo-without-cost [embedded]="true" [hidden]="activeTab() !== 'tickets'"></app-photo-without-cost>
+  <app-photo-without-cost [embedded]="true" [sharedHeader]="purchaseOrdersHeader"
+    [hidden]="activeTab() !== 'tickets'"></app-photo-without-cost>
 }
 @if (projectChangesVisited() && canReviewProjectChanges) {
-  <app-project-change-requests [hidden]="activeTab() !== 'project-changes'"
+  <app-project-change-requests [sharedHeader]="purchaseOrdersHeader"
+    [hidden]="activeTab() !== 'project-changes'"
     (requestsChanged)="onProjectRequestsChanged()"></app-project-change-requests>
 }

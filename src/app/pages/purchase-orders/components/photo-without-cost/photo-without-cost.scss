@@ -9,3 +9,13 @@
   flex: 1 1 0;
   min-width: 0;
 }
+
+@media screen and (max-width: 875px) {
+  :host { height: auto; }
+}
+
+.ticket-list-error {
+  color: var(--color-error);
+  font-size: 0.8rem;
+  margin: 0.5rem 0 0;
+}

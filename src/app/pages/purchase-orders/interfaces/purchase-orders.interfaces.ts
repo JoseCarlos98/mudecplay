@@ -400,6 +400,7 @@ export interface PurchaseOrderFilters {
   is_extra_work?: boolean | null;
 
   project_id?: number | null;
+  project_ids?: number[];
 
   ticket_filter?:
   | 'all'
@@ -655,6 +656,7 @@ export interface FiltersTicketPhotos {
   page: number;
   limit: number;
   project_id?: number | null;
+  project_ids?: number[];
 }
 
 export interface PendingTicketPhotosPaginatedResponse {

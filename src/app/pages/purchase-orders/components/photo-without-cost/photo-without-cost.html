@@ -1,27 +1,17 @@
 <div class="c-table-page c-table-page--min-height">
   <div class="card-content shadow-md">
-    @if (!embedded()) {
-      <app-module-header title="Tickets por conciliar" [config]="headerConfig"
+    @if (sharedHeader(); as header) {
+      <ng-container *ngTemplateOutlet="header"></ng-container>
+    } @else if (!embedded()) {
+      <app-module-header [title]="orderContext ? 'Tickets para ' + orderContext.folio : 'Tickets por conciliar'" [config]="headerConfig"
         (action)="onHeaderAction($event)">
       </app-module-header>
     }
-    @if (orderContext; as context) {
-      <div class="c-info-card">
-        <div class="c-info-card__icon"><mat-icon>receipt_long</mat-icon></div>
-        <div class="c-info-card__content">
-          <h3 class="c-info-card__title">Conciliar con {{ context.folio }}</h3>
-          <p>Selecciona el ticket correspondiente. El proyecto se filtra inicialmente según la orden.</p>
-          <button type="button" class="btn-outline" (click)="leaveOrderContext()">Quitar contexto</button>
-        </div>
-      </div>
-    }
-
     <form [formGroup]="formFilters">
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5">
-        <app-autocomplete formControlName="project" label="Proyecto" placeholder="Buscar proyecto"
-          [remote]="true" [requireSelection]="true" catalogType="project"
-          (optionSelected)="onProjectSelected($event)">
-        </app-autocomplete>
+      <div class="c-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5">
+        <app-autocomplete-multiple formControlName="projects" label="Proyectos"
+          [remote]="true" catalogType="project" valueMode="objects">
+        </app-autocomplete-multiple>
 
         <app-btns-section
           class="filter-actions"
@@ -29,26 +19,17 @@
           [hasActiveFilters]="hasActiveFilters"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
+        @if (orderContext) {
+          <div><button type="button" class="btn-outline" (click)="leaveOrderContext()">Quitar contexto</button></div>
+        }
       </div>
     </form>
+    @if (loadError()) {
+      <p role="alert" class="ticket-list-error">No se pudieron consultar los tickets. Vuelve a utilizar Buscar.</p>
+    }
   </div>
 
   <div class="c-module-table">
-    @if (loadError()) {
-      <div class="c-info-card" role="alert">
-        <div class="c-info-card__content">
-          <strong>No se pudieron consultar los tickets.</strong>
-          <button type="button" class="btn-outline" (click)="loadPhotos()">Reintentar</button>
-        </div>
-      </div>
-    } @else if (!loadingTable() && photos.length === 0) {
-      <div class="c-info-card" role="status">
-        <div class="c-info-card__icon"><mat-icon>receipt_long</mat-icon></div>
-        <div class="c-info-card__content">
-          <strong>No hay tickets pendientes{{ hasActiveFilters ? ' para este proyecto' : '' }}.</strong>
-        </div>
-      </div>
-    }
     <app-data-table
       [data]="photos"
       [columnsConfig]="columnsConfig"

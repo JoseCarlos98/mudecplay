@@ -41,7 +41,9 @@ export class PurchaseOrdersService {
         filters.will_have_invoice,
       );
       params = setScalar(params, 'is_extra_work', filters.is_extra_work);
-      params = setScalar(params, 'project_id', filters.project_id);
+      params = filters.project_ids?.length
+        ? this.appendProjectFilters(params, filters)
+        : setScalar(params, 'project_id', filters.project_id);
 
       if (filters.sorts?.length) {
         const sort = filters.sorts
@@ -159,12 +161,7 @@ export class PurchaseOrdersService {
     if (filters.startDate) params = params.set('startDate', filters.startDate);
     if (filters.endDate) params = params.set('endDate', filters.endDate);
 
-    if (filters.project_id) {
-      params = params.set(
-        'project_id',
-        filters.project_id,
-      );
-    }
+    params = this.appendProjectFilters(params, filters);
 
     if (filters.ticket_filter) {
       params = params.set(
@@ -272,6 +269,20 @@ export class PurchaseOrdersService {
     );
   }
 
+  private appendProjectFilters(
+    params: HttpParams,
+    filters: { project_id?: number | null; project_ids?: number[] },
+  ): HttpParams {
+    const ids = [...new Set(filters.project_ids ?? [])]
+      .filter(id => Number.isSafeInteger(id) && id > 0);
+    if (ids.length) {
+      for (const id of ids) params = params.append('project_ids', String(id));
+    } else if (filters.project_id) {
+      params = params.set('project_id', String(filters.project_id));
+    }
+    return params;
+  }
+
   getPendingTicketPhotos(
     filters?: entity.FiltersTicketPhotos,
   ): Observable<entity.PendingTicketPhotosPaginatedResponse> {
@@ -281,9 +292,7 @@ export class PurchaseOrdersService {
       params = params.set('page', String(filters.page));
       params = params.set('limit', String(filters.limit));
 
-      if (filters.project_id) {
-        params = params.set('project_id', String(filters.project_id));
-      }
+      params = this.appendProjectFilters(params, filters);
     }
 
     return this.http.get<entity.PendingTicketPhotosPaginatedResponse>(

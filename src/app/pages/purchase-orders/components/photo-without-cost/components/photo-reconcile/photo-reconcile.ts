@@ -37,7 +37,7 @@ import { InputSelect } from '../../../../../../shared/ui/input-select/input-sele
 import { PurchaseOrdersService } from '../../../../services/purchase-orders.service';
 import { ModalSeePhoto } from '../modal-see-photo/modal-see-photo';
 import { PermissionsService } from '../../../../../../auth/services/permissions.service';
-import { ORDER_DETAIL_ROLES, TicketOrderContext, TicketReturnTarget, readTicketNavigationState, ticketErrorMessage, validTicketId } from '../../../../helpers/ticket-navigation';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, TicketReturnTarget, readTicketNavigationState, ticketErrorMessage, normalizeTicketProjects, validTicketId } from '../../../../helpers/ticket-navigation';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
@@ -269,7 +269,7 @@ export class PhotoReconcile implements OnInit {
   get hasActiveFilters(): boolean {
     const value = this.formFilters.getRawValue();
 
-    const selectedProjectId = this.resolveSelectedProjectId(value.projects ?? []);
+    const selectedProjectIds = normalizeTicketProjects(value.projects).map(project => Number(project.id));
     const initialProjectId = this.data?.project_id
       ? Number(this.data.project_id)
       : null;
@@ -280,7 +280,9 @@ export class PhotoReconcile implements OnInit {
     );
 
     const hasSearch = !!value.search?.trim();
-    const hasProjectChanged = selectedProjectId !== initialProjectId;
+    const hasProjectChanged = initialProjectId === null
+      ? selectedProjectIds.length > 0
+      : selectedProjectIds.length !== 1 || selectedProjectIds[0] !== initialProjectId;
     const hasTicketFilter = value.ticket_filter !== 'all';
 
     return hasDates || hasSearch || hasProjectChanged || hasTicketFilter;
@@ -566,7 +568,7 @@ loadAvailableOrders(): void {
     if (this.orderContext) {
       return { ...this.filters, page: 1, limit,
         purchase_order_id: this.orderContext.orderId,
-        search: '', project_id: null, startDate: null, endDate: null, ticket_filter: 'all',
+        search: '', project_id: null, project_ids: [], startDate: null, endDate: null, ticket_filter: 'all',
       };
     }
     return {
@@ -575,7 +577,8 @@ loadAvailableOrders(): void {
       page,
       limit,
       search: value.search?.trim() || '',
-      project_id: this.resolveSelectedProjectId(value.projects ?? []),
+      project_id: null,
+      project_ids: normalizeTicketProjects(value.projects).map(project => Number(project.id)),
       startDate: value.dateRange?.startDate ?? null,
       endDate: value.dateRange?.endDate ?? null,
       ticket_filter: value.ticket_filter ?? 'all',
@@ -591,16 +594,6 @@ loadAvailableOrders(): void {
         name: this.data?.project_name || 'Proyecto de la foto',
       },
     ];
-  }
-
-  private resolveSelectedProjectId(projects: Catalog[]): number | null {
-    const project = projects?.[0];
-
-    if (!project?.id) return null;
-
-    const projectId = Number(project.id);
-
-    return Number.isFinite(projectId) && projectId > 0 ? projectId : null;
   }
 
   onHeaderAction(action: string): void {

@@ -41,7 +41,7 @@
 
               <app-autocomplete-multiple
                 formControlName="projects"
-                label="Proyecto"
+                label="Proyectos"
                 [remote]="true"
                 catalogType="project"
                 valueMode="objects">
@@ -86,17 +86,7 @@
               </app-loading-overlay>
             }
 
-            @if (!loadingPhotoDetail() && !loadingOrders() && !photoDetailError() && !ordersError() && orders.length === 0) {
-              <div class="photo-reconcile-empty">
-                <mat-icon>assignment_late</mat-icon>
-                <strong>No hay O.C. disponibles</strong>
-                <p>
-                  {{ orderContext ? 'La O.C. indicada no está disponible para conciliar. Puede que ya no esté autorizada o que su pago esté completo.' : 'No se encontraron órdenes disponibles. Revisa el proyecto, las fechas o el filtro de tickets.' }}
-                </p>
-              </div>
-            }
-
-            @if (!loadingPhotoDetail() && !loadingOrders() && !photoDetailError() && !ordersError() && orders.length > 0) {
+            @if (!loadingPhotoDetail() && !loadingOrders() && !photoDetailError() && !ordersError()) {
               <div class="photo-reconcile-table__content">
                 <app-data-table
                   class="photo-reconcile-table__data"
