@@ -29,7 +29,7 @@ import { DialogService } from '../../../../shared/services/dialog.service';
 import { PurchaseOrdersService } from '../../services/purchase-orders.service';
 import { AuthService } from '../../../../auth/services/auth.service';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
-import { ORDER_DETAIL_ROLES, TicketOrderContext, readTicketNavigationState, normalizeTicketProjects, validTicketId } from '../../helpers/ticket-navigation';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, readTicketNavigationState, normalizeTicketProjects, validTicketId, canReadPendingTickets } from '../../helpers/ticket-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -178,6 +178,10 @@ export class PhotoWithoutCost implements OnInit {
   get canOperateTickets(): boolean {
     return this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR');
   }
+  get canReadTickets(): boolean {
+    return this.canOperateTickets ||
+      (this.embedded() && canReadPendingTickets(role => this.permissions.hasRole(role)));
+  }
   readonly columnsConfig = COLUMNS_CONFIG;
   readonly displayedColumns = DISPLAYED_COLUMNS;
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -203,7 +207,7 @@ export class PhotoWithoutCost implements OnInit {
       type: 'reconcilePhoto',
       icon: 'fact_check',
       tooltip: () => this.orderContext ? 'Conciliar con ' + this.orderContext.folio : 'Conciliar con O.C.',
-      visible: () => true,
+      visible: () => this.canOperateTickets,
       disabled: (row) => row.status !== 'pending',
     },
     {
@@ -241,7 +245,7 @@ export class PhotoWithoutCost implements OnInit {
   //  CICLO DE VIDA
   // ==========================
   ngOnInit(): void {
-    if (!this.canOperateTickets) return;
+    if (!this.canReadTickets) return;
     if (!this.embedded() && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
       const state = readTicketNavigationState(this.router.getCurrentNavigation()?.extras.state ?? this.location.getState());
       this.orderContext = state.ticketOrderContext ?? null;
@@ -343,7 +347,7 @@ export class PhotoWithoutCost implements OnInit {
   //  DATA
   // ==========================
   loadPhotos(): void {
-    if (!this.canOperateTickets) return;
+    if (!this.canReadTickets) return;
     const sequence = ++this.requestSequence;
     this.loadingTable.set(true);
     this.loadError.set(false);
@@ -493,7 +497,8 @@ export class PhotoWithoutCost implements OnInit {
   //  ACCIONES TABLA
   // ==========================
   onTableAction(event: PhotoWithoutCostAction): void {
-    if (!this.canOperateTickets) return;
+    if (!this.canReadTickets) return;
+    if (event.type !== 'viewPhoto' && !this.canOperateTickets) return;
     switch (event.type) {
       case 'viewPhoto':
         this.viewPhoto(event.row);

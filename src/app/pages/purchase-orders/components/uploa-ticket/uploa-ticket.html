@@ -95,7 +95,7 @@
                 } @else {
                     <div class="ticket-upload-info">
                         <mat-icon>info</mat-icon>
-                        <p>Subir el ticket no lo vincula todavía a una orden ni registra un gasto. {{ returnTarget ? 'Después podrás revisarlo para conciliar.' : 'Quedará disponible para revisión administrativa.' }}</p>
+                        <p>Subir el ticket no lo vincula todavía a una orden ni registra un gasto. {{ returnTarget && canReconcileTickets ? 'Después podrás revisarlo para conciliar.' : 'Quedará disponible para revisión administrativa.' }}</p>
                     </div>
                 }
 

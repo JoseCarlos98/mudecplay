@@ -5,7 +5,7 @@
     (action)="onHeaderAction($event)">
   </app-module-header>
 
-  @if (canReviewProjectChanges || canReviewTickets) {
+  @if (canReviewProjectChanges || canViewTicketsTab) {
     <nav class="purchase-orders-tabs" aria-label="Secciones de órdenes de compra">
       <button type="button" class="purchase-orders-tab"
         [class.purchase-orders-tab--active]="activeTab() === 'orders'"
@@ -15,7 +15,7 @@
         Órdenes de compra
       </button>
 
-      @if (canReviewTickets) {
+      @if (canViewTicketsTab) {
         <button type="button" class="purchase-orders-tab"
           [class.purchase-orders-tab--active]="activeTab() === 'tickets'"
           [attr.aria-pressed]="activeTab() === 'tickets'"
@@ -277,7 +277,7 @@
   </app-loading-overlay>
 
 <!-- Las pestañas consultadas se mantienen montadas para conservar sus filtros y página. -->
-@if (ticketsVisited() && canReviewTickets) {
+@if (ticketsVisited() && canViewTicketsTab) {
   <app-photo-without-cost [embedded]="true" [sharedHeader]="purchaseOrdersHeader"
     [hidden]="activeTab() !== 'tickets'"></app-photo-without-cost>
 }

@@ -1,310 +1,145 @@
 <div class="card-content-form">
-
   <app-module-header
     [title]="pageTitle"
     [config]="headerConfig"
-    (action)="onHeaderAction($event)"
-  >
+    (action)="onHeaderAction($event)">
   </app-module-header>
-
 
   <form
     [formGroup]="form"
     (ngSubmit)="saveData()"
     id="form"
-    class="c-form"
-  >
+    class="c-form purchase-order-form">
 
     <div class="c-form-layout">
+      <section class="c-form-section purchase-order-form__section">
 
-      <!-- ===================================================
-           DATOS DE LA ORDEN
-           =================================================== -->
-
-      <section class="c-form-section">
-
-        <div class="c-form-section__header">
-
-          <div>
-
-            <h3 class="c-form-section__title">
-              Datos de la orden
-            </h3>
-
-            <p class="c-form-section__desc">
-              Captura la información general de la orden de compra.
-            </p>
-
+        <!-- Los avisos de bloqueo/corrección son parte del flujo de edición. -->
+        @if (showFormStatusAlert) {
+          <div class="c-form-alert" [ngClass]="formStatusAlertClass" role="status">
+            <mat-icon class="c-form-alert__icon">{{ formStatusAlertIcon }}</mat-icon>
+            <div class="c-form-alert__content">{{ formStatusAlertMessage }}</div>
           </div>
+        }
 
-        </div>
+        @if (pendingProjectChange) {
+          <div class="c-form-alert c-form-alert--warning" role="status">
+            <mat-icon class="c-form-alert__icon">info</mat-icon>
+            <div class="c-form-alert__content">{{ projectHelpText }}</div>
+          </div>
+        }
 
-
-        <div class="c-form-grid c-form-grid--three">
-
+        <div class="c-form-grid purchase-order-form__grid">
           <div class="c-form-grid__field">
-
             <app-autocomplete
               formControlName="project_id"
-              label="Proyecto"
+              [label]="destinationType === 'warehouse' ? 'Proyecto de referencia' : 'Proyecto'"
               placeholder="Buscar proyecto"
               [remote]="true"
               catalogType="project"
-            >
+              [showInfo]="!pendingProjectChange"
+              [infoTooltip]="projectHelpText">
             </app-autocomplete>
-
           </div>
 
-
           <div class="c-form-grid__field">
-
             <app-input-select
               formControlName="destination_type"
               label="Destino"
-              [options]="destinationTypeOptions"
-            >
+              [options]="destinationTypeOptions">
             </app-input-select>
-
           </div>
 
-
           <div class="c-form-grid__field">
-
             <app-input-select
               formControlName="will_have_invoice"
-              label="¿Tendrá factura?"
-              [options]="invoiceOptions"
-            >
+              label="Factura"
+              [options]="invoiceOptions">
             </app-input-select>
-
           </div>
-
-        </div>
-
-
-        <div class="c-form-grid c-form-grid--two-wide">
 
           <div class="c-form-grid__field">
-
-            <app-input-field
-              formControlName="requested_amount"
-              label="Monto solicitado"
-              type="money"
-            >
-            </app-input-field>
-
-          </div>
-
-
-          <div class="c-form-grid__field">
-
-            <app-input-field
-              formControlName="concept"
-              label="Concepto"
-              type="text"
-            >
-            </app-input-field>
-
-          </div>
-
-        </div>
-
-      </section>
-
-
-      <!-- ===================================================
-           SOLICITUD Y CONTROL
-           =================================================== -->
-
-      <section class="c-form-section">
-
-        <div class="c-form-section__header">
-
-          <div>
-
-            <h3 class="c-form-section__title">
-              Solicitud y control
-            </h3>
-
-            <p class="c-form-section__desc">
-              Información de la solicitud y seguimiento inicial.
-            </p>
-
-          </div>
-
-        </div>
-
-
-        @if (showFormStatusAlert) {
-
-          <div
-            class="c-form-alert"
-            [ngClass]="formStatusAlertClass"
-          >
-
-            <mat-icon class="c-form-alert__icon">
-              {{ formStatusAlertIcon }}
-            </mat-icon>
-
-            <div class="c-form-alert__content">
-              {{ formStatusAlertMessage }}
-            </div>
-
-          </div>
-
-        }
-
-
-        <div class="c-form-grid c-form-grid--two">
-
-          <div class="c-form-grid__field">
-
             <app-input-select
               formControlName="requested_by_employee_id"
               label="Solicitante"
-              [options]="requesterOptions"
-            >
+              [options]="requesterOptions">
             </app-input-select>
-
           </div>
 
-
           <div class="c-form-grid__field">
-
             <app-input-field
-              formControlName="captured_by"
-              label="Capturado por"
-              type="text"
-            >
+              formControlName="requested_amount"
+              label="Monto solicitado"
+              type="money">
             </app-input-field>
-
-            <small class="c-form-field-helper">
-              Se asigna automáticamente al usuario que captura la O.C.
-            </small>
-
           </div>
 
+          <div class="c-form-grid__field purchase-order-form__concept">
+            <app-input-field
+              formControlName="concept"
+              label="Concepto"
+              type="text">
+            </app-input-field>
+          </div>
         </div>
 
-
-        <!-- =================================================
-             BANDERAS DE CONTROL
-             ================================================= -->
-
-        <div class="c-form-grid c-form-grid--two">
-
-          <!-- TRABAJO EXTRA -->
-
-          <div class="c-form-grid__field">
-
+        <div class="purchase-order-form__options">
+          <div class="purchase-order-form__option">
             <label class="c-form-check">
-
-              <input
-                type="checkbox"
-                formControlName="is_extra_work"
-              />
-
-              <span>
-                Trabajo extra
-              </span>
-
+              <input type="checkbox" formControlName="is_extra_work" />
+              <span>Trabajo extra</span>
             </label>
-
-            <small class="c-form-field-helper">
-              {{ extraWorkHelpText }}
-            </small>
-
+            <app-action-popover
+              title="Trabajo extra"
+              [message]="extraWorkHelpText"
+              kind="info"
+              [infoTrigger]="true">
+            </app-action-popover>
           </div>
 
-
-          <!-- XML / FACTURA EN CERO -->
-
-          <div class="c-form-grid__field">
-
+          <div class="purchase-order-form__option">
             <label class="c-form-check">
-
-              <input
-                type="checkbox"
-                formControlName="is_zero_amount_invoice"
-              />
-
-              <span>
-                XML/factura en $0.00
-              </span>
-
+              <input type="checkbox" formControlName="is_zero_amount_invoice" />
+              <span>XML/factura en $0.00</span>
             </label>
-
-            <small class="c-form-field-helper">
-              {{ zeroAmountInvoiceHelpText }}
-            </small>
-
+            <app-action-popover
+              title="XML/factura en $0.00"
+              [message]="zeroAmountInvoiceHelpText"
+              kind="info"
+              [infoTrigger]="true">
+            </app-action-popover>
           </div>
-
         </div>
-
 
         @if (isZeroAmountInvoice) {
-
           <div class="c-form-grid c-form-grid--one">
-
             <div class="c-form-grid__field">
-
               <app-input-field
                 formControlName="zero_amount_reason"
                 label="Motivo del XML/factura en cero"
-                type="text"
-              >
+                type="text">
               </app-input-field>
-
+              <small class="c-form-field-helper">
+                El monto solicitado debe ser $0.00 y el motivo es obligatorio.
+              </small>
             </div>
-
           </div>
-
-
-          <div
-            class="c-form-alert c-form-alert--info purchase-order-form-alert"
-          >
-
-            <mat-icon class="c-form-alert__icon">
-              info
-            </mat-icon>
-
-            <div class="c-form-alert__content">
-              Esta opción solo aplica para XML/facturas emitidas en $0.00.
-              El monto solicitado se guardará en cero y el motivo será obligatorio.
-            </div>
-
-          </div>
-
         }
-
-
-        <div
-          class="c-form-alert c-form-alert--info purchase-order-form-alert mt-5"
-        >
-
-          <mat-icon class="c-form-alert__icon">
-            info
-          </mat-icon>
-
-          <div class="c-form-alert__content">
-            {{ projectHelpText }}
-          </div>
-
-        </div>
-
       </section>
-
     </div>
-
   </form>
 
+  <div class="c-form-footer purchase-order-form__footer">
+    <!-- Solo lectura. Se conserva el FormControl deshabilitado y su valor original en edición. -->
+    <div class="purchase-order-form__captured">
+      <span class="c-form-footer__label">Capturado por:</span>
+      <strong>{{ form.controls.captured_by.value }}</strong>
+    </div>
 
-  <app-btns-section
-    form="form"
-    [saveDisabled]="saveDisabled"
-    (action)="onFooterAction($event)"
-  >
-  </app-btns-section>
-
+    <app-btns-section
+      form="form"
+      [saveDisabled]="saveDisabled"
+      (action)="onFooterAction($event)">
+    </app-btns-section>
+  </div>
 </div>

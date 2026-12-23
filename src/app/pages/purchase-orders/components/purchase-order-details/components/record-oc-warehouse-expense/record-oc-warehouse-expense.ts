@@ -1,11 +1,12 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   CommonModule,
   Location,
 } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { finalize, Subscription } from 'rxjs';
+import { finalize, Subscription, switchMap, throwError } from 'rxjs';
 
 import {
   AbstractControl,
@@ -32,6 +33,8 @@ import { LoadingOverlay } from '../../../../../../shared/ui/loading-overlay/load
 import { Catalog } from '../../../../../../shared/interfaces/general-interfaces';
 import { toIdForm } from '../../../../../../shared/helpers/general-helpers';
 import { CatalogsService } from '../../../../../../shared/services/catalogs.service';
+import { DialogService } from '../../../../../../shared/services/dialog.service';
+import { ModalSeePhoto } from '../../../photo-without-cost/components/modal-see-photo/modal-see-photo';
 
 import { PurchaseOrdersService } from '../../../../services/purchase-orders.service';
 import {
@@ -43,6 +46,16 @@ import {
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: 'Registrar entrada de almacén',
+    message: 'Crea un gasto manual con productos de almacén a partir del ticket conciliado.',
+    items: [
+      'Cada partida genera un lote y un movimiento de entrada de inventario.',
+      'El proyecto de la O.C. es una referencia. El costo se asignará después desde Almacén.',
+      'Puedes registrar un abono o pago por partida; el saldo se calcula automáticamente.',
+    ],
+    kind: 'info',
+  },
 };
 
 @Component({
@@ -73,11 +86,15 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
   private readonly catalogsService = inject(CatalogsService);
   private readonly purchaseOrdersService = inject(PurchaseOrdersService);
 
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly dialogService = inject(DialogService);
+
   readonly pageTitle = 'Registrar entrada de almacén';
   readonly headerConfig = HEADER_CONFIG;
 
   readonly loadingPage = signal(false);
   readonly loadingPhoto = signal(false);
+  readonly saving = signal(false);
 
   measurementUnitsCatalog: Catalog[] = [];
 
@@ -88,6 +105,8 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
 
   order: PurchaseOrderFlowDetailResponse | null = null;
   errorMessage: string | null = null;
+  photoError: string | null = null;
+  saveError: string | null = null;
 
   form: FormGroup = this.fb.group({
     date: this.fb.control<string>(this.getToday(), {
@@ -241,6 +260,23 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
     );
   }
 
+  get registrationBlockReason(): string | null {
+    if (!this.order || !this.photo) return 'No se encontró la O.C. conciliada.';
+    if (this.photo.status !== 'reconciled' ||
+        Number(this.photo.purchase_order?.id) !== Number(this.order.id)) {
+      return 'El ticket debe estar conciliado con esta O.C.';
+    }
+    if (this.order.status !== 'authorized') return 'La O.C. debe estar autorizada.';
+    if (!this.isWarehouseWithoutInvoice) {
+      return 'Esta O.C. es ' + this.flowTypeLabel + '. Debe seguir el flujo correspondiente.';
+    }
+    if (this.order.expense_links?.some(link =>
+        Number(link.ticket_photo_id ?? link.ticket_photo?.id ?? link.ticketPhoto?.id) === this.photoId)) {
+      return 'Este ticket ya tiene un gasto registrado.';
+    }
+    return null;
+  }
+
   get totalItems(): number {
     return this.itemsFA.length;
   }
@@ -297,6 +333,10 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
     return (
       !!this.photoId &&
       !!this.order &&
+      !this.loadingPage() &&
+      !this.errorMessage &&
+      !this.saving() &&
+      !this.registrationBlockReason &&
       this.isWarehouseWithoutInvoice &&
       this.form.valid &&
       this.itemsFA.length > 0 &&
@@ -323,6 +363,7 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
   }
 
   addItem(): void {
+    if (this.saving()) return;
     const group = this.createItemGroup();
     this.itemsFA.push(group);
 
@@ -352,7 +393,7 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
   ): void {
 
     if (
-      this.itemsFA.length <= 1
+      this.saving() || this.itemsFA.length <= 1
     ) {
       return;
     }
@@ -438,91 +479,55 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
     paymentDateCtrl.disable({ emitEvent: false });
   }
 
-  saveWarehouseExpense():
-    void {
+  saveWarehouseExpense(): void {
+    if (this.saving()) return;
 
-    if (
-      !this.canSave ||
-      !this.photoId
-    ) {
-
-      this.form
-        .markAllAsTouched();
-
-      this.itemsFA
-        .controls
-        .forEach(
-          (
-            control,
-          ) =>
-            control
-              .markAllAsTouched(),
-        );
-
+    if (!this.canSave || !this.photoId) {
+      this.form.markAllAsTouched();
+      this.itemsFA.controls.forEach(control => control.markAllAsTouched());
       return;
     }
 
-    const payload =
-      this.buildPayload();
-
-    this.errorMessage =
-      null;
+    const payload = this.buildPayload();
+    this.saveError = null;
+    this.saving.set(true);
 
     this.purchaseOrdersService
-      .createWarehouseExpenseFromTicketPhoto(
-        this.photoId,
-        payload,
-      )
+      .createWarehouseExpenseFromTicketPhoto(this.photoId, payload)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false)))
       .subscribe({
-
-        next: () => {
+        next: response => {
+          if (response.success === false) {
+            this.saveError = response.message || 'No se pudo registrar la entrada de almacén.';
+            return;
+          }
+          this.saving.set(false);
           this.goBack();
         },
-
-        error: (
-          err,
-        ) => {
-
-          console.error(
-            'Error registrando entrada de almacén desde O.C.:',
-            err,
-          );
-
-          this.errorMessage =
-            err
-              ?.error
-              ?.message ||
-            'No se pudo registrar la entrada de almacén.';
+        error: err => {
+          console.error('Error registrando entrada de almacén desde O.C.:', err);
+          this.saveError = err?.error?.message || 'No se pudo registrar la entrada de almacén.';
         },
       });
   }
 
-  openPhotoInNewTab():
-    void {
-
-    if (!this.photoUrl) {
-      return;
-    }
-
-    window.open(
-      this.photoUrl,
-      '_blank',
-      'noopener,noreferrer',
-    );
+  openPhoto(): void {
+    if (!this.photo || this.saving()) return;
+    this.dialogService.open(ModalSeePhoto, this.photo, 'medium');
   }
 
-  onImageError():
-    void {
+  openPhotoInNewTab(): void {
+    if (!this.photoUrl || this.imageError || this.saving()) return;
+    window.open(this.photoUrl, '_blank', 'noopener,noreferrer');
+  }
 
-    this.imageError =
-      true;
-
-    this.errorMessage =
-      'No se pudo mostrar la imagen.';
+  onImageError(): void {
+    this.imageError = true;
+    this.photoError = 'No se pudo mostrar la imagen.';
   }
 
   goBack(): void {
-    this.location.back();
+    if (!this.saving()) this.location.back();
   }
 
   getItemAmount(
@@ -786,6 +791,7 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
 
     this.catalogsService
       .measurementUnitsCatalog()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
 
         next: (
@@ -807,189 +813,59 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
       });
   }
 
-  private loadInitialData():
-    void {
+  loadInitialData(): void {
+    if (!this.photoId || this.loadingPage() || this.saving()) return;
 
-    if (!this.photoId) {
-      return;
-    }
-
-    this.loadingPage.set(
-      true,
-    );
+    this.errorMessage = null;
+    this.order = null;
+    this.photo = null;
+    this.loadingPage.set(true);
 
     this.purchaseOrdersService
-      .getTicketPhotoById(
-        this.photoId,
-      )
+      .getTicketPhotoById(this.photoId)
       .pipe(
-        finalize(
-          () =>
-            this.loadingPage
-              .set(
-                false,
-              ),
-        ),
-      )
-      .subscribe({
-
-        next: (
-          photo,
-        ) => {
-
-          this.photo =
-            this.mapTicketPhotoToRow(
-              photo,
-            );
-
-          this.loadPhotoUrl();
-
-          const purchaseOrderId =
-            photo
-              .purchase_order
-              ?.id ??
-            photo
-              .purchaseOrder
-              ?.id ??
-            null;
-
-          if (
-            purchaseOrderId
-          ) {
-
-            this.loadOrderDetail(
-              purchaseOrderId,
-            );
-
-            return;
+        switchMap(photo => {
+          this.photo = this.mapTicketPhotoToRow(photo);
+          const orderId = this.photo.purchase_order?.id;
+          if (!orderId) {
+            return throwError(() => new Error('La foto no tiene una orden de compra conciliada.'));
           }
-
-          this.errorMessage =
-            'La foto no tiene una orden de compra conciliada.';
+          return this.purchaseOrdersService.getFlowDetail(orderId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingPage.set(false)),
+      )
+      .subscribe({
+        next: response => {
+          this.order = (response?.data ?? response) as PurchaseOrderFlowDetailResponse;
+          this.loadPhotoUrl();
         },
-
-        error: (
-          err,
-        ) => {
-
-          console.error(
-            'Error cargando detalle de foto:',
-            err,
-          );
-
-          this.errorMessage =
-            err
-              ?.error
-              ?.message ||
-            'No se pudo cargar la información de la foto.';
+        error: err => {
+          console.error('Error cargando foto y O.C.:', err);
+          this.errorMessage = err?.error?.message ||
+            (err instanceof Error && err.message ? err.message : 'No se pudo cargar la información de la O.C.');
         },
       });
   }
 
-  private loadOrderDetail(
-    orderId: number,
-  ): void {
+  loadPhotoUrl(): void {
+    if (!this.photoId || this.loadingPhoto() || this.saving()) return;
 
-    this.loadingPage.set(
-      true,
-    );
-
-    this.purchaseOrdersService
-      .getFlowDetail(
-        orderId,
-      )
-      .pipe(
-        finalize(
-          () =>
-            this.loadingPage
-              .set(
-                false,
-              ),
-        ),
-      )
-      .subscribe({
-
-        next: (
-          response,
-        ) => {
-
-          this.order =
-            (
-              response?.data ??
-              response
-            ) as
-              PurchaseOrderFlowDetailResponse;
-        },
-
-        error: (
-          err,
-        ) => {
-
-          console.error(
-            'Error cargando detalle de O.C.:',
-            err,
-          );
-
-          this.errorMessage =
-            err
-              ?.error
-              ?.message ||
-            'No se pudo cargar la información de la O.C.';
-        },
-      });
-  }
-
-  private loadPhotoUrl():
-    void {
-
-    if (!this.photoId) {
-      return;
-    }
-
-    this.loadingPhoto.set(
-      true,
-    );
-
-    this.photoUrl =
-      null;
-
-    this.imageError =
-      false;
+    this.loadingPhoto.set(true);
+    this.photoUrl = null;
+    this.imageError = false;
+    this.photoError = null;
 
     this.purchaseOrdersService
-      .getTicketPhotoViewUrl(
-        this.photoId,
-      )
-      .pipe(
-        finalize(
-          () =>
-            this.loadingPhoto
-              .set(
-                false,
-              ),
-        ),
-      )
+      .getTicketPhotoViewUrl(this.photoId)
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingPhoto.set(false)))
       .subscribe({
-
-        next: (
-          response,
-        ) => {
-
-          this.photoUrl =
-            response.url;
+        next: response => {
+          this.photoUrl = response.url;
         },
-
-        error: (
-          err,
-        ) => {
-
-          console.error(
-            'Error cargando URL temporal de foto:',
-            err,
-          );
-
-          this.errorMessage =
-            'No se pudo cargar la foto del ticket.';
+        error: err => {
+          console.error('Error cargando URL temporal de foto:', err);
+          this.photoError = 'No se pudo cargar la foto del ticket.';
         },
       });
   }
@@ -1247,6 +1123,8 @@ export class RecordOcWarehouseExpense implements OnInit, OnDestroy {
           photo.id ??
           0,
         ),
+
+      purchase_order: photo.purchase_order ?? photo.purchaseOrder ?? null,
 
       project_id:
         photo.project

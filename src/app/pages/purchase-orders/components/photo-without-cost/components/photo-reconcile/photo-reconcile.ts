@@ -55,8 +55,8 @@ type ReconcilePurchaseOrderFilters = PurchaseOrderFilters & {
 
 const TICKET_FILTER_OPTIONS: Catalog[] = [
   { id: 'all', name: 'Todos' },
-  { id: 'with_photo', name: 'Con foto' },
-  { id: 'without_photo', name: 'Sin foto' },
+  { id: 'with_photo', name: 'Con ticket' },
+  { id: 'without_photo', name: 'Sin ticket' },
 ];
 
 type ReconcileOrderRow = PurchaseOrderResponseDto & {

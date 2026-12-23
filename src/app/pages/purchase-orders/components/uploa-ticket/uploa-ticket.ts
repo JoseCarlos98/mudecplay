@@ -9,7 +9,7 @@ import { Autocomplete } from '../../../../shared/ui/autocomplete/autocomplete';
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
 import { PurchaseOrdersService } from '../../services/purchase-orders.service';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
-import { ORDER_DETAIL_ROLES, TicketOrderContext, TicketReturnTarget, readTicketNavigationState, ticketErrorMessage, validTicketId } from '../../helpers/ticket-navigation';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, TicketReturnTarget, readTicketNavigationState, ticketErrorMessage, validTicketId, canReadPendingTickets } from '../../helpers/ticket-navigation';
 import { BtnsSection, ModuleFooterAction } from '../../../../shared/ui/btns-section/btns-section';
 
 interface TicketFilePreview {
@@ -62,15 +62,25 @@ export class UploaTicket implements OnInit {
     if (this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
       this.orderContext = state.ticketOrderContext ?? null;
     }
-    const canReview = this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR');
     if (state.ticketReturnTarget === 'order-detail' && this.orderContext) {
       this.returnTarget = 'order-detail';
-    } else if (canReview && (state.ticketReturnTarget === 'tickets-list' || state.ticketReturnTarget === 'tickets-tab')) {
-      this.returnTarget = state.ticketReturnTarget;
+    } else if (state.ticketReturnTarget === 'tickets-tab' && this.canReturnToTicketsTab) {
+      this.returnTarget = 'tickets-tab';
+    } else if (state.ticketReturnTarget === 'tickets-list' && this.canReconcileTickets) {
+      this.returnTarget = 'tickets-list';
     }
     if (this.orderContext?.project) {
       this.form.patchValue({ project_id: this.orderContext.project });
     }
+  }
+
+  get canReconcileTickets(): boolean {
+    return this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR');
+  }
+
+  private get canReturnToTicketsTab(): boolean {
+    return this.permissions.hasAnyRole(ORDER_DETAIL_ROLES) &&
+      canReadPendingTickets(role => this.permissions.hasRole(role));
   }
 
   get canSave(): boolean {
@@ -149,14 +159,12 @@ export class UploaTicket implements OnInit {
       void this.router.navigate(['/ordenes-compra/detalle', this.orderContext.orderId], {
         replaceUrl: true, state: { purchaseOrderDetailWithoutHistory: true },
       });
-    } else if (this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR')) {
-      if (this.returnTarget === 'tickets-tab' && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
-        void this.router.navigate(['/ordenes-compra'], { queryParams: { tab: 'tickets' }, replaceUrl: true });
-      } else {
-        void this.router.navigate(['/ordenes-compra/fotos-sin-gasto'], {
-          replaceUrl: true, state: { ticketOrderContext: this.orderContext },
-        });
-      }
+    } else if (this.returnTarget === 'tickets-tab' && this.canReturnToTicketsTab) {
+      void this.router.navigate(['/ordenes-compra'], { queryParams: { tab: 'tickets' }, replaceUrl: true });
+    } else if (this.canReconcileTickets) {
+      void this.router.navigate(['/ordenes-compra/fotos-sin-gasto'], {
+        replaceUrl: true, state: { ticketOrderContext: this.orderContext },
+      });
     }
   }
 
@@ -233,7 +241,7 @@ export class UploaTicket implements OnInit {
           this.successMessage = 'Ticket cargado correctamente. Queda pendiente de conciliación; todavía no se ha registrado un gasto.';
 
           // La carga siempre permanece independiente: solo abre la revisión, nunca concilia automáticamente.
-          if (photoId && this.returnTarget && this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR')) {
+          if (photoId && this.returnTarget && this.canReconcileTickets) {
             void this.router.navigate(['/ordenes-compra/fotos-sin-gasto', photoId, 'conciliar'], {
               replaceUrl: true,
               state: { ticketOrderContext: this.orderContext, ticketReturnTarget: this.returnTarget },

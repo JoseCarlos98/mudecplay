@@ -17,6 +17,7 @@ import {
 } from '@angular/router';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { canReadPendingTickets } from './helpers/ticket-navigation';
 import { PhotoWithoutCost } from './components/photo-without-cost/photo-without-cost';
 import { ProjectChangeRequests } from './components/project-change-requests/project-change-requests';
 import { ModalProjectChange, ProjectChangeModalData } from './components/modal-project-change/modal-project-change';
@@ -640,9 +641,11 @@ export class PurchaseOrders
   private ordersNeedRefresh = false;
   readonly ticketsHeaderConfig: ModuleHeaderConfig = {
     showNew: true, newLabel: 'Subir ticket', newRoles: ['ORDENES_COMPRA_TICKETS_SUBIDOR'],
-    help: { title: 'Tickets por conciliar', message: 'Consulta comprobantes pendientes y vincúlalos con una O.C. autorizada.' },
+    help: { title: 'Tickets por conciliar', message: 'Consulta los comprobantes pendientes de conciliación.' },
   };
-  get canReviewTickets(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR'); }
+  get canViewTicketsTab(): boolean {
+    return canReadPendingTickets(role => this.permissionsService.hasRole(role));
+  }
   readonly pendingProjectChanges = signal(0);
   readonly projectChangeHeaderConfig: ModuleHeaderConfig = {};
   get canReviewProjectChanges(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_PROYECTO_AUTORIZADOR'); }
@@ -658,7 +661,7 @@ export class PurchaseOrders
     });
   }
   private resolveTab(tab: string | null): string {
-    if (tab === 'tickets' && this.canReviewTickets) return tab;
+    if (tab === 'tickets' && this.canViewTicketsTab) return tab;
     if (tab === 'project-changes' && this.canReviewProjectChanges) return tab;
     return 'orders';
   }
@@ -1684,7 +1687,7 @@ export class PurchaseOrders
 
       case 'new':
         if (this.activeTab() === 'tickets') {
-          if (!this.canReviewTickets || !this.permissionsService.hasRole('ORDENES_COMPRA_TICKETS_SUBIDOR')) return;
+          if (!this.canViewTicketsTab || !this.permissionsService.hasRole('ORDENES_COMPRA_TICKETS_SUBIDOR')) return;
           void this.router.navigate(['/ordenes-compra/subir-ticket-gasto'], {
             state: { ticketReturnTarget: 'tickets-tab' },
           });

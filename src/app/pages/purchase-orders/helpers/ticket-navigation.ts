@@ -7,6 +7,17 @@ export const ORDER_DETAIL_ROLES: RoleCode[] = [
   'ORDENES_COMPRA_PROYECTO_AUTORIZADOR',
 ];
 
+/**
+ * Consulta de pendientes: los conciliadores conservan su acceso y los editores
+ * de O.C. que también pueden subir tickets pueden consultarlos desde el módulo.
+ * No equivale al permiso de conciliar, editar o eliminar.
+ */
+export function canReadPendingTickets(hasRole: (role: RoleCode) => boolean): boolean {
+  return hasRole('ADMIN_GENERAL') ||
+    hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR') ||
+    (hasRole('ORDENES_COMPRA_EDITOR') && hasRole('ORDENES_COMPRA_TICKETS_SUBIDOR'));
+}
+
 export type TicketReturnTarget = 'tickets-list' | 'tickets-tab' | 'order-detail';
 
 export interface TicketOrderContext {

@@ -2,11 +2,12 @@ import {
   CommonModule,
   Location,
 } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { finalize } from 'rxjs';
+import { finalize, switchMap, throwError } from 'rxjs';
 
 import {
   BtnsSection,
@@ -22,6 +23,10 @@ import {
 import { InputField } from '../../../../../../shared/ui/input-field/input-field';
 import { SearchMultiSelect } from '../../../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { Catalog } from '../../../../../../shared/interfaces/general-interfaces';
+import { DialogService } from '../../../../../../shared/services/dialog.service';
+import { ModalSeePhoto } from '../../../photo-without-cost/components/modal-see-photo/modal-see-photo';
+import { DataTable } from '../../../../../../shared/ui/data-table/data-table';
+import { ColumnsConfig, DataTableActionEvent } from '../../../../../../shared/ui/data-table/interfaces/table-interfaces';
 
 import { PurchaseOrdersService } from '../../../../services/purchase-orders.service';
 import {
@@ -36,6 +41,16 @@ import {
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: 'Relacionar XML almacén',
+    message: 'Relaciona el ticket y la O.C. con un XML existente de almacén en Gastos; no se crea un gasto nuevo.',
+    items: [
+      'Selecciona las partidas de almacén que corresponden a la O.C.',
+      'La compra permanece como inventario. El proyecto de referencia se impactará al asignar el material desde Almacén.',
+      'Los pagos se gestionan desde Tesorería.',
+    ],
+    kind: 'info',
+  },
 };
 
 @Component({
@@ -50,6 +65,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     InputDate,
     InputField,
     SearchMultiSelect,
+    DataTable,
     BtnsSection,
 
     MatIconModule,
@@ -62,6 +78,9 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
   private readonly location = inject(Location);
   private readonly fb = inject(FormBuilder);
   private readonly purchaseOrdersService = inject(PurchaseOrdersService);
+
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly dialogService = inject(DialogService);
 
   readonly pageTitle = 'Relacionar XML almacén';
   readonly headerConfig = HEADER_CONFIG;
@@ -84,6 +103,29 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
   selectedItemIds: number[] = [];
 
   errorMessage: string | null = null;
+  photoError: string | null = null;
+  saveError: string | null = null;
+  xmlListError: string | null = null;
+
+  readonly xmlColumns: ColumnsConfig[] = [
+    {
+      key: 'select', label: 'Elegir', type: 'select', align: 'center',
+      selectActionType: 'selectXml',
+      selectedResolver: (row: AvailableWarehouseXmlExpenseDto) => this.isXmlExpenseSelected(row),
+      selectDisabledResolver: (row: AvailableWarehouseXmlExpenseDto) =>
+        !row.can_select || !!this.registrationBlockReason || this.loadingXmlExpenses() || this.saving(),
+      selectTooltip: (row: AvailableWarehouseXmlExpenseDto) =>
+        !row.can_select ? 'Este XML no está disponible para relacionar' : 'Elegir XML',
+    },
+    { key: 'internal_folio', label: 'Folio / UUID' },
+    { key: 'date', label: 'Fecha', fallback: 'Sin fecha' },
+    { key: 'supplier', label: 'Proveedor', type: 'relation', path: 'company_name', fallback: 'Sin proveedor' },
+    { key: 'total_amount', label: 'Total XML', type: 'money', align: 'right' },
+    { key: 'available_amount', label: 'Disponible', type: 'money', align: 'right' },
+    { key: 'available_items_count', label: 'Partidas', align: 'center' },
+  ];
+  readonly xmlDisplayedColumns = this.xmlColumns.map(column => column.key);
+  readonly xmlActionPermissions = { showEdit: false, showDelete: false };
 
   form = this.fb.group({
     dateRange: this.fb.control<DateRangeValue | null>(null),
@@ -184,6 +226,18 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
 
       return ticketPhotoId === this.photoId;
     });
+  }
+
+  get registrationBlockReason(): string | null {
+    if (!this.order || !this.photo) return 'No se encontró la O.C. conciliada.';
+    if (this.photo.status !== 'reconciled' ||
+        Number(this.photo.purchase_order?.id) !== Number(this.order.id)) {
+      return 'El ticket debe estar conciliado con esta O.C.';
+    }
+    if (this.order.status !== 'authorized') return 'La O.C. debe estar autorizada.';
+    if (!this.isWarehouseWithInvoice) return 'Esta O.C. es ' + this.flowTypeLabel + '. Debe seguir el flujo correspondiente.';
+    if (this.hasExistingPhotoLink) return 'Este ticket ya tiene un gasto relacionado. Regresa al detalle de la O.C.';
+    return null;
   }
 
   get hasActiveXmlFilters(): boolean {
@@ -287,6 +341,9 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
       hasValidAmount &&
       this.isWarehouseWithInvoice &&
       !this.hasExistingPhotoLink &&
+      !this.registrationBlockReason &&
+      !this.loadingPage() &&
+      !this.loadingXmlExpenses() &&
       !this.saving()
     );
   }
@@ -339,6 +396,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
   }
 
   clearFilters(): void {
+    if (this.loadingXmlExpenses() || this.saving() || this.registrationBlockReason) return;
     this.form.patchValue(
       {
         dateRange: null,
@@ -352,12 +410,18 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
     this.loadAvailableWarehouseXmlExpenses();
   }
 
+  onXmlTableAction(event: DataTableActionEvent<AvailableWarehouseXmlExpenseDto>): void {
+    if (event.type === 'selectXml') this.selectXmlExpense(event.row);
+  }
+
   selectXmlExpense(
     expense: AvailableWarehouseXmlExpenseDto,
   ): void {
-    if (!expense?.can_select || this.hasExistingPhotoLink) {
-      return;
-    }
+    if (
+      !expense?.can_select || this.registrationBlockReason ||
+      this.loadingXmlExpenses() || this.saving()
+    ) return;
+    if (this.isXmlExpenseSelected(expense)) return;
 
     this.selectedWarehouseXmlExpense = expense;
 
@@ -367,12 +431,15 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
       .map(Number)
       .filter((id) => Number.isFinite(id) && id > 0);
 
-    this.errorMessage = null;
+    this.saveError = null;
+    // DataTable es OnPush; una nueva referencia actualiza el radio elegido.
+    this.availableWarehouseXmlExpenses = [...this.availableWarehouseXmlExpenses];
   }
 
   clearSelectedWarehouseXmlExpense(): void {
     this.selectedWarehouseXmlExpense = null;
     this.selectedItemIds = [];
+    this.availableWarehouseXmlExpenses = [...this.availableWarehouseXmlExpenses];
   }
 
   isXmlExpenseSelected(
@@ -389,7 +456,8 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
   ): void {
     const itemId = Number(item.id);
 
-    if (!itemId || this.hasExistingPhotoLink) return;
+    if (!itemId || this.registrationBlockReason || this.saving() || this.loadingXmlExpenses()) return;
+    if (!(this.selectedWarehouseXmlExpense?.available_item_ids ?? []).some(id => Number(id) === itemId)) return;
 
     if (this.selectedItemIds.includes(itemId)) {
       this.selectedItemIds =
@@ -416,7 +484,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
   selectAllItems(): void {
     if (
       !this.selectedWarehouseXmlExpense ||
-      this.hasExistingPhotoLink
+      this.registrationBlockReason || this.saving() || this.loadingXmlExpenses()
     ) {
       return;
     }
@@ -430,7 +498,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
   }
 
   clearSelectedItems(): void {
-    if (this.hasExistingPhotoLink) return;
+    if (this.registrationBlockReason || this.saving() || this.loadingXmlExpenses()) return;
 
     this.selectedItemIds = [];
   }
@@ -458,7 +526,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
       notes: raw.notes?.trim() || null,
     };
 
-    this.errorMessage = null;
+    this.saveError = null;
     this.saving.set(true);
 
     this.purchaseOrdersService
@@ -466,11 +534,14 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
         this.photoId,
         payload,
       )
-      .pipe(
-        finalize(() => this.saving.set(false)),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false)))
       .subscribe({
-        next: () => {
+        next: response => {
+          if (response.success === false) {
+            this.saveError = response.message || 'No se pudo relacionar el XML de almacén.';
+            return;
+          }
+          this.saving.set(false);
           this.goBack();
         },
         error: (err) => {
@@ -479,15 +550,20 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
             err,
           );
 
-          this.errorMessage =
+          this.saveError =
             err?.error?.message ||
             'No se pudo relacionar el XML de almacén con la orden de compra.';
         },
       });
   }
 
+  openPhoto(): void {
+    if (!this.photo || this.saving()) return;
+    this.dialogService.open(ModalSeePhoto, this.photo, 'medium');
+  }
+
   openPhotoInNewTab(): void {
-    if (!this.photoUrl) return;
+    if (!this.photoUrl || this.imageError || this.saving()) return;
 
     window.open(
       this.photoUrl,
@@ -498,12 +574,11 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
 
   onImageError(): void {
     this.imageError = true;
-    this.errorMessage =
-      'No se pudo mostrar la imagen.';
+    this.photoError = 'No se pudo mostrar la imagen.';
   }
 
   goBack(): void {
-    this.location.back();
+    if (!this.saving()) this.location.back();
   }
 
   getAvailableItemName(
@@ -532,90 +607,45 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
     return Number(item.unit_price ?? 0);
   }
 
-  private loadInitialData(): void {
-    if (!this.photoId) return;
+  loadInitialData(): void {
+    if (!this.photoId || this.loadingPage() || this.saving()) return;
 
+    this.errorMessage = null;
+    this.order = null;
+    this.photo = null;
     this.loadingPage.set(true);
 
     this.purchaseOrdersService
       .getTicketPhotoById(this.photoId)
       .pipe(
+        switchMap(photo => {
+          this.photo = this.mapTicketPhotoToRow(photo);
+          const orderId = this.photo.purchase_order?.id;
+          if (!orderId) {
+            return throwError(() => new Error('La foto no tiene una orden de compra conciliada.'));
+          }
+          return this.purchaseOrdersService.getFlowDetail(orderId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingPage.set(false)),
       )
       .subscribe({
-        next: (photo) => {
-          this.photo =
-            this.mapTicketPhotoToRow(photo);
-
+        next: response => {
+          this.order = (response?.data ?? response) as PurchaseOrderFlowDetailResponse;
           this.loadPhotoUrl();
-
-          const purchaseOrderId =
-            photo.purchase_order?.id ??
-            photo.purchaseOrder?.id ??
-            null;
-
-          if (purchaseOrderId) {
-            this.loadOrderDetail(purchaseOrderId);
-            return;
-          }
-
-          this.errorMessage =
-            'La foto no tiene una orden de compra conciliada.';
+          if (!this.registrationBlockReason) this.loadAvailableWarehouseXmlExpenses();
         },
-        error: (err) => {
-          console.error(
-            'Error cargando detalle de foto:',
-            err,
-          );
-
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudo cargar la información de la foto.';
-        },
-      });
-  }
-
-  private loadOrderDetail(
-    orderId: number,
-  ): void {
-    this.loadingPage.set(true);
-
-    this.purchaseOrdersService
-      .getFlowDetail(orderId)
-      .pipe(
-        finalize(() => this.loadingPage.set(false)),
-      )
-      .subscribe({
-        next: (response) => {
-          this.order = (
-            response?.data ?? response
-          ) as PurchaseOrderFlowDetailResponse;
-
-          if (this.hasExistingPhotoLink) {
-            this.errorMessage =
-              'Esta foto ya tiene un XML relacionado.';
-            return;
-          }
-
-          if (this.isWarehouseWithInvoice) {
-            this.loadAvailableWarehouseXmlExpenses();
-          }
-        },
-        error: (err) => {
-          console.error(
-            'Error cargando detalle de O.C.:',
-            err,
-          );
-
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudo cargar la información de la O.C.';
+        error: err => {
+          console.error('Error cargando foto y O.C.:', err);
+          this.errorMessage = err?.error?.message ||
+            (err instanceof Error && err.message ? err.message : 'No se pudo cargar la información de la O.C.');
         },
       });
   }
 
   private loadAvailableWarehouseXmlExpenses(): void {
-    if (!this.order?.id) return;
+    if (!this.order?.id || this.registrationBlockReason ||
+        this.loadingXmlExpenses() || this.saving()) return;
 
     const raw = this.form.getRawValue();
     const amount =
@@ -633,6 +663,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
         raw.dateRange?.endDate ?? null,
     };
 
+    this.xmlListError = null;
     this.loadingXmlExpenses.set(true);
 
     this.purchaseOrdersService
@@ -641,6 +672,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
         filters,
       )
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() =>
           this.loadingXmlExpenses.set(false),
         ),
@@ -650,19 +682,17 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
           this.availableWarehouseXmlExpenses =
             response.data ?? [];
 
-          if (
-            this.selectedWarehouseXmlExpense &&
-            !this.availableWarehouseXmlExpenses.some(
-              (expense) =>
-                Number(expense.id) ===
-                Number(
-                  this
-                    .selectedWarehouseXmlExpense
-                    ?.id,
-                ),
-            )
-          ) {
-            this.clearSelectedWarehouseXmlExpense();
+          if (this.selectedWarehouseXmlExpense) {
+            const refreshed = this.availableWarehouseXmlExpenses.find(
+              expense => Number(expense.id) === Number(this.selectedWarehouseXmlExpense?.id),
+            );
+            if (!refreshed?.can_select) {
+              this.clearSelectedWarehouseXmlExpense();
+            } else {
+              const availableIds = new Set((refreshed.available_item_ids ?? []).map(Number));
+              this.selectedWarehouseXmlExpense = refreshed;
+              this.selectedItemIds = this.selectedItemIds.filter(id => availableIds.has(id));
+            }
           }
         },
         error: (err) => {
@@ -671,17 +701,18 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
             err,
           );
 
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudieron cargar los XML de almacén disponibles.';
+          this.availableWarehouseXmlExpenses = [];
+          this.clearSelectedWarehouseXmlExpense();
+          this.xmlListError = err?.error?.message || 'No se pudieron cargar los XML de almacén disponibles.';
         },
       });
   }
 
 
 
-  private loadPhotoUrl(): void {
-    if (!this.photoId) return;
+  loadPhotoUrl(): void {
+    if (!this.photoId || this.loadingPhoto() || this.saving()) return;
+    this.photoError = null;
 
     this.loadingPhoto.set(true);
     this.photoUrl = null;
@@ -690,6 +721,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
     this.purchaseOrdersService
       .getTicketPhotoViewUrl(this.photoId)
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingPhoto.set(false)),
       )
       .subscribe({
@@ -702,8 +734,7 @@ export class RecordOcWarehouseXmlExpense implements OnInit {
             err,
           );
 
-          this.errorMessage =
-            'No se pudo cargar la foto del ticket.';
+          this.photoError = 'No se pudo cargar la foto del ticket.';
         },
       });
   }
