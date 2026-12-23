@@ -3,321 +3,175 @@
   </app-module-header>
 
   @if (loadingPage()) {
-  <app-loading-overlay [visible]="true" [fullscreen]="true" text="Cargando información de la O.C...">
-  </app-loading-overlay>
-  }
-
-  <section class="record-oc-expense-hero">
-    <article class="record-oc-expense-hero__item">
-      <span class="record-oc-expense-hero__icon">
-        <mat-icon>description</mat-icon>
-      </span>
-
-      <div>
-        <small>Folio O.C.</small>
-        <strong>{{ order?.folio || 'Sin folio' }}</strong>
+    <app-loading-overlay [visible]="true" [fullscreen]="true" text="Cargando información de la O.C...">
+    </app-loading-overlay>
+  } @else if (loadError()) {
+    <div class="record-oc-expense-message record-oc-expense-message--error" role="alert">
+      <mat-icon>error_outline</mat-icon>
+      <span>{{ loadError() }}</span>
+      @if (photoId) {
+        <button type="button" class="btn-outline" (click)="loadInitialData()">Reintentar</button>
+      }
+    </div>
+  } @else if (order && photo) {
+    <section class="record-oc-expense-header">
+      <div class="record-oc-expense-header__identity">
+        <span class="record-oc-expense-icon"><mat-icon>description</mat-icon></span>
+        <div class="record-oc-expense-header__folio">
+          <strong class="record-oc-expense-folio">{{ orderFolio }}</strong>
+          <div class="record-oc-expense-header__chips">
+            <span class="record-oc-expense-chip">{{ destinationLabel }}</span>
+            <span class="record-oc-expense-chip">{{ invoiceLabel }}</span>
+          </div>
+        </div>
       </div>
-    </article>
-
-    <article class="record-oc-expense-hero__item">
-      <span class="record-oc-expense-hero__icon">
-        <mat-icon>business</mat-icon>
-      </span>
-
-      <div>
-        <small>Proyecto</small>
+      <div class="record-oc-expense-header__field">
+        <span>Proyecto</span>
         <strong>{{ projectName }}</strong>
       </div>
-    </article>
-
-    <article class="record-oc-expense-hero__item">
-      <span class="record-oc-expense-hero__icon">
-        <mat-icon>place</mat-icon>
-      </span>
-
-      <div>
-        <small>Destino</small>
-        <strong>{{ destinationLabel }}</strong>
-      </div>
-    </article>
-
-    <article class="record-oc-expense-hero__item">
-      <span class="record-oc-expense-hero__icon">
-        <mat-icon>receipt</mat-icon>
-      </span>
-
-      <div>
-        <small>Factura</small>
-        <strong>{{ invoiceLabel }}</strong>
-      </div>
-    </article>
-
-    <article class="record-oc-expense-hero__item">
-      <span class="record-oc-expense-hero__icon">
-        <mat-icon>person</mat-icon>
-      </span>
-
-      <div>
-        <small>Solicitante</small>
+      <div class="record-oc-expense-header__field">
+        <span>Solicitante</span>
         <strong>{{ requesterName }}</strong>
       </div>
-    </article>
-
-    <article class="record-oc-expense-hero__item record-oc-expense-hero__item--amount">
-      <span class="record-oc-expense-hero__icon">
-        <mat-icon>paid</mat-icon>
-      </span>
-
-      <div>
+      <div class="record-oc-expense-header__field record-oc-expense-order-text">
+        <span>Concepto de la O.C.</span>
+        <strong>{{ orderConcept }}</strong>
+      </div>
+      <div class="record-oc-expense-requested">
         <small>Monto solicitado</small>
         <strong>{{ formatMoney(requestedAmount) }}</strong>
       </div>
-    </article>
-  </section>
+      <div class="record-oc-expense-order-notes">
+        <strong>Notas de la O.C.:</strong>
+        <span>{{ order.notes?.trim() ? orderNotes : 'Sin notas' }}</span>
+      </div>
+    </section>
 
-  @if (isBlockedByFlow) {
-  <section class="record-oc-expense-blocked">
-    <mat-icon>info</mat-icon>
-
-    <div>
-      <strong>Este flujo no corresponde a gasto directo sin factura.</strong>
-      <p>
-        Esta O.C. es {{ flowTypeLabel }}. Más adelante se manejará con su flujo correspondiente.
-      </p>
-    </div>
-  </section>
-  }
-
-  <form [formGroup]="form" id="form" class="record-oc-expense-board">
-    <aside class="record-oc-expense-column record-oc-expense-column--left">
-      <section class="record-oc-expense-card">
-        <div class="record-oc-expense-card__header">
-          <div class="record-oc-expense-card__title-wrap">
-            <span class="record-oc-expense-card__icon">
-              <mat-icon>image</mat-icon>
-            </span>
-
-            <div>
-              <h3>Foto del gasto</h3>
-              <p>Ticket conciliado con esta orden de compra.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="record-oc-expense-photo">
-          @if (loadingPhoto()) {
-          <app-loading-overlay [visible]="true" [fullscreen]="false" text="Cargando foto...">
-          </app-loading-overlay>
-          }
-
-          @if (!loadingPhoto() && photoUrl && !imageError) {
-          <img [src]="photoUrl" [alt]="ticketFileName" (error)="onImageError()" />
-          }
-
-          @if (!loadingPhoto() && (!photoUrl || imageError)) {
-          <div class="record-oc-expense-photo__empty">
-            <mat-icon>broken_image</mat-icon>
-            <strong>No se pudo mostrar la foto</strong>
-            <p>{{ errorMessage || 'La imagen no está disponible.' }}</p>
-          </div>
-          }
-        </div>
-
-        <div class="record-oc-expense-meta">
-          <div class="record-oc-expense-meta__row">
-            <span class="record-oc-expense-meta__icon">
-              <mat-icon>description</mat-icon>
-            </span>
-
-            <div>
-              <span>Archivo</span>
-              <strong>{{ ticketFileName }}</strong>
-            </div>
+    @if (registrationBlockReason; as reason) {
+      <div class="record-oc-expense-message record-oc-expense-message--warning" role="alert">
+        <mat-icon>info_outline</mat-icon>
+        <span>{{ reason }}</span>
+      </div>
+    } @else {
+      <div class="record-oc-expense-board">
+        <aside class="record-oc-expense-card record-oc-expense-ticket">
+          <div class="record-oc-expense-section-title">
+            <span class="record-oc-expense-icon"><mat-icon>image</mat-icon></span>
+            <h3>Ticket conciliado</h3>
           </div>
 
-
-          <div class="record-oc-expense-meta__row">
-            <span class="record-oc-expense-meta__icon">
-              <mat-icon>person</mat-icon>
-            </span>
-
-            <div>
-              <span>Subido por</span>
-              <strong>{{ uploadedByName }}</strong>
-            </div>
+          <div class="record-oc-expense-photo">
+            @if (loadingPhoto()) {
+              <app-loading-overlay [visible]="true" [fullscreen]="false" text="Cargando ticket...">
+              </app-loading-overlay>
+            } @else if (photoUrl && !imageError) {
+              <button type="button" class="record-oc-expense-photo-preview"
+                aria-label="Ampliar ticket" [disabled]="saving()" (click)="openPhoto()">
+                <img [src]="photoUrl" [alt]="ticketFileName" (error)="onImageError()" />
+              </button>
+            } @else {
+              <div class="record-oc-expense-photo-error">
+                <mat-icon>broken_image</mat-icon>
+                <span>{{ errorMessage || 'No se pudo mostrar el ticket.' }}</span>
+                <button type="button" class="btn-outline" (click)="loadPhotoUrl()">Reintentar imagen</button>
+              </div>
+            }
           </div>
-
-          <div class="record-oc-expense-meta__row">
-            <span class="record-oc-expense-meta__icon">
-              <mat-icon>calendar_today</mat-icon>
-            </span>
-
-            <div>
-              <span>Fecha</span>
-              <strong>{{ uploadedAt }}</strong>
-            </div>
-          </div>
-        </div>
-
-        <button type="button" class="btn-outline record-oc-expense-photo-button" [disabled]="!photoUrl"
-          (click)="openPhotoInNewTab()">
-          <mat-icon>open_in_new</mat-icon>
-          <span>Abrir imagen</span>
-        </button>
-      </section>
-
-      <section class="record-oc-expense-card">
-        <div class="record-oc-expense-card__header">
-          <div class="record-oc-expense-card__title-wrap">
-            <span class="record-oc-expense-card__icon">
-              <mat-icon>info</mat-icon>
-            </span>
-
-            <div>
-              <h3>Información de la O.C.</h3>
-              <p>Datos base que respaldan el gasto.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="record-oc-expense-info">
-          <div>
-            <span>Concepto</span>
-            <strong>{{ orderConcept }}</strong>
-          </div>
-
-          <div>
-            <span>Notas</span>
-            <strong>{{ orderNotes }}</strong>
-          </div>
-        </div>
-      </section>
-    </aside>
-
-    <!-- CENTRO -->
-    <main class="record-oc-expense-column record-oc-expense-column--center">
-      <section class="record-oc-expense-card record-oc-expense-card--form">
-        <div class="record-oc-expense-card__header">
-          <div class="record-oc-expense-card__title-wrap">
-            <span class="record-oc-expense-card__icon">
-              <mat-icon>receipt_long</mat-icon>
-            </span>
-
-            <div>
-              <h3>Conceptos del gasto</h3>
-              <p>Registra los conceptos e importes del ticket.</p>
-            </div>
-          </div>
-
-          <span class="record-oc-expense-flow-chip">
-            {{ flowTypeLabel }}
-          </span>
-        </div>
-
-        <div class="record-oc-expense-main-fields">
-          <app-input-date formControlName="date" label="Fecha del gasto" mode="single">
-          </app-input-date>
-
-          <app-autocomplete formControlName="supplier" label="Proveedor" placeholder="Buscar proveedor" [remote]="true"
-            catalogType="supplier">
-          </app-autocomplete>
-        </div>
-
-        <div formArrayName="items" class="record-oc-expense-items">
-          @for (item of itemsArray.controls; track $index; let i = $index) {
-          <article class="record-oc-expense-item" [formGroupName]="i">
-            <div class="record-oc-expense-item__number">
-              {{ i + 1 }}
-            </div>
-
-            <app-autocomplete formControlName="product" label="Producto" placeholder="Buscar producto" [remote]="true"
-              catalogType="product" (optionSelected)="onProductSelected(i, $event)">
-            </app-autocomplete>
-
-         <app-autocomplete
-  formControlName="concept"
-  label="Concepto"
-  placeholder="Escribe o busca un concepto"
-  [remote]="true"
-  catalogType="expenseConcept"
-  valueMode="name"
-  [showInfo]="true"
-  infoTooltip="Selecciona un concepto homologado de las sugerencias o escribe uno nuevo. Al elegir un producto, el concepto se llena automáticamente y puedes editarlo.">
-</app-autocomplete>
-
-            <app-input-field formControlName="amount" label="Importe" type="money">
-            </app-input-field>
-
-            <button type="button" class="record-oc-expense-item__remove" [disabled]="itemsArray.length <= 1"
-              (click)="removeItem(i)">
-              <mat-icon>delete</mat-icon>
+          <div class="record-oc-expense-ticket-actions">
+            <button type="button" class="btn-outline" [disabled]="saving()" (click)="openPhoto()">
+              <mat-icon>zoom_in</mat-icon> Ampliar ticket
             </button>
-          </article>
-          }
-        </div>
+            <button type="button" class="btn-outline record-oc-expense-external"
+              aria-label="Abrir imagen en otra pestaña" title="Abrir imagen en otra pestaña"
+              [disabled]="!photoUrl || imageError || saving()" (click)="openPhotoInNewTab()">
+              <mat-icon>open_in_new</mat-icon>
+            </button>
+          </div>
 
-        <button type="button" class="record-oc-expense-add" (click)="addItem()">
-          <mat-icon>add</mat-icon>
-          <span>Agregar concepto</span>
-        </button>
+          <div class="record-oc-expense-ticket-meta">
+            <strong class="record-oc-expense-file-name">{{ ticketFileName }}</strong>
+            <span>Subido por {{ uploadedByName }}</span>
+            <span>{{ uploadedAt }}</span>
+          </div>
+        </aside>
 
-        <label class="record-oc-expense-notes">
-          <span>Notas del registro</span>
+        <form [formGroup]="form" id="form" class="record-oc-expense-card record-oc-expense-form">
+          <div class="record-oc-expense-section-title">
+            <span class="record-oc-expense-icon"><mat-icon>receipt_long</mat-icon></span>
+            <h3>Conceptos del gasto</h3>
+          </div>
 
-          <textarea formControlName="notes" placeholder="Ejemplo: gasto registrado desde ticket conciliado.">
-          </textarea>
-        </label>
-      </section>
-    </main>
+          <div class="record-oc-expense-fields">
+            <app-input-date formControlName="date" label="Fecha del gasto" mode="single">
+            </app-input-date>
+            <app-autocomplete formControlName="supplier" label="Proveedor" placeholder="Buscar proveedor"
+              [remote]="true" catalogType="supplier" [requireSelection]="true" [showInfo]="true"
+              infoTooltip="El proveedor es opcional. Selecciona uno del catálogo si lo conoces; si no, deja el campo vacío.">
+            </app-autocomplete>
+          </div>
 
-    <!-- DERECHA -->
-    <aside class="record-oc-expense-column record-oc-expense-column--right">
-      <section class="record-oc-expense-card record-oc-expense-card--summary">
-        <div class="record-oc-expense-card__header">
-          <div class="record-oc-expense-card__title-wrap">
-            <span class="record-oc-expense-card__icon">
-              <mat-icon>shield</mat-icon>
-            </span>
+          <div formArrayName="items" class="record-oc-expense-items">
+            @for (item of itemsArray.controls; track item; let i = $index) {
+              <article class="record-oc-expense-item" [formGroupName]="i">
+                <span class="record-oc-expense-item__number">{{ i + 1 }}</span>
+                <app-autocomplete class="record-oc-expense-product" formControlName="product" label="Producto" placeholder="Buscar producto"
+                  [remote]="true" catalogType="product" [requireSelection]="true"
+                  (optionSelected)="onProductSelected(i, $event)">
+                </app-autocomplete>
 
-            <div>
-              <h3>Panel de acción</h3>
-              <p>Confirma el gasto antes de guardarlo.</p>
+                <app-autocomplete class="record-oc-expense-concept"
+                  formControlName="concept" label="Concepto" placeholder="Escribe o busca un concepto"
+                  [remote]="true" catalogType="expenseConcept" valueMode="name"
+                  [showInfo]="true"
+                  infoTooltip="Selecciona un concepto homologado o escribe uno nuevo. Al elegir un producto, el concepto se llena automáticamente y puedes editarlo.">
+                </app-autocomplete>
+
+                <app-input-field formControlName="amount" label="Importe" type="money">
+                </app-input-field>
+
+                <button type="button" class="record-oc-expense-item__remove"
+                  [attr.aria-label]="'Eliminar concepto ' + (i + 1)" title="Eliminar concepto"
+                  [disabled]="itemsCount <= 1 || saving()" (click)="removeItem(i)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </article>
+            }
+          </div>
+
+          <button type="button" class="record-oc-expense-add" [disabled]="saving()" (click)="addItem()">
+            <mat-icon>add</mat-icon> Agregar concepto
+          </button>
+
+          <label class="record-oc-expense-notes">
+            <span>Notas del registro</span>
+            <textarea formControlName="notes" rows="2" placeholder="Agregar notas (opcional)"></textarea>
+          </label>
+
+          @if (saveError()) {
+            <div class="record-oc-expense-message record-oc-expense-message--error" role="alert">
+              <mat-icon>error_outline</mat-icon>
+              <span>{{ saveError() }}</span>
             </div>
-          </div>
-        </div>
+          }
 
-        <div class="record-oc-expense-summary-box">
-          <div>
-            <span>Total de conceptos</span>
-            <strong>{{ itemsCount }}</strong>
-          </div>
-
-          <div>
-            <span>Total del gasto</span>
-            <strong>{{ formatMoney(totalAmount) }}</strong>
-          </div>
-
-          <div>
-            <span>Pendiente en Tesorería</span>
-            <strong>{{ formatMoney(totalAmount) }}</strong>
-          </div>
-        </div>
-
-
-        <div class="record-oc-expense-alert">
-          <mat-icon>info</mat-icon>
-
-          <p>
-            La foto del gasto ya fue conciliada con la O.C.
-            Registra los conceptos e importes del gasto. El pago se gestionará desde Tesorería.
-          </p>
-        </div>
-
-        <div class="record-oc-expense-actions">
-          <app-btns-section [saveDisabled]="!canSave" (action)="onFooterAction($event)">
-          </app-btns-section>
-        </div>
-      </section>
-    </aside>
-  </form>
+          <footer class="record-oc-expense-footer">
+            <div class="record-oc-expense-total" aria-live="polite">
+              <small>Total del gasto · {{ itemsCount }} {{ itemsCount === 1 ? 'concepto' : 'conceptos' }}</small>
+              <strong>{{ formatMoney(totalAmount) }}</strong>
+              @if (exceedsRequestedAmount) {
+                <span class="record-oc-expense-warning">
+                  <mat-icon>warning_amber</mat-icon>
+                  Este gasto supera el monto solicitado por {{ formatMoney(totalAmount - requestedAmount) }}.
+                </span>
+              }
+              <span class="record-oc-expense-payment-note">El pago se gestionará en Tesorería.</span>
+            </div>
+            <app-btns-section [saveLabel]="saving() ? 'Guardando...' : 'Registrar gasto'"
+              [saveDisabled]="!canSave" [cancelDisabled]="saving()" (action)="onFooterAction($event)">
+            </app-btns-section>
+          </footer>
+        </form>
+      </div>
+    }
+  }
 </div>

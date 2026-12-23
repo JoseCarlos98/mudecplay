@@ -12,34 +12,44 @@
     <!-- INFORMACIÓN GENERAL -->
     <section class="purchase-order-detail-card purchase-order-detail-card--main">
       <div class="purchase-order-detail-card__header purchase-order-detail-card__header--compact">
-        <div class="purchase-order-detail-card__title-wrap">
-          <span class="purchase-order-detail-card__icon">
-            <mat-icon>assignment</mat-icon>
-          </span>
-
-          <div>
-            <div class="purchase-order-heading">
-              <h3>{{ order.id ? order.folio : 'Información de la orden de compra' }}</h3>
-              @if (orderInfoItems.length >= 8) {
-              <span class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[1].variant)">
-                {{ orderInfoItems[1].value }}
-              </span>
+        <div class="purchase-order-detail-card__title-wrap purchase-order-overview">
+          <div class="purchase-order-overview__identity">
+            <span class="purchase-order-detail-card__icon">
+              <mat-icon>assignment</mat-icon>
+            </span>
+            <div class="purchase-order-overview__folio">
+              <div class="purchase-order-heading">
+                <h3>{{ order.id ? order.folio : 'Información de la orden de compra' }}</h3>
+                @if (orderInfoItems.length >= 8) {
+                <span class="purchase-order-detail-chip" [ngClass]="getChipClass(orderInfoItems[1].variant)">
+                  {{ orderInfoItems[1].value }}
+                </span>
+                }
+              </div>
+              @if (order.id) {
+              <div class="purchase-order-overview__chips">
+                <span class="purchase-order-detail-chip purchase-order-detail-chip--neutral">{{ order.destinationLabel }}</span>
+                <span class="purchase-order-detail-chip" [ngClass]="getChipClass(order.willHaveInvoice ? 'success' : 'neutral')">
+                  {{ order.invoiceLabel }}
+                </span>
+              </div>
               }
             </div>
-            @if (order.id) {
-            <div class="purchase-order-identity">
-              <span><strong>Proyecto:</strong> {{ order.project }}</span>
-              <span class="purchase-order-detail-chip purchase-order-detail-chip--neutral">{{ order.destinationLabel }}</span>
-              <span class="purchase-order-detail-chip" [ngClass]="getChipClass(order.willHaveInvoice ? 'success' : 'neutral')">
-                {{ order.invoiceLabel }}
-              </span>
-            </div>
-            <div class="purchase-order-identity purchase-order-identity--context">
-              <span><strong>Concepto:</strong> {{ order.concept }}</span>
-              <span><strong>Solicitante:</strong> {{ order.requester }}</span>
-            </div>
-            }
           </div>
+          @if (order.id) {
+          <div class="purchase-order-overview__field">
+            <span>Proyecto</span>
+            <strong>{{ order.project }}</strong>
+          </div>
+          <div class="purchase-order-overview__field">
+            <span>Solicitante</span>
+            <strong>{{ order.requester }}</strong>
+          </div>
+          <div class="purchase-order-overview__field purchase-order-overview__field--concept">
+            <span>Concepto</span>
+            <strong>{{ order.concept }}</strong>
+          </div>
+          }
         </div>
 
         <div class="purchase-order-detail-card__actions">

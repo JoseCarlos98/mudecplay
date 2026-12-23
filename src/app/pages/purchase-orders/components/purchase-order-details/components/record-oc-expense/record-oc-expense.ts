@@ -2,7 +2,7 @@ import {
   CommonModule,
   Location,
 } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import {
   FormArray,
   FormBuilder,
@@ -11,9 +11,10 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
-import { finalize } from 'rxjs';
+import { finalize, switchMap, throwError } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { ModuleHeader } from '../../../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../../../shared/ui/module-header/interfaces/module-header-interface';
@@ -22,6 +23,8 @@ import { InputField } from '../../../../../../shared/ui/input-field/input-field'
 import { Autocomplete } from '../../../../../../shared/ui/autocomplete/autocomplete';
 import { LoadingOverlay } from '../../../../../../shared/ui/loading-overlay/loading-overlay';
 
+import { DialogService } from '../../../../../../shared/services/dialog.service';
+import { ModalSeePhoto } from '../../../photo-without-cost/components/modal-see-photo/modal-see-photo';
 import { Catalog } from '../../../../../../shared/interfaces/general-interfaces';
 
 import { PurchaseOrdersService } from '../../../../services/purchase-orders.service';
@@ -36,6 +39,16 @@ import { BtnsSection, ModuleFooterAction } from '../../../../../../shared/ui/btn
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: 'Registro de gasto directo sin factura',
+    message: 'Captura los conceptos del ticket conciliado con esta orden.',
+    items: [
+      'El proyecto se obtiene de la O.C.; el proveedor es opcional.',
+      'Puedes agregar varios conceptos y editar su descripción.',
+      'El gasto queda pendiente de pago en Tesorería.',
+    ],
+    kind: 'info',
+  },
 };
 
 type RecordExpenseItemForm = {
@@ -78,12 +91,17 @@ export class RecordOcExpense implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly purchaseOrdersService = inject(PurchaseOrdersService);
 
-  readonly pageTitle = 'Registrar gasto de O.C. conciliada';
+  private readonly dialogService = inject(DialogService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly pageTitle = 'Registrar gasto de O.C.';
   readonly headerConfig = HEADER_CONFIG;
 
   readonly loadingPage = signal(false);
   readonly loadingPhoto = signal(false);
   readonly saving = signal(false);
+  readonly loadError = signal<string | null>(null);
+  readonly saveError = signal<string | null>(null);
 
   photoId: number | null = null;
 
@@ -113,7 +131,7 @@ export class RecordOcExpense implements OnInit {
     this.photoId = this.getPhotoIdFromRoute();
 
     if (!this.photoId) {
-      this.errorMessage = 'No se encontró el identificador de la foto.';
+      this.loadError.set('No se encontró el identificador del ticket.');
       return;
     }
 
@@ -126,7 +144,7 @@ export class RecordOcExpense implements OnInit {
   }
 
   get orderFolio(): string {
-    return this.order?.folio ?? this.photo?.status_label ?? 'Sin folio';
+    return this.order?.folio ?? 'Sin folio';
   }
 
   get projectName(): string {
@@ -184,11 +202,23 @@ export class RecordOcExpense implements OnInit {
   }
 
   get canSave(): boolean {
+    const supplier = this.form.controls.supplier.value;
     return (
+      !this.loadingPage() &&
+      !this.loadError() &&
+      !this.registrationBlockReason &&
+      !!this.photoId &&
       this.form.valid &&
-      this.isDirectWithoutInvoice &&
-      this.itemsArray.length > 0 &&
+      this.itemsCount > 0 &&
+      Number.isFinite(this.totalAmount) &&
       this.totalAmount > 0 &&
+      (supplier === null || supplier === '' || this.getCatalogId(supplier) !== null) &&
+      this.itemsArray.controls.every(({ controls }) =>
+        this.getCatalogId(controls.product.value) !== null &&
+        !!controls.concept.value.trim() &&
+        Number.isFinite(Number(controls.amount.value)) &&
+        Number(controls.amount.value) >= 0.01
+      ) &&
       !this.saving()
     );
   }
@@ -200,14 +230,30 @@ export class RecordOcExpense implements OnInit {
     );
   }
 
-  get flowTypeLabel(): string {
-    if (!this.order) return 'Sin flujo';
-
-    return `${this.destinationLabel} · ${this.invoiceLabel}`;
+  /** Refleja requisitos existentes del servidor; la API sigue validando
+   * el estado, los saldos y las relaciones dentro de su transacción. */
+  get registrationBlockReason(): string | null {
+    if (!this.order || !this.photo) return 'No se encontró la O.C. conciliada.';
+    if (this.photo.status !== 'reconciled' ||
+        Number(this.photo.purchase_order?.id) !== Number(this.order.id)) {
+      return 'El ticket debe estar conciliado con esta O.C.';
+    }
+    if (this.order.status !== 'authorized') return 'La O.C. debe estar autorizada.';
+    if (!this.isDirectWithoutInvoice) return 'Esta O.C. debe seguir su flujo de registro correspondiente.';
+    if (!(this.order.project?.id ?? this.photo.project_id)) {
+      return 'La O.C. no tiene un proyecto asignado.';
+    }
+    if (this.order.expense_links?.some(link =>
+      Number(link.ticket_photo_id ?? link.ticket_photo?.id ?? link.ticketPhoto?.id) === this.photoId
+    )) {
+      return 'Este ticket ya tiene un gasto registrado.';
+    }
+    return null;
   }
 
-  get isBlockedByFlow(): boolean {
-    return !!this.order && !this.isDirectWithoutInvoice;
+  /** Solo compara este gasto con el monto solicitado, no con un saldo de la O.C. */
+  get exceedsRequestedAmount(): boolean {
+    return Math.round(this.totalAmount * 100) > Math.round(this.requestedAmount * 100);
   }
 
   onHeaderAction(action: string): void {
@@ -224,6 +270,7 @@ export class RecordOcExpense implements OnInit {
   }
 
   addItem(): void {
+    if (this.saving()) return;
     this.itemsArray.push(
       this.fb.group<RecordExpenseItemForm>({
         product: this.fb.control<Catalog | number | string | null>(null, {
@@ -242,7 +289,7 @@ export class RecordOcExpense implements OnInit {
   }
 
   removeItem(index: number): void {
-    if (this.itemsArray.length <= 1) return;
+    if (this.saving() || this.itemsArray.length <= 1) return;
 
     this.itemsArray.removeAt(index);
   }
@@ -254,7 +301,7 @@ export class RecordOcExpense implements OnInit {
     const group =
       this.itemsArray.at(index);
 
-    if (!group) return;
+    if (!group || this.saving()) return;
 
     const productName =
       String(product?.name ?? '')
@@ -276,23 +323,34 @@ export class RecordOcExpense implements OnInit {
 
     const payload = this.buildPayload();
 
+    this.saveError.set(null);
     this.saving.set(true);
 
     this.purchaseOrdersService
       .createDirectExpenseFromTicketPhoto(this.photoId, payload)
-      .pipe(finalize(() => this.saving.set(false)))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false)))
       .subscribe({
-        next: () => {
+        next: response => {
+          if (response.success === false) {
+            this.saveError.set(response.message || 'No se pudo registrar el gasto.');
+            return;
+          }
+          this.saving.set(false);
           this.goBack();
         },
         error: (err) => {
-          console.error('Error registrando gasto desde O.C.:', err);
+          this.saveError.set(this.getErrorMessage(err, 'No se pudo registrar el gasto. Intenta nuevamente.'));
         },
       });
   }
 
+  openPhoto(): void {
+    if (!this.photo || this.saving()) return;
+    this.dialogService.open(ModalSeePhoto, this.photo, 'medium');
+  }
+
   openPhotoInNewTab(): void {
-    if (!this.photoUrl) return;
+    if (!this.photoUrl || this.imageError) return;
 
     window.open(this.photoUrl, '_blank', 'noopener,noreferrer');
   }
@@ -303,88 +361,68 @@ export class RecordOcExpense implements OnInit {
   }
 
   goBack(): void {
-    this.location.back();
+    if (!this.saving()) this.location.back();
   }
 
-  private loadInitialData(): void {
-    if (!this.photoId) return;
+  loadInitialData(): void {
+    if (!this.photoId || this.loadingPage() || this.saving()) return;
 
     this.loadingPage.set(true);
+    this.loadError.set(null);
+    this.order = null;
+    this.photo = null;
 
     this.purchaseOrdersService
       .getTicketPhotoById(this.photoId)
-      .pipe(finalize(() => this.loadingPage.set(false)))
-      .subscribe({
-        next: (photo) => {
+      .pipe(
+        switchMap(photo => {
           this.photo = this.mapTicketPhotoToRow(photo);
-
+          const orderId = this.photo.purchase_order?.id;
+          if (!orderId) {
+            return throwError(() => new Error('El ticket no tiene una O.C. conciliada.'));
+          }
+          return this.purchaseOrdersService.getFlowDetail(orderId);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingPage.set(false)),
+      )
+      .subscribe({
+        next: response => {
+          this.order = (response?.data ?? response) as PurchaseOrderFlowDetailResponse;
           this.syncProjectControl();
           this.loadPhotoUrl();
-
-          const purchaseOrderId =
-            photo.purchase_order?.id ??
-            photo.purchaseOrder?.id ??
-            null;
-
-          if (purchaseOrderId) {
-            this.loadOrderDetail(purchaseOrderId);
-          } else {
-            this.errorMessage =
-              'La foto no tiene una orden de compra conciliada.';
-          }
         },
-        error: (err) => {
-          console.error('Error cargando detalle de foto:', err);
-
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudo cargar la información de la foto.';
+        error: err => {
+          this.loadError.set(this.getErrorMessage(err, 'No se pudo cargar la información de la O.C.'));
         },
       });
   }
 
-  private loadOrderDetail(orderId: number): void {
-    this.loadingPage.set(true);
-
-    this.purchaseOrdersService
-      .getFlowDetail(orderId)
-      .pipe(finalize(() => this.loadingPage.set(false)))
-      .subscribe({
-        next: (response) => {
-          const detail = (response?.data ?? response) as PurchaseOrderFlowDetailResponse;
-
-          this.order = detail;
-          this.syncProjectControl();
-        },
-        error: (err) => {
-          console.error('Error cargando detalle de O.C.:', err);
-
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudo cargar la información de la O.C.';
-        },
-      });
-  }
-
-  private loadPhotoUrl(): void {
-    if (!this.photoId) return;
+  loadPhotoUrl(): void {
+    if (!this.photoId || this.loadingPhoto()) return;
 
     this.loadingPhoto.set(true);
     this.photoUrl = null;
     this.imageError = false;
+    this.errorMessage = null;
 
     this.purchaseOrdersService
       .getTicketPhotoViewUrl(this.photoId)
-      .pipe(finalize(() => this.loadingPhoto.set(false)))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingPhoto.set(false)))
       .subscribe({
-        next: (response) => {
+        next: response => {
           this.photoUrl = response.url;
         },
-        error: (err) => {
-          console.error('Error cargando URL temporal de foto:', err);
-          this.errorMessage = 'No se pudo cargar la foto del ticket.';
+        error: () => {
+          this.errorMessage = 'No se pudo cargar la imagen del ticket.';
         },
       });
+  }
+
+  private getErrorMessage(error: any, fallback: string): string {
+    const message = error?.error?.message ?? (error instanceof Error ? error.message : null);
+    if (Array.isArray(message)) return message.join(' ');
+    return typeof message === 'string' && message.trim() ? message : fallback;
   }
 
   private buildPayload(): CreateDirectExpenseFromTicketDto {
@@ -431,6 +469,7 @@ export class RecordOcExpense implements OnInit {
     return {
       id: Number(photo.id ?? 0),
       project_id: photo.project?.id ?? null,
+      purchase_order: photo.purchase_order ?? photo.purchaseOrder ?? null,
       preview_url: publicUrl,
       file_name:
         photo.file_name ??
@@ -466,7 +505,7 @@ export class RecordOcExpense implements OnInit {
   private getPhotoStatusLabel(status: string): string {
     switch (status) {
       case 'reconciled':
-        return 'Foto conciliada';
+        return 'Ticket conciliado';
 
       case 'discarded':
         return 'Descartada';
@@ -478,20 +517,8 @@ export class RecordOcExpense implements OnInit {
   }
 
   private getCatalogId(value: Catalog | number | string | null | undefined): number | null {
-    if (value === null || value === undefined || value === '') return null;
-
-    if (typeof value === 'number') {
-      return Number.isFinite(value) ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : null;
-    }
-
-    const parsed = Number(value.id);
-
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    const parsed = Number(typeof value === 'object' && value !== null ? value.id : value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
   }
 
   private toNumberOrZero(value: unknown): number {
@@ -507,7 +534,7 @@ export class RecordOcExpense implements OnInit {
 
     const photoId = Number(rawPhotoId);
 
-    return Number.isFinite(photoId) && photoId > 0 ? photoId : null;
+    return Number.isSafeInteger(photoId) && photoId > 0 ? photoId : null;
   }
 
   private getToday(): string {
