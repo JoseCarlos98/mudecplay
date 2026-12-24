@@ -1,4 +1,4 @@
-<div class="c-table-page">
+<div class="c-table-page c-table-page--min-height">
 
   <div class="card-content shadow-md">
 
@@ -12,64 +12,29 @@
 
     </app-module-header>
 
-    <form [formGroup]="formFilters">
+    <form [formGroup]="formFilters" class="arrival-filters-form">
 
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5">
-
-        <app-input-date
-
-          formControlName="workDate"
-
-          label="Fecha de asistencia"
-
-          mode="single"
-
-          [showClear]="false">
-
+      <div class="c-filters arrival-filters">
+        <app-input-date formControlName="dateRange" label="Fecha de asistencia"
+          mode="range" [showClear]="true"
+          errorMessage="La fecha final debe ser igual o posterior a la inicial.">
         </app-input-date>
 
-        <app-input-field
+        <app-autocomplete-multiple formControlName="employees" label="Empleados"
+          placeholder="Todos" searchPlaceholder="Buscar empleados"
+          [remote]="true" [requireSearch]="true" catalogType="employee" valueMode="objects">
+        </app-autocomplete-multiple>
 
-          formControlName="employeeName"
+        <app-autocomplete-multiple formControlName="areas" label="Áreas"
+          placeholder="Todos" searchPlaceholder="Buscar área" [data]="areaOptions" valueMode="ids">
+        </app-autocomplete-multiple>
 
-          label="Empleado"
-
-          type="text"
-
-          [isFilter]="true">
-
-        </app-input-field>
-
-        <app-input-select
-
-          formControlName="employeeAreaId"
-
-          label="Área"
-
-          [options]="areaOptions">
-
+        <app-input-select formControlName="status" label="Estatus llegada" [options]="statusOptions()">
         </app-input-select>
 
-        <app-input-select
-
-          formControlName="status"
-
-          label="Estatus llegada"
-
-          [options]="statusOptions()">
-
-        </app-input-select>
-
-        <app-btns-section
-
-          type="search"
-
-          [hasActiveFilters]="hasActiveFilters"
-
-          (action)="onBtnsSectionAction($event)">
-
+        <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters"
+          [searchDisabled]="formFilters.invalid || busy()" (action)="onBtnsSectionAction($event)">
         </app-btns-section>
-
       </div>
 
     </form>
@@ -79,28 +44,15 @@
   <div class="c-module-table arrival-table-card">
 
     <div class="arrival-tabs-header">
-      <div class="c-pill-tabs" role="tablist" aria-label="Confirmación de llegadas">
-        <button type="button" role="tab" class="c-pill-tab-btn"
-          [class.c-pill-tab-btn--active]="arrivalGroup() === 'pending'"
-          [attr.aria-selected]="arrivalGroup() === 'pending'"
-          [disabled]="loadingTable() || savingArrival() || savingTardiness()"
-          (click)="setArrivalGroup('pending')">
-          Pendientes <span class="arrival-tab-count">{{ arrivalCounts().pending }}</span>
-        </button>
-        <button type="button" role="tab" class="c-pill-tab-btn"
-          [class.c-pill-tab-btn--active]="arrivalGroup() === 'confirmed'"
-          [attr.aria-selected]="arrivalGroup() === 'confirmed'"
-          [disabled]="loadingTable() || savingArrival() || savingTardiness()"
-          (click)="setArrivalGroup('confirmed')">
-          Confirmados <span class="arrival-tab-count">{{ arrivalCounts().confirmed }}</span>
-        </button>
-      </div>
-      @if (arrivalGroup() === 'confirmed') {
-        <p class="arrival-tab-description">Incluye llegadas registradas y descansos programados que no requieren confirmación.</p>
-      }
+      <app-page-tabs variant="inline" ariaLabel="Confirmación de llegadas"
+        [tabs]="arrivalTabs()" [activeTab]="arrivalGroup()"
+        [attr.inert]="busy() ? '' : null"
+        [attr.aria-disabled]="busy()"
+        (activeTabChange)="onArrivalTabChange($event)">
+      </app-page-tabs>
     </div>
 
-    @if (attendanceTableData?.data) {
+    @if (attendanceTableData.data) {
 
       <app-data-table
 

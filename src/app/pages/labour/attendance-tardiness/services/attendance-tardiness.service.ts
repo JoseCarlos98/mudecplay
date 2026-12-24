@@ -54,6 +54,15 @@ export class AttendanceTardinessService {
 
       }
 
+      if (filters.work_date_from) params = params.set('work_date_from', filters.work_date_from);
+      if (filters.work_date_to) params = params.set('work_date_to', filters.work_date_to);
+      if (filters.employee_ids?.length) {
+        params = params.set('employee_ids', filters.employee_ids.join(','));
+      }
+      if (filters.employee_area_ids?.length) {
+        params = params.set('employee_area_ids', filters.employee_area_ids.join(','));
+      }
+
       if (filters.employee_id != null) params = params.set('employee_id', String(filters.employee_id));
 
       if (filters.employee_name?.trim()) {
