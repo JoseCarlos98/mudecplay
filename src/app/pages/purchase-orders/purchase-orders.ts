@@ -62,6 +62,7 @@ import { InputField } from '../../shared/ui/input-field/input-field';
 import { InputSelect } from '../../shared/ui/input-select/input-select';
 import { LoadingOverlay } from '../../shared/ui/loading-overlay/loading-overlay';
 import { ModuleHeader } from '../../shared/ui/module-header/module-header';
+import { PageTabsComponent, PageTab } from '../../shared/ui/page-tabs/page-tabs';
 
 import {
   ModuleHeaderConfig,
@@ -422,6 +423,7 @@ type PurchaseOrderTableExtraAction =
     CommonModule,
 
     ModuleHeader,
+    PageTabsComponent,
     ProjectChangeRequests,
     PhotoWithoutCost,
     DataTable,
@@ -641,13 +643,45 @@ export class PurchaseOrders
   private ordersNeedRefresh = false;
   readonly ticketsHeaderConfig: ModuleHeaderConfig = {
     showNew: true, newLabel: 'Subir ticket', newRoles: ['ORDENES_COMPRA_TICKETS_SUBIDOR'],
-    help: { title: 'Tickets por conciliar', message: 'Consulta los comprobantes pendientes de conciliación.' },
+    help: {
+      title: 'Tickets por conciliar',
+      message: 'Subir un ticket no registra un gasto ni lo vincula automáticamente a una O.C.',
+      items: ['La conciliación relaciona el ticket con una orden de compra autorizada.'],
+      kind: 'info',
+    },
   };
   get canViewTicketsTab(): boolean {
     return canReadPendingTickets(role => this.permissionsService.hasRole(role));
   }
   readonly pendingProjectChanges = signal(0);
-  readonly projectChangeHeaderConfig: ModuleHeaderConfig = {};
+  readonly projectChangeHeaderConfig: ModuleHeaderConfig = {
+    help: {
+      title: 'Solicitudes de cambio de proyecto',
+      message: 'El cambio se aplica únicamente después de autorizar la solicitud.',
+      items: [
+        'Se actualizan la O.C. y sus conceptos directos relacionados.',
+        'Los importes, pagos y movimientos de almacén se conservan.',
+      ],
+      kind: 'info',
+    },
+  };
+
+  get purchaseOrderTabs(): PageTab[] {
+    const tabs: PageTab[] = [
+      { id: 'orders', icon: 'list_alt', label: 'Órdenes de compra' },
+    ];
+    if (this.canViewTicketsTab) {
+      tabs.push({ id: 'tickets', icon: 'receipt_long', label: 'Tickets por conciliar' });
+    }
+    if (this.canReviewProjectChanges) {
+      const pending = this.pendingProjectChanges();
+      tabs.push({
+        id: 'project-changes', icon: 'swap_horiz', label: 'Cambios de proyecto',
+        count: pending > 0 ? pending : undefined,
+      });
+    }
+    return tabs;
+  }
   get canReviewProjectChanges(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_PROYECTO_AUTORIZADOR'); }
   get canRequestProjectChanges(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_PROYECTO_EDITOR'); }
   get canOperateOrders(): boolean { return this.permissionsService.hasRole('ORDENES_COMPRA_EDITOR'); }

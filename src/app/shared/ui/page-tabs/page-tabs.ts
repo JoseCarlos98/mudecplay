@@ -7,6 +7,8 @@ export interface PageTab {
   icon: string;
   label: string;
   description?: string;
+  /** Contador opcional; undefined/null lo ocultan y 0 sigue visible. */
+  count?: number | null;
 }
 
 @Component({
@@ -26,6 +28,9 @@ export class PageTabsComponent implements OnChanges {
 
   /** Flags UI (por default mantienen el comportamiento anterior) */
   @Input() compact = false;
+  /** Por defecto conserva las tarjetas y contenido proyectado de Reportes. */
+  @Input() variant: 'cards' | 'inline' = 'cards';
+  @Input() ariaLabel = 'Secciones';
   @Input() showHeaderDescription = true;
   @Input() showTabDescriptions = true;
 
@@ -41,6 +46,7 @@ export class PageTabsComponent implements OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges) {
+    if (this.variant === 'inline') return;
     if (changes['activeTab'] && !changes['activeTab'].firstChange) {
       this.contentState.set('hidden');
       setTimeout(() => this.contentState.set('visible'), 50);

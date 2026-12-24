@@ -103,23 +103,19 @@ export interface FiltersEmployees {
 
     number;
 
-  full_name:
+  employee_ids?: number[];
 
-    string |
+  /** Compatibilidad con el filtro individual de versiones previas. */
+  employee_id?: number | null;
 
-    null;
+  employee_area_ids?: number[];
 
-  curp:
+  /** Compatibilidad con consultas anteriores a los nuevos filtros. */
+  full_name?: string | null;
 
-    string |
+  curp?: string | null;
 
-    null;
-
-  employee_area_id:
-
-    number |
-
-    null;
+  employee_area_id?: number | null;
 
   employment_status:
 
@@ -167,11 +163,9 @@ export interface PatchEmployee extends Partial<CreateEmployee> {}
 
 export interface EmployeesUiFiltersForm {
 
-  fullName: string;
+  employees: Catalog[];
 
-  curp: string;
-
-  area: number | null;
+  areas: Array<number | string>;
 
   employmentStatus: EmployeeStatus | null;
 

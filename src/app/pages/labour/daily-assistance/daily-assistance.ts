@@ -11,6 +11,7 @@ import { catchError, finalize, map } from 'rxjs/operators';
 import { MatIconModule } from '@angular/material/icon';
 
 import { ModuleHeader } from '../../../shared/ui/module-header/module-header';
+import { PageTabsComponent, PageTab } from '../../../shared/ui/page-tabs/page-tabs';
 import { ModuleHeaderConfig } from '../../../shared/ui/module-header/interfaces/module-header-interface';
 import { PaginatedResponse } from '../../../shared/interfaces/general-interfaces';
 import { CatalogsService } from '../../../shared/services/catalogs.service';
@@ -24,7 +25,18 @@ import { MatTooltip } from "@angular/material/tooltip";
 import { ModalSunday, ModalSundayData, ModalSundayResult } from './components/modal-sunday/modal-sunday';
 import { DialogService } from '../../../shared/services/dialog.service';
 
-const HEADER_CONFIG: ModuleHeaderConfig = {};
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona la asistencia?',
+    message: 'Consulta y asigna las horas por jornada.',
+    items: [
+      'Asignados cuenta asignaciones activas, no trabajadores únicos.',
+      'Sin asignar incluye a trabajadores con horas disponibles, aunque ya tengan una asignación.',
+      'Los descansos programados distribuyen costo sin registrar horas trabajadas.',
+    ],
+    kind: 'info',
+  },
+};
 
 type ProjectOption = {
   id: number;
@@ -82,6 +94,7 @@ type ScheduledRestCard = AttendanceStatusCard & {
     ReactiveFormsModule,
     MatIconModule,
     ModuleHeader,
+    PageTabsComponent,
     InputField,
     InputDate,
     BtnsSection,
@@ -228,6 +241,30 @@ export class DailyAssistance implements OnInit {
 
   get cancelledCount(): number {
     return this.cancelledAttendances.length;
+  }
+
+  get attendanceTabs(): PageTab[] {
+    return [
+      { id: 'unassigned', icon: 'schedule', label: 'Sin asignar', count: this.unassignedCount },
+      { id: 'assigned', icon: 'assignment_turned_in', label: 'Asignados', count: this.assignedCount },
+      { id: 'rest', icon: 'event_repeat', label: 'Descansos', count: this.scheduledRestCount },
+      { id: 'absent', icon: 'person_off', label: 'Faltas', count: this.absentCount },
+      { id: 'vacation', icon: 'beach_access', label: 'Vacaciones', count: this.vacationCount },
+      { id: 'cancelled', icon: 'cancel', label: 'Cancelados', count: this.cancelledCount },
+    ];
+  }
+
+  onAttendanceTabChange(tab: string): void {
+    switch (tab) {
+      case 'unassigned':
+      case 'assigned':
+      case 'rest':
+      case 'absent':
+      case 'vacation':
+      case 'cancelled':
+        this.changeView(tab);
+        break;
+    }
   }
 
   get hasEmployeeSearch(): boolean {

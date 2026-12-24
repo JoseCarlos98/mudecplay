@@ -84,6 +84,15 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   showUploadXml: true,
   newRoles: ['GASTOS_EDITOR'],
   uploadXmlRoles: ['GASTOS_XML_IMPORTADOR'],
+  help: {
+    title: '¿Cómo funciona Gastos?',
+    message: 'Consulta gastos manuales, XML y automáticos de Mano de Obra.',
+    items: [
+      'El estado de pago y la asignación de material de almacén son controles independientes.',
+      'Los gastos automáticos de Mano de Obra se corrigen en su módulo de origen.',
+    ],
+    kind: 'info',
+  },
 };
 
 type ExpenseTableExtraAction =

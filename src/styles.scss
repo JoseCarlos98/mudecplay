@@ -3140,9 +3140,14 @@ mat-icon.c-context-help-icon:focus-visible {
   }
 
   .c-modal-record-action__form {
-    display: grid;
+    display: flex;
     flex: 0 0 auto;
-    gap: 10px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
     min-width: 0;
     height: auto;
     overflow: visible;
@@ -3157,12 +3162,29 @@ mat-icon.c-context-help-icon:focus-visible {
     > app-autocomplete,
     > app-input-field {
       display: block;
-      width: 100%;
+      flex: 1 1 max(145px, calc((100% - 36px) / 4));
+      min-width: min(145px, 100%);
+      width: auto;
+      max-width: 100%;
+    }
+
+    > .c-modal-record-action__error {
+      flex: 0 0 100%;
     }
 
     .c-input,
-    .c-input-field {
+    .c-input-field,
+    .c-autocomplete,
+    .mat-mdc-form-field {
+      width: 100% !important;
+      min-width: 0;
+      max-width: 100%;
       margin-bottom: 0 !important;
+    }
+
+    .mat-mdc-form-field-infix {
+      min-width: 0;
+      width: auto;
     }
 
     .c-input-field {
@@ -3224,5 +3246,46 @@ mat-icon.c-context-help-icon:focus-visible {
         transform: rotate(90deg);
       }
     }
+  }
+}
+
+/* Asistencia diaria: opt-in al mismo alto útil mínimo de las tablas (1080px).
+   El área del módulo puede desplazarse si la ventana es más baja. */
+@media screen and (min-width: 876px) {
+  .content:has(.c-daily-page.c-daily-page--min-height) {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+}
+
+/* Controles globales existentes, dimensionados solamente en Asistencia diaria.
+   Angular Material tiene un ancho base de 200px!important. */
+.c-daily-page--min-height {
+  app-input-field,
+  app-input-date {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .c-input,
+  .c-input-field,
+  .c-input-date,
+  .mat-mdc-form-field {
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100%;
+    margin-bottom: 0 !important;
+  }
+
+  .mat-mdc-form-field-infix {
+    min-width: 0;
+    width: auto;
+  }
+
+  .daily-date-filter .btns-action-filters {
+    margin: 0 !important;
+    justify-content: flex-start;
   }
 }

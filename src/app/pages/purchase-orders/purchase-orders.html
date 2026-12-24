@@ -6,37 +6,14 @@
   </app-module-header>
 
   @if (canReviewProjectChanges || canViewTicketsTab) {
-    <nav class="purchase-orders-tabs" aria-label="Secciones de órdenes de compra">
-      <button type="button" class="purchase-orders-tab"
-        [class.purchase-orders-tab--active]="activeTab() === 'orders'"
-        [attr.aria-pressed]="activeTab() === 'orders'"
-        (click)="onProjectTabChange('orders')">
-        <mat-icon>list_alt</mat-icon>
-        Órdenes de compra
-      </button>
-
-      @if (canViewTicketsTab) {
-        <button type="button" class="purchase-orders-tab"
-          [class.purchase-orders-tab--active]="activeTab() === 'tickets'"
-          [attr.aria-pressed]="activeTab() === 'tickets'"
-          (click)="onProjectTabChange('tickets')">
-          <mat-icon>receipt_long</mat-icon>
-          Tickets por conciliar
-        </button>
-      }
-      @if (canReviewProjectChanges) {
-      <button type="button" class="purchase-orders-tab"
-        [class.purchase-orders-tab--active]="activeTab() === 'project-changes'"
-        [attr.aria-pressed]="activeTab() === 'project-changes'"
-        (click)="onProjectTabChange('project-changes')">
-        <mat-icon>swap_horiz</mat-icon>
-        Cambios de proyecto
-        @if (pendingProjectChanges() > 0) {
-          <span class="purchase-orders-tab__count">({{ pendingProjectChanges() }})</span>
-        }
-      </button>
-      }
-    </nav>
+    <app-page-tabs
+      class="purchase-orders-tabs"
+      variant="inline"
+      ariaLabel="Secciones de órdenes de compra"
+      [tabs]="purchaseOrderTabs"
+      [activeTab]="activeTab()"
+      (activeTabChange)="onProjectTabChange($event)">
+    </app-page-tabs>
   }
 </ng-template>
 

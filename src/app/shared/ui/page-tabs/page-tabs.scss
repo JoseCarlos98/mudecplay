@@ -195,3 +195,86 @@
   opacity: 0;
   transform: translateY(12px);
 }
+
+// Variante de navegación compacta para listados y formularios.
+// No modifica el diseño de tarjetas de los consumidores existentes.
+.page-tabs-inline {
+  display: flex;
+  gap: 0.25rem;
+  max-width: 100%;
+  min-width: 0;
+  border-bottom: 1px solid #e4e7ec;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.page-tabs-inline__tab {
+  position: relative;
+  min-height: 2.6rem;
+  padding: 0.5rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #475467;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  mat-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    font-size: 1.15rem;
+    color: inherit;
+    flex: 0 0 auto;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: transparent;
+  }
+
+  &:hover,
+  &--active {
+    color: var(--color-primary-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-strong);
+    outline-offset: -3px;
+    border-radius: 4px;
+  }
+
+  &--active::after {
+    background: var(--color-primary-strong);
+  }
+}
+
+.page-tabs-inline__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.page-tabs-inline__tab--active .page-tabs-inline__count {
+  background: #e8f5f9;
+  color: var(--color-primary-strong);
+}

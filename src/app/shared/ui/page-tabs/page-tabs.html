@@ -1,38 +1,57 @@
-<div class="home-page card-content" [class.home-page--compact]="compact">
-  <header class="home-header" [class.home-header--compact]="compact">
-    <div>
-      <h1>{{ title }}</h1>
-
-      @if (showHeaderDescription && description) {
-        <p>{{ description }}</p>
-      }
-    </div>
-  </header>
-
-  <!-- Tabs -->
-  <nav class="home-tabs" [class.home-tabs--compact]="compact">
+@if (variant === 'inline') {
+  <nav class="page-tabs-inline" [attr.aria-label]="ariaLabel">
     @for (tab of tabs; track tab.id) {
       <button
         type="button"
-        class="home-tab"
-        [class.home-tab--active]="activeTab === tab.id"
-        (click)="onTabClick(tab.id)"
-      >
-        <mat-icon class="home-tab__icon">{{ tab.icon }}</mat-icon>
-
-        <span class="home-tab__text">
-          <strong>{{ tab.label }}</strong>
-
-          @if (showTabDescriptions && tab.description) {
-            <small>{{ tab.description }}</small>
-          }
-        </span>
+        class="page-tabs-inline__tab"
+        [class.page-tabs-inline__tab--active]="activeTab === tab.id"
+        [attr.aria-pressed]="activeTab === tab.id"
+        (click)="onTabClick(tab.id)">
+        <mat-icon aria-hidden="true">{{ tab.icon }}</mat-icon>
+        <span>{{ tab.label }}</span>
+        @if (tab.count !== undefined && tab.count !== null) {
+          <span class="page-tabs-inline__count">{{ tab.count }}</span>
+        }
       </button>
     }
   </nav>
+} @else {
+  <div class="home-page card-content" [class.home-page--compact]="compact">
+    <header class="home-header" [class.home-header--compact]="compact">
+      <div>
+        <h1>{{ title }}</h1>
 
-  <!-- Contenido -->
-  <section class="home-content" [class.home-content--hidden]="contentState() === 'hidden'">
-    <ng-content></ng-content>
-  </section>
-</div>
+        @if (showHeaderDescription && description) {
+          <p>{{ description }}</p>
+        }
+      </div>
+    </header>
+
+    <!-- Tabs -->
+    <nav class="home-tabs" [class.home-tabs--compact]="compact">
+      @for (tab of tabs; track tab.id) {
+        <button
+          type="button"
+          class="home-tab"
+          [class.home-tab--active]="activeTab === tab.id"
+          (click)="onTabClick(tab.id)"
+        >
+          <mat-icon class="home-tab__icon">{{ tab.icon }}</mat-icon>
+
+          <span class="home-tab__text">
+            <strong>{{ tab.label }}</strong>
+
+            @if (showTabDescriptions && tab.description) {
+              <small>{{ tab.description }}</small>
+            }
+          </span>
+        </button>
+      }
+    </nav>
+
+    <!-- Contenido -->
+    <section class="home-content" [class.home-content--hidden]="contentState() === 'hidden'">
+      <ng-content></ng-content>
+    </section>
+  </div>
+}

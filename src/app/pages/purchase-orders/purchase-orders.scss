@@ -21,59 +21,9 @@
 }
 
 .purchase-orders-tabs {
-  display: flex;
-  gap: 0.25rem;
-  border-bottom: 1px solid #e4e7ec;
-  overflow-x: auto;
+  display: block;
+  min-width: 0;
   margin-bottom: 0.35rem;
-}
-
-.purchase-orders-tab {
-  position: relative;
-  min-height: 2.6rem;
-  padding: 0.5rem 0.9rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border: 0;
-  background: transparent;
-  color: #475467;
-  font: inherit;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex: 0 0 auto;
-
-  mat-icon {
-    width: 1.15rem;
-    height: 1.15rem;
-    font-size: 1.15rem;
-    color: inherit;
-  }
-
-  &::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 2px;
-    background: transparent;
-  }
-
-  &:hover,
-  &--active {
-    color: var(--color-primary-strong);
-  }
-
-  &--active::after {
-    background: var(--color-primary-strong);
-  }
-
-  &__count {
-    font-variant-numeric: tabular-nums;
-  }
 }
 
 // Buscar y administrar catálogos comparten la última zona del grid.

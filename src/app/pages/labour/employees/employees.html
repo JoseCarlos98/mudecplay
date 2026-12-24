@@ -1,4 +1,4 @@
-<div class="c-table-page">
+<div class="c-table-page c-table-page--min-height">
 
   <div class="card-content shadow-md">
 
@@ -15,32 +15,30 @@
         class="
           c-filters
           grid
-          grid-cols-2
-          sm:grid-cols-5
-          lg:grid-cols-6
+          grid-cols-1
+          sm:grid-cols-2
+          lg:grid-cols-4
         ">
 
-        <app-input-field
-          formControlName="fullName"
-          label="Nombre completo"
-          type="text"
-          [isFilter]="true">
-        </app-input-field>
+        <app-autocomplete-multiple
+          formControlName="employees"
+          label="Empleados"
+          placeholder="Todos"
+          searchPlaceholder="Buscar empleados"
+          [remote]="true"
+          [requireSearch]="true"
+          catalogType="employee"
+          valueMode="objects">
+        </app-autocomplete-multiple>
 
 
-        <app-input-field
-          formControlName="curp"
-          label="CURP"
-          type="text"
-          [isFilter]="true">
-        </app-input-field>
-
-
-        <app-input-select
-          formControlName="area"
-          label="Área"
-          [options]="areaOptions">
-        </app-input-select>
+        <app-autocomplete-multiple
+          formControlName="areas"
+          label="Áreas"
+          searchPlaceholder="Buscar área"
+          [data]="areaOptions"
+          valueMode="ids">
+        </app-autocomplete-multiple>
 
 
         <app-input-select
@@ -63,37 +61,31 @@
   </div>
 
 
-  @if (
-    employeesTableData.data.length > 0
-  ) {
+  <div class="c-module-table">
 
-    <div class="c-module-table">
-
-      <app-data-table
-        [data]="employeesTableData.data"
-        [columnsConfig]="columnsConfig"
-        [displayedColumns]="displayedColumns"
-        [sorts]="sorts"
-        [actionPermissions]="{
-          editRoles: ['EMPLEADOS_EDITOR']
-        }"
-        (sortChange)="onSortChange($event)"
-        (action)="onTableAction($event)">
-      </app-data-table>
+    <app-data-table
+      [data]="employeesTableData.data"
+      [columnsConfig]="columnsConfig"
+      [displayedColumns]="displayedColumns"
+      [sorts]="sorts"
+      [actionPermissions]="{
+        editRoles: ['EMPLEADOS_EDITOR']
+      }"
+      (sortChange)="onSortChange($event)"
+      (action)="onTableAction($event)">
+    </app-data-table>
 
 
-      <mat-paginator
-        [length]="employeesTableData.meta.total"
-        [pageSize]="filters.limit"
-        [pageIndex]="filters.page - 1"
-        [pageSizeOptions]="[5, 10, 25, 50]"
-        (page)="onPageChange($event)"
-        showFirstLastButtons>
-      </mat-paginator>
+    <mat-paginator
+      [length]="employeesTableData.meta.total"
+      [pageSize]="filters.limit"
+      [pageIndex]="filters.page - 1"
+      [pageSizeOptions]="[5, 10, 25, 50]"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
 
-    </div>
-
-  }
+  </div>
 
 </div>
 

@@ -111,7 +111,17 @@ const DEFAULT_HISTORICAL_PAYMENTS_LIMIT = 10;
 // HEADER
 // =========================================================
 
-const HEADER_CONFIG: ModuleHeaderConfig = {};
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona Cuentas por pagar?',
+    message: 'Concilia salidas bancarias o registra pagos en efectivo de conceptos pendientes.',
+    items: [
+      'Por órdenes de compra agrupa los conceptos por O.C.; por conceptos pendientes permite trabajarlos individualmente.',
+      'Los pagos históricos por regularizar ya fueron aplicados al gasto. Falta identificar su forma de pago, empresa o movimiento bancario.',
+    ],
+    kind: 'info',
+  },
+};
 
 // =========================================================
 // OPCIONES
