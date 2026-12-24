@@ -19,7 +19,20 @@
   <div class="home-page card-content" [class.home-page--compact]="compact">
     <header class="home-header" [class.home-header--compact]="compact">
       <div>
-        <h1>{{ title }}</h1>
+        @if (help; as headerHelp) {
+          <div class="home-header__title">
+            <h1>{{ title }}</h1>
+            <app-action-popover
+              [title]="headerHelp.title"
+              [message]="headerHelp.message ?? null"
+              [items]="headerHelp.items ?? []"
+              [kind]="headerHelp.kind ?? 'info'"
+              [infoTrigger]="true">
+            </app-action-popover>
+          </div>
+        } @else {
+          <h1>{{ title }}</h1>
+        }
 
         @if (showHeaderDescription && description) {
           <p>{{ description }}</p>

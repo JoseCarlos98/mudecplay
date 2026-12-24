@@ -156,6 +156,16 @@ interface TableResponse<T> {
 // ETAPA 3: consultas, altas, autorización, cancelación y reversión reales.
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta las horas extra y los domingos trabajados en sus respectivas pestañas.',
+    items: [
+      'Los registros pendientes pueden autorizarse o cancelarse según los permisos.',
+      'Revertir una autorización es una acción distinta de cancelar un registro pendiente.',
+      'Las horas extra y los domingos se rigen por sus propias reglas de cálculo.',
+    ],
+    kind: 'info',
+  },
 
   showNew: true,
 

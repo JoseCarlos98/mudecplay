@@ -80,6 +80,16 @@ import {
 const ATTENDANCE_TARDINESS_FILTERS_KEY = 'mp_attendance_tardiness_filters_v1';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Registra y revisa las llegadas de los trabajadores.',
+    items: [
+      'El retardo se calcula respecto al horario de entrada vigente y su tolerancia.',
+      'Primero registra la llegada; después puedes editar sus minutos de retardo.',
+      'Los marcajes del reloj se importan desde la opción correspondiente.',
+    ],
+    kind: 'info',
+  },
 
   showNew: false,
 

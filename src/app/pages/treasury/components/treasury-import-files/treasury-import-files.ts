@@ -36,7 +36,17 @@ import * as entity from '../../interfaces/treasury.interfaces';
 const TREASURY_IMPORT_FILES_FILTERS_KEY =
   'mp_treasury_import_files_filters_v1';
 
-const HEADER_CONFIG: ModuleHeaderConfig = {};
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta el resultado de cada importación de movimientos bancarios.',
+    items: [
+      'Procesado con errores indica que la importación tuvo incidencias.',
+      'Revisa los conteos de filas insertadas, duplicadas y con errores antes de continuar con los movimientos.',
+    ],
+    kind: 'info',
+  },
+};
 
 const IMPORT_STATUS_OPTIONS: Catalog[] = [
   { id: 'processed', name: 'Procesado' },

@@ -53,6 +53,15 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Catálogo de áreas para clasificar proyectos y proveedores.',
+    items: [
+      'Este catálogo es independiente de las áreas de empleado.',
+      'Las áreas eliminadas dejan de aparecer como opciones en el catálogo.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

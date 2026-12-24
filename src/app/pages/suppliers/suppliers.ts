@@ -118,6 +118,15 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta los datos comerciales y fiscales de los proveedores.',
+    items: [
+      'El nombre comercial identifica al proveedor; la razón social y el RFC corresponden a sus datos fiscales.',
+      'Los días de crédito y la condición de factura son datos del proveedor, no un registro de pago.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

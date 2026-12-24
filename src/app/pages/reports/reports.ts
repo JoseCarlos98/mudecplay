@@ -1,4 +1,5 @@
 import { AuthService } from '../../auth/services/auth.service';
+import type { DataTableActionPopover } from '../../shared/ui/data-table/interfaces/table-interfaces';
 import { EmployeeIntegralReport } from './components/employee-integral-report/employee-integral-report';
 
 import { CommonModule } from '@angular/common';
@@ -62,6 +63,16 @@ const REPORTS_ACTIVE_SECTION_KEY =
   styleUrl: './reports.scss',
 })
 export class Reports {
+  readonly headerHelp: DataTableActionPopover = {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Elige el reporte según la información que necesitas consultar.',
+    items: [
+      'El reporte de proyecto consolida información financiera; el reporte por clasificación utiliza los conceptos homologados.',
+      'Asistencia muestra días por trabajador; Horas por trabajador y proyecto muestra horas e importes por período.',
+      'El reporte integral se muestra únicamente cuando el usuario cuenta con los permisos correspondientes.',
+    ],
+    kind: 'info',
+  };
   private readonly auth = inject(AuthService);
   get canViewIntegral(): boolean {return ['REPORTES_EMISOR','NOMINA_EDITOR','PRESTAMOS_EDITOR'].every(role=>this.auth.hasRole(role));}
 

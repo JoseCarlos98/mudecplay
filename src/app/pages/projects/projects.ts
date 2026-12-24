@@ -142,6 +142,15 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Registra los proyectos y sus relaciones con clientes, áreas y responsables.',
+    items: [
+      'El estado abierto permite identificar los proyectos que siguen en operación.',
+      'El monto de cargo definido es necesario para calcular los indicadores financieros del Monitor de proyectos.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

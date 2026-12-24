@@ -1,171 +1,196 @@
 :host {
-
   display: block;
-
+  min-width: 0;
 }
 
-/* =========================================================
-
- * ESPECÍFICO: FORMULARIO DE EMPLEADO
-
- * ========================================================= */
-
-.employee-age-field {
-
-  width: 100%;
-
+/* Grillas locales sobre el layout, campos y acciones compartidos. */
+.employee-form {
+  min-width: 0;
+  container: employee-form / inline-size;
+  padding: 8px 0 0;
 }
 
-.employee-age-field input[readonly] {
+.employee-profile-layout.c-form-layout--with-aside {
+  grid-template-columns: minmax(0, 1fr) 224px;
+  gap: 12px;
+  align-items: start;
+}
 
+.employee-profile-main {
+  gap: 12px;
+}
+
+.employee-form-section,
+.employee-photo-card,
+.employee-config-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.employee-section-header {
+  margin-bottom: 12px;
+}
+
+.employee-personal-grid,
+.employee-labor-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  align-items: start;
+}
+
+.employee-name-field { grid-column: span 2; }
+.employee-address-field { grid-column: span 3; }
+
+.employee-dates-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.employee-labor-grid + .employee-dates-grid {
+  margin-top: 10px;
+}
+
+.employee-daily-salary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  overflow-wrap: anywhere;
+}
+
+.employee-participation {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.employee-participation__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.employee-participation__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
   color: var(--color-secundary);
-
-  font-weight: 500;
-
 }
 
-.employee-address-field {
-
-  width: 100%;
-
+.employee-participation__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-width: 0;
 }
 
-/* Solo conserva separación propia del aviso en esta pantalla */
-
-.employee-salary-hint {
-
-  margin-top: 16px;
-
+.employee-participation__alert {
+  box-sizing: border-box;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
-/* =========================================================
-
- * ESPECÍFICO: FOTO DE EMPLEADO
-
- * ========================================================= */
-
-.employee-photo-card__header {
-
-  margin-bottom: 14px;
-
-}
-
+/* Foto: una vista compacta que no determina la altura del formulario. */
 .employee-photo-preview {
-
   width: 100%;
-
+  max-width: 190px;
   aspect-ratio: 1 / 1;
-
-  border-radius: 18px;
-
+  border-radius: 10px;
   overflow: hidden;
-
   border: 1px dashed rgba(148, 163, 184, 0.45);
-
   background: linear-gradient(180deg, #f8fafc 0%, #eef2f7 100%);
-
   display: grid;
-
   place-items: center;
-
-  margin-bottom: 14px;
-
+  margin: 0 auto 10px;
 }
 
 .employee-photo-preview--has-image {
-
   border-style: solid;
-
   border-color: rgba(39, 170, 225, 0.16);
-
 }
 
 .employee-photo-preview img {
-
   width: 100%;
-
   height: 100%;
-
   object-fit: cover;
-
 }
 
 .employee-photo-placeholder {
-
   display: flex;
-
   flex-direction: column;
-
   align-items: center;
-
-  gap: 10px;
-
+  gap: 8px;
   color: #6b7280;
-
 }
 
 .employee-photo-placeholder mat-icon {
-
-  width: 64px;
-
-  height: 64px;
-
-  font-size: 64px;
-
+  width: 48px;
+  height: 48px;
+  font-size: 48px;
   color: #94a3b8;
-
 }
 
 .employee-photo-placeholder span {
-
-  font-size: 13px;
-
+  font-size: 12px;
   font-weight: 600;
-
 }
 
 .employee-photo-actions {
-
   display: flex;
-
   justify-content: center;
-
   flex-wrap: wrap;
-
-  gap: 10px;
-
+  gap: 8px;
 }
 
 .employee-photo-help {
-
-  margin: 12px 0 0 0;
-
+  margin: 8px 0 0;
   text-align: center;
-
   font-size: 12px;
-
+  line-height: 1.4;
   color: #6b7280;
-
 }
 
-/* =========================================================
- * VACACIONES: SOLO LECTURA, SIN ALTERAR INPUTS COMPARTIDOS
- * ========================================================= */
+/* Horarios y descansos conservan sus guardados independientes. */
+.employee-operations-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.85fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.employee-operations-grid--edit {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.employee-operations-grid--edit .employee-vacation-card {
+  grid-column: 1 / -1;
+}
+
 .employee-vacation-section {
-  margin-top: 18px;
-  padding: 16px;
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  border-radius: 12px;
+  min-width: 0;
   background: #f8fafc;
 }
 
 .employee-vacation-section__heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 4px 12px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .employee-vacation-section__heading h4 {
@@ -183,18 +208,19 @@
 .employee-vacation-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .employee-vacation-stat {
   min-width: 0;
-  padding: 12px;
+  padding: 8px 10px;
   border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fff;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  overflow-wrap: anywhere;
 }
 
 .employee-vacation-stat__label {
@@ -205,14 +231,15 @@
 
 .employee-vacation-stat strong {
   color: #0f172a;
-  font-size: 21px;
+  font-size: 18px;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .employee-vacation-stat__detail {
   color: #64748b;
   font-size: 11px;
+  line-height: 1.4;
 }
 
 .employee-vacation-stat--available {
@@ -222,31 +249,128 @@
 
 .employee-vacation-section__detail,
 .employee-vacation-section__note {
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.5;
   color: #475569;
+  overflow-wrap: anywhere;
 }
 
 .employee-vacation-section__note { color: #64748b; }
+.employee-vacation-section__note[role='alert'] { color: #b91c1c; }
 
-@media (max-width: 640px) {
-  .employee-vacation-stats { grid-template-columns: 1fr; }
+.employee-schedule-form { margin-top: 10px; }
+
+.employee-work-schedule-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
 }
 
-/* Horarios: reutiliza la tarjeta informativa y los controles del formulario. */
-.employee-schedule-form { margin-top: 16px; }
-.employee-schedule-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
-.employee-schedule-history { margin-top: 16px; }
-.employee-schedule-history h4 { margin: 0 0 8px; font-size: 13px; }
+.employee-rest-form {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.employee-rest-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.employee-rest-days > .c-form-grid__field {
+  width: auto;
+  max-width: 100%;
+}
+
+.employee-schedule-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.employee-schedule-history {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.employee-schedule-history h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.employee-schedule-history__list {
+  max-height: 168px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.employee-schedule-history__list:focus-visible {
+  outline: 2px solid var(--color-primary, #1b85a6);
+  outline-offset: 2px;
+}
+
 .employee-schedule-history__row {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(76px, .85fr) minmax(72px, .7fr);
   align-items: center;
   gap: 8px;
   padding: 8px 0;
-  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
   font-size: 12px;
   color: #475569;
+  overflow-wrap: anywhere;
 }
+
 .employee-schedule-history__row strong { color: #0f172a; }
+.employee-schedule-history__row:last-child { border-bottom: 0; }
+
+.employee-form-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* Adaptación por ancho real del contenido (incluye cambios en sidebar). */
+@container employee-form (max-width: 1050px) {
+  .employee-profile-layout.c-form-layout--with-aside {
+    grid-template-columns: minmax(0, 1fr) 204px;
+  }
+  .employee-personal-grid,
+  .employee-labor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .employee-address-field { grid-column: span 1; }
+  .employee-operations-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .employee-vacation-card { grid-column: 1 / -1; }
+}
+@container employee-form (max-width: 760px) {
+  .employee-profile-layout.c-form-layout--with-aside,
+  .employee-operations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .employee-operations-grid .employee-vacation-card { grid-column: auto; }
+  .employee-photo-preview { max-width: 160px; }
+  .employee-dates-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container employee-form (max-width: 500px) {
+  .employee-personal-grid,
+  .employee-labor-grid,
+  .employee-dates-grid,
+  .employee-work-schedule-form,
+  .employee-vacation-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .employee-name-field,
+  .employee-address-field { grid-column: auto; }
+  .employee-schedule-history__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .employee-schedule-history__row strong { grid-column: 1 / -1; }
+}

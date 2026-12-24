@@ -83,6 +83,16 @@ export class Payroll implements OnInit {
   private subscription?: Subscription;
 
   readonly headerConfig: ModuleHeaderConfig = {
+    help: {
+      title: '¿Cómo funciona este módulo?',
+      message: 'Gestiona los períodos y borradores de nómina.',
+      items: [
+        'Calcula y revisa el borrador antes de autorizar y cerrar el período.',
+        'Los descuentos de préstamos se programan en el borrador.',
+        'Después del cierre, las correcciones se gestionan mediante el flujo especial con auditoría y los permisos correspondientes.',
+      ],
+      kind: 'info',
+    },
     showNew: true,
     newRoles: ['NOMINA_EDITOR', 'ADMIN_GENERAL'],
   };

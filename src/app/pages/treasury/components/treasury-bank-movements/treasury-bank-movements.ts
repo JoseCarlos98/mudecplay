@@ -58,7 +58,17 @@ import { ModalReceivableMovementHistory } from '../treasury-accounts-receivable/
 const TREASURY_BANK_MOVEMENTS_FILTERS_KEY =
   'mp_treasury_bank_movements_filters_v1';
 
-const HEADER_CONFIG: ModuleHeaderConfig = {};
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta las entradas y salidas bancarias importadas.',
+    items: [
+      'El importe original corresponde al movimiento; el disponible es el saldo que aún puede aplicarse.',
+      'Las aplicaciones de pagos y cobros se gestionan en las pantallas correspondientes de Tesorería.',
+    ],
+    kind: 'info',
+  },
+};
 
 const MOVEMENT_TYPE_OPTIONS: Catalog[] = [
   { id: 'inflow', name: 'Entradas' },

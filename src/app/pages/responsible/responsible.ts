@@ -69,6 +69,14 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Catálogo de responsables para relacionarlos con clientes y proyectos.',
+    items: [
+      'Los registros eliminados dejan de estar disponibles en el catálogo de selección.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

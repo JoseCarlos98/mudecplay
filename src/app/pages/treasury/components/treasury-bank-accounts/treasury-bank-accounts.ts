@@ -135,6 +135,15 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Configura las cuentas bancarias utilizadas en Tesorería.',
+    items: [
+      'Si una cuenta ya tiene movimientos o importaciones, no puede eliminarse.',
+      'Para conservar el historial de esa cuenta, desactívala en lugar de eliminarla.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

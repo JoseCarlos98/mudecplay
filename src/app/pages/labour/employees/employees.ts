@@ -251,6 +251,16 @@ const DISPLAYED_COLUMNS:
 
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta la situación personal y laboral de cada trabajador.',
+    items: [
+      'El estatus depende de las fechas de ingreso, baja y reingreso.',
+      'Una baja efectiva desactiva la participación en llegadas, retardos y nómina. Tras guardar el reingreso, habilita las opciones manualmente.',
+      'Los cambios no modifican nóminas cerradas. Recalcula los borradores afectados.',
+    ],
+    kind: 'info',
+  },
 
   showNew: true,
 

@@ -53,6 +53,14 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Catálogo utilizado al asignar el área laboral de cada empleado.',
+    items: [
+      'No se permiten áreas de empleado activas con el mismo nombre.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

@@ -85,7 +85,19 @@ export class Loans implements OnInit {
   initialLoanError = '';
   readonly loadingTable = signal(false);
   readonly summary = signal<LoansSummary>({ ...EMPTY_SUMMARY });
-  readonly headerConfig: ModuleHeaderConfig = { showNew: true, newRoles: ['PRESTAMOS_EDITOR'] };
+  readonly headerConfig: ModuleHeaderConfig = {
+    help: {
+      title: '¿Cómo funciona este módulo?',
+      message: 'Controla las solicitudes, entregas y abonos de préstamos.',
+      items: [
+        'Una solicitud pendiente se activa al confirmar la entrega del dinero.',
+        'El saldo real indica lo que aún debe el empleado. El saldo disponible para abonos manuales descuenta las reservas de nómina y los descuentos históricos por conciliar.',
+        'Los abonos de nómina se corrigen desde Nómina.',
+      ],
+      kind: 'info',
+    },
+    showNew: true, newRoles: ['PRESTAMOS_EDITOR']
+  };
   readonly pageSizeOptions = [5, 10, 25, 50];
   readonly statusOptions: SelectCatalogOption[] = [
     { id: '', name: 'Todos' }, { id: 'pending', name: 'Pendiente' },

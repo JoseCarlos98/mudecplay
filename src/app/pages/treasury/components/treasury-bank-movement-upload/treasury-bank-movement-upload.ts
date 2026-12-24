@@ -41,7 +41,17 @@ import { TreasuryImportResultCard } from '../treasury-import-result-card/treasur
 // TESORERÍA: CARGA DE MOVIMIENTOS BANCARIOS
 // =========================================================
 
-const HEADER_CONFIG: ModuleHeaderConfig = {};
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Importa movimientos desde archivos bancarios TXT o PDF.',
+    items: [
+      'Selecciona la cuenta bancaria a la que pertenece el archivo antes de cargarlo.',
+      'El resultado muestra las filas procesadas, duplicadas, omitidas y con errores.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-treasury-bank-movement-upload',

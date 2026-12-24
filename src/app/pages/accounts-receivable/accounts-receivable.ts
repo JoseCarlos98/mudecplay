@@ -300,6 +300,15 @@ const DISPLAYED_COLUMNS:
 
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta las cuentas por cobrar registradas desde XML.',
+    items: [
+      'El importe pendiente refleja el saldo aún por cobrar, no el total original de la factura.',
+      'Los cobros bancarios se aplican desde Cuentas por cobrar en Tesorería.',
+    ],
+    kind: 'info',
+  },
 
   showNew: false,
 

@@ -1,522 +1,305 @@
 <div class="card-content-form">
-
   <app-module-header
-
     [title]="pageTitle"
-
     [config]="headerConfig"
-
     (action)="onHeaderAction($event)">
-
   </app-module-header>
 
-  <form [formGroup]="form" (ngSubmit)="saveData()" id="form" class="c-form">
-
-    <div class="c-form-layout c-form-layout--with-aside">
-
-      <div class="c-form-main">
-
-        <section class="c-form-section">
-
-          <div class="c-form-section__header">
-
-            <div>
-
-              <h3 class="c-form-section__title">Datos personales</h3>
-
-              <p class="c-form-section__desc">
-
-                Captura la información general del colaborador.
-
-              </p>
-
-            </div>
-
+  <form [formGroup]="form" (ngSubmit)="saveData()" id="form" class="c-form employee-form">
+    <div class="c-form-layout c-form-layout--with-aside employee-profile-layout">
+      <div class="c-form-main employee-profile-main">
+        <section class="c-form-section employee-form-section">
+          <div class="c-form-section__header employee-section-header">
+            <h3 class="c-form-section__title">Datos personales</h3>
           </div>
 
-          <div class="c-form-grid c-form-grid--three">
-
-            <div class="c-form-grid__field">
-
-              <app-input-field
-
-                formControlName="full_name"
-
-                label="Nombre completo"
-
-                type="text">
-
+          <div class="c-form-grid employee-personal-grid">
+            <div class="c-form-grid__field employee-name-field">
+              <app-input-field formControlName="full_name" label="Nombre completo" type="text">
               </app-input-field>
-
             </div>
-
             <div class="c-form-grid__field">
-
-              <app-input-date
-
-                formControlName="birth_date"
-
-                label="Fecha de nacimiento"
-
-                mode="single"
-
-                [showClear]="true">
-
+              <app-input-date formControlName="birth_date" label="Fecha de nacimiento"
+                mode="single" [showClear]="true">
               </app-input-date>
-
             </div>
-
-            <div class="c-form-grid__field employee-age-field">
-
-              <app-input-field
-
-                formControlName="age"
-
-                label="Edad"
-
-                type="text">
-
-              </app-input-field>
-
-            </div>
-
-          </div>
-
-          <div class="c-form-grid c-form-grid--two-wide">
-
             <div class="c-form-grid__field">
-
-              <app-input-field
-
-                formControlName="curp"
-
-                label="CURP"
-
-                type="text">
-
+              <app-input-field formControlName="age" label="Edad" type="text" placeholder="Automática">
               </app-input-field>
-
             </div>
-
+            <div class="c-form-grid__field">
+              <app-input-field formControlName="curp" label="CURP" type="text"
+                [showInfo]="true" infoTooltip="Es opcional. Si se captura, debe tener 18 caracteres.">
+              </app-input-field>
+            </div>
             <div class="c-form-grid__field employee-address-field">
-
-              <app-input-field
-
-                formControlName="address"
-
-                label="Domicilio"
-
-                type="text">
-
+              <app-input-field formControlName="address" label="Domicilio" type="text">
               </app-input-field>
-
             </div>
-
           </div>
-
         </section>
 
-        <section class="c-form-section">
-
-          <div class="c-form-section__header">
-
-            <div>
-
-              <h3 class="c-form-section__title">Datos laborales</h3>
-
-              <p class="c-form-section__desc">
-
-                Información necesaria para operación y cálculo de mano de obra.
-
-              </p>
-
-            </div>
-
+        <section class="c-form-section employee-form-section">
+          <div class="c-form-section__header employee-section-header">
+            <h3 class="c-form-section__title">Datos laborales</h3>
           </div>
 
-          <div class="c-form-grid c-form-grid--three">
-
+          <div class="c-form-grid employee-labor-grid">
             <div class="c-form-grid__field">
-
-              <app-input-select
-
-                formControlName="employee_area_id"
-
-                label="Área"
-
-                [options]="areaOptions">
-
+              <app-input-select formControlName="employee_area_id" label="Área" [options]="areaOptions">
               </app-input-select>
-
             </div>
-
             <div class="c-form-grid__field">
-
-              <app-input-field
-
-                formControlName="position"
-
-                label="Puesto"
-
-                type="text">
-
+              <app-input-field formControlName="position" label="Puesto" type="text">
               </app-input-field>
-
             </div>
-
             <div class="c-form-grid__field">
-
-              <app-input-field
-
-                formControlName="weekly_salary"
-
-                label="Salario semanal"
-
-                type="money">
-
+              <app-input-field formControlName="weekly_salary" label="Salario semanal" type="money"
+                [showInfo]="true" infoTooltip="El sueldo diario estimado se calcula dividiendo el salario semanal entre 7.">
               </app-input-field>
-
             </div>
-
+            <div class="employee-daily-salary" aria-live="polite">
+              <span class="c-form-footer__label">Sueldo diario estimado</span>
+              <strong class="c-form-footer__value">{{ dailySalaryPreview | currency:'$ ':'symbol':'1.2-2' }}</strong>
+            </div>
           </div>
 
-          <div class="c-form-grid c-form-grid--three">
-
+          <div class="c-form-grid c-form-grid--three employee-dates-grid">
             <div class="c-form-grid__field">
-
-              <app-input-date
-
-                formControlName="entry_date"
-
-                label="Fecha de ingreso"
-
-                mode="single"
-
-                [showClear]="true">
-
+              <app-input-date formControlName="entry_date" label="Fecha de ingreso"
+                mode="single" [showClear]="true">
               </app-input-date>
-
             </div>
-
             <div class="c-form-grid__field">
-
-              <app-input-date
-
-                formControlName="discharge_date"
-
-                label="Fecha de baja"
-
-                mode="single"
-
-                [showClear]="true">
-
+              <app-input-date formControlName="discharge_date" label="Fecha de baja"
+                mode="single" [showClear]="true">
               </app-input-date>
-
             </div>
-
             <div class="c-form-grid__field">
-
-              <app-input-date
-
-                formControlName="reentry_date"
-
-                label="Fecha de reingreso"
-
-                mode="single"
-
-                [showClear]="true">
-
+              <app-input-date formControlName="reentry_date" label="Fecha de reingreso"
+                mode="single" [showClear]="true">
               </app-input-date>
-
-            </div>
-
-          </div>
-
-          <div class="c-form-section__header">
-            <div>
-              <h3 class="c-form-section__title">Configuración laboral</h3>
-              <p class="c-form-section__desc">
-                Define la participación del trabajador en el pase de lista y en el cálculo de nómina.
-              </p>
             </div>
           </div>
 
-          <div class="c-form-grid c-form-grid--two-wide">
-            <div class="c-form-grid__field">
-              <mat-checkbox formControlName="include_in_attendance_arrivals" color="primary">
-                Incluir en llegadas y retardos
-              </mat-checkbox>
-            </div>
-            <div class="c-form-grid__field">
-              <mat-checkbox formControlName="include_in_payroll" color="primary">
-                Incluir en nómina
-              </mat-checkbox>
-            </div>
-          </div>
-          <div class="c-form-alert c-form-alert--info">
-            <mat-icon class="c-form-alert__icon">info</mat-icon>
-            <div class="c-form-alert__content">
-              @if (participationLocked) {
-                Las opciones se desactivan por baja laboral. Se conserva el pago que corresponda hasta la baja.
-                Después de guardar el reingreso efectivo, vuelve a editar al trabajador para habilitarlas manualmente.
-              } @else {
-                Las opciones son independientes. Una baja efectiva las desactiva automáticamente;
-                después de un reingreso se habilitan manualmente.
-              }
-              No se eliminan asistencias ni se modifican nóminas cerradas. Recalcula los borradores afectados después de guardar.
-            </div>
-          </div>
-
-          <div class="employee-vacation-section" aria-live="polite">
-            <div class="employee-vacation-section__heading">
-              <h4>Horario de entrada</h4>
-              <span>Tolerancia: {{ arrivalTolerance }} minutos</span>
-            </div>
-            @if (!isEditMode) {
-              <p class="employee-vacation-section__note">
-                Horario predeterminado: 08:00. Guarda al empleado y vuelve a editarlo para personalizar su horario.
-              </p>
-            } @else if (workSchedulesLoading) {
-              <p class="employee-vacation-section__note">Consultando horarios...</p>
-            } @else if (workSchedulesError) {
-              <p class="employee-vacation-section__note">No se pudieron consultar los horarios. El resto del formulario sigue disponible.</p>
-              <button type="button" class="btn-outline" (click)="loadWorkSchedules()">Reintentar</button>
-            } @else if (workSchedules; as schedule) {
-              <div class="employee-vacation-stat employee-vacation-stat--available">
-                <span class="employee-vacation-stat__label">Hora de entrada vigente</span>
-                <strong>{{ schedule.arrival_time }}</strong>
-                <span class="employee-vacation-stat__detail">
-                  @if (schedule.effective_from) {
-                    Desde {{ schedule.effective_from | date:'dd/MM/yyyy':'UTC' }}
-                  } @else { Horario predeterminado }
-                </span>
+          <div class="employee-participation">
+            <div class="employee-participation__row">
+              <h4 class="employee-participation__title">Participación laboral</h4>
+              <div class="employee-participation__options" role="group" aria-label="Participación laboral">
+                <mat-checkbox formControlName="include_in_attendance_arrivals" color="primary">
+                  Incluir en llegadas y retardos
+                </mat-checkbox>
+                <mat-checkbox formControlName="include_in_payroll" color="primary">
+                  Incluir en nómina
+                </mat-checkbox>
               </div>
-              <div class="c-form-grid c-form-grid--two-wide employee-schedule-form"
-                   [formGroup]="workScheduleForm" (keydown.enter)="$event.preventDefault()">
-                <div class="c-form-grid__field">
-                  <app-input-field formControlName="arrival_time" label="Nueva hora de entrada"
-                    type="text" placeholder="HH:mm" [maxLength]="5" [showError]="true"
-                    errorMessage="Escribe una hora válida (HH:mm)"></app-input-field>
-                </div>
-                <div class="c-form-grid__field">
-                  <app-input-date formControlName="effective_from" label="Fecha de vigencia"
-                    mode="single" [allowFutureDates]="true" [showClear]="true"></app-input-date>
-                </div>
-              </div>
-              @if (scheduleDateError; as error) {
-                <p class="employee-vacation-section__note" role="alert">{{ error }}</p>
-              }
-              <p class="employee-vacation-section__note">
-                El horario se guarda de forma independiente a los datos generales. No modifica llegadas ya registradas.
-                Para volver a las 08:00, registra esa hora con una nueva vigencia.
-              </p>
-              <div class="employee-schedule-actions">
-                <button type="button" class="btn-primary" [disabled]="!canSaveWorkSchedule" (click)="saveWorkSchedule()">
-                  <mat-icon>save</mat-icon>{{ savingWorkSchedule ? 'Guardando...' : 'Guardar horario' }}
-                </button>
-              </div>
-              <div class="employee-schedule-history">
-                <h4>Historial de horarios</h4>
-                @for (item of schedule.history; track item.id) {
-                  <div class="employee-schedule-history__row">
-                    <strong>{{ item.arrival_time }}</strong>
-                    <span>{{ item.effective_from | date:'dd/MM/yyyy':'UTC' }}</span>
-                    <span>{{ getWorkScheduleStatus(item) }}</span>
-                  </div>
-                } @empty {
-                  <p class="employee-vacation-section__note">Sin cambios de horario registrados.</p>
+            </div>
+            <div class="c-form-alert employee-participation__alert"
+                 [ngClass]="participationLocked ? 'c-form-alert--warning' : 'c-form-alert--info'" role="status">
+              <mat-icon class="c-form-alert__icon">{{ participationLocked ? 'warning_amber' : 'info' }}</mat-icon>
+              <div class="c-form-alert__content">
+                @if (participationLocked) {
+                  Las opciones se desactivan por baja laboral. Se conserva el pago que corresponda hasta la baja.
+                  Después de guardar el reingreso efectivo, vuelve a editar al trabajador para habilitarlas manualmente.
+                } @else {
+                  Las opciones son independientes. Una baja efectiva las desactiva automáticamente;
+                  después de un reingreso se habilitan manualmente.
                 }
-              </div>
-            }
-          </div>
-
-          <div class="employee-vacation-section" aria-live="polite">
-            <div class="employee-vacation-section__heading"><h4>Descansos programados</h4></div>
-            @if (!isEditMode) {
-              <p class="employee-vacation-section__note">Guarda al empleado y vuelve a editarlo para configurar descansos.</p>
-            } @else if (restSchedulesLoading) {
-              <p class="employee-vacation-section__note">Consultando descansos...</p>
-            } @else if (restSchedulesError) {
-              <p class="employee-vacation-section__note">No se pudieron consultar los descansos.</p>
-              <button type="button" class="btn-outline" (click)="loadRestSchedules()">Reintentar</button>
-            } @else if (restSchedules; as rest) {
-              <div class="employee-vacation-stat employee-vacation-stat--available">
-                <span class="employee-vacation-stat__label">Descansos vigentes</span>
-                <strong>{{ restDaysLabel(rest.rest_days_mask) }}</strong>
-                <span class="employee-vacation-stat__detail">
-                  @if (rest.effective_from) { Desde {{ rest.effective_from | date:'dd/MM/yyyy':'UTC' }} }
-                  @else { Configuración predeterminada }
-                </span>
-              </div>
-              <div [formGroup]="restScheduleForm" class="c-form-grid c-form-grid--two-wide employee-schedule-form" (keydown.enter)="$event.preventDefault()">
-                @for (day of restDays; track day.bit) {
-                  <div class="c-form-grid__field">
-                    <mat-checkbox color="primary" [checked]="isRestDaySelected(day.bit)" [disabled]="savingRestSchedule || isSaving || savingWorkSchedule" (change)="toggleRestDay(day.bit, $event.checked)">{{ day.label }}</mat-checkbox>
-                  </div>
-                }
-                <div class="c-form-grid__field">
-                  <app-input-date formControlName="effective_from" label="Fecha de vigencia" mode="single" [allowFutureDates]="true" [showClear]="true"></app-input-date>
-                </div>
-              </div>
-              @if (restScheduleDateError; as error) { <p class="employee-vacation-section__note" role="alert">{{ error }}</p> }
-              <p class="employee-vacation-section__note">Descansos pagados con distribución de costos a proyectos. El domingo conserva su proceso actual. Para quitar descansos, desmarca todos los días y guarda una nueva vigencia.</p>
-              <div class="employee-schedule-actions">
-                <button type="button" class="btn-primary" [disabled]="!canSaveRestSchedule" (click)="saveRestSchedule()"><mat-icon>save</mat-icon>{{ savingRestSchedule ? 'Guardando...' : 'Guardar descansos' }}</button>
-              </div>
-              <div class="employee-schedule-history">
-                <h4>Historial de descansos</h4>
-                @for (item of rest.history; track item.id) {
-                  <div class="employee-schedule-history__row">
-                    <strong>{{ restDaysLabel(item.rest_days_mask) }}</strong><span>{{ item.effective_from | date:'dd/MM/yyyy':'UTC' }}</span><span>{{ getRestScheduleStatus(item) }}</span>
-                  </div>
-                } @empty { <p class="employee-vacation-section__note">Sin configuraciones registradas.</p> }
-              </div>
-            }
-          </div>
-
-          <!-- Vacaciones: solo lectura, calculadas por el backend en empleados guardados. -->
-          <div class="employee-vacation-section" aria-live="polite">
-            <div class="employee-vacation-section__heading">
-              <h4>Vacaciones</h4>
-              <span>Antigüedad: {{ vacationCompletedYears ?? '—' }} año(s)</span>
-            </div>
-            <div class="employee-vacation-stats">
-              <div class="employee-vacation-stat">
-                <span class="employee-vacation-stat__label">Días que corresponden</span>
-                <strong>{{ annualVacationDays !== null ? annualVacationDays + ' días' : '—' }}</strong>
-                <span class="employee-vacation-stat__detail">Según el último aniversario cumplido</span>
-              </div>
-              <div class="employee-vacation-stat">
-                <span class="employee-vacation-stat__label">Días tomados</span>
-                <strong>{{ takenVacationDays !== null ? takenVacationDays + ' días' : '—' }}</strong>
-                <span class="employee-vacation-stat__detail">Registros de Asistencias</span>
-              </div>
-              <div class="employee-vacation-stat employee-vacation-stat--available">
-                <span class="employee-vacation-stat__label">Días disponibles</span>
-                <strong>{{ availableVacationDays !== null ? availableVacationDays + ' días' : '—' }}</strong>
-                <span class="employee-vacation-stat__detail">Saldo acumulado registrado</span>
+                No se eliminan asistencias ni se modifican nóminas cerradas. Recalcula los borradores afectados después de guardar.
               </div>
             </div>
-            @if (vacationNextAnniversary && nextAnniversaryVacationDays !== null) {
-              <p class="employee-vacation-section__detail">
-                Próximo aniversario: <strong>{{ vacationNextAnniversary | date:'dd/MM/yyyy':'UTC' }}</strong>
-                · Días correspondientes entonces: <strong>{{ nextAnniversaryVacationDays }}</strong>
-                @if (accruedVacationDays !== null) {
-                  · Días acumulados reconocidos: <strong>{{ accruedVacationDays }}</strong>
-                }
-              </p>
-            }
-            <p class="employee-vacation-section__note">{{ vacationStatusText }}</p>
           </div>
-
-          <div class="c-form-alert c-form-alert--info employee-salary-hint">
-
-            <mat-icon class="c-form-alert__icon">info</mat-icon>
-
-            <div class="c-form-alert__content">
-
-              Sueldo diario estimado:
-
-              <strong>{{ dailySalaryPreview | currency:'$ ':'symbol':'1.2-2' }}</strong>
-
-            </div>
-
-          </div>
-
         </section>
-
       </div>
 
-      <aside class="c-form-aside c-form-aside--sticky employee-photo-card">
-
-        <div class="c-form-section__header employee-photo-card__header">
-
-          <div>
-
-            <h3 class="c-form-section__title">Foto de perfil</h3>
-
-            <p class="c-form-section__desc">
-
-              Sube una imagen para identificar al colaborador dentro del sistema.
-
-            </p>
-
-          </div>
-
+      <aside class="c-form-aside employee-photo-card">
+        <div class="c-form-section__header employee-section-header">
+          <h3 class="c-form-section__title">Foto de perfil</h3>
         </div>
 
         <div class="employee-photo-preview" [class.employee-photo-preview--has-image]="photoPreview">
-
           @if (photoPreview) {
-
             <img [src]="photoPreview" alt="Vista previa de la foto del empleado" />
-
           } @else {
-
             <div class="employee-photo-placeholder">
-
-              <mat-icon>person</mat-icon>
-
+              <mat-icon aria-hidden="true">person</mat-icon>
               <span>Sin fotografía</span>
-
             </div>
-
           }
-
         </div>
 
-        <input
-
-          #photoInput
-
-          type="file"
-
-          accept="image/*"
-
-          hidden
-
-          (change)="onPhotoSelected($event)" />
+        <input #photoInput type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
 
         <div class="employee-photo-actions">
-
           <button type="button" class="btn-primary" (click)="triggerPhotoInput()">
-
+            <mat-icon aria-hidden="true">photo_camera</mat-icon>
             Subir foto
-
           </button>
-
           @if (photoPreview) {
-
-            <button type="button" class="btn-outline" (click)="removePhoto()">
-
-              Quitar
-
-            </button>
-
+            <button type="button" class="btn-outline" (click)="removePhoto()">Quitar</button>
           }
-
         </div>
 
-        <p class="employee-photo-help">
-
-          Formatos sugeridos: JPG, PNG o WEBP.
-
-        </p>
-
+        <p class="employee-photo-help">Formatos sugeridos: JPG, PNG o WEBP.</p>
       </aside>
-
     </div>
 
+    <div class="employee-operations-grid" [class.employee-operations-grid--edit]="isEditMode">
+      <div class="employee-vacation-section employee-config-card" aria-live="polite">
+        <div class="employee-vacation-section__heading">
+          <h4>Horario de entrada</h4>
+          <span>Tolerancia: {{ arrivalTolerance }} minutos</span>
+        </div>
+        @if (!isEditMode) {
+          <p class="employee-vacation-section__note">
+            Horario predeterminado: <strong>08:00</strong>. Guarda al empleado y vuelve a editarlo para personalizar su horario.
+          </p>
+        } @else if (workSchedulesLoading) {
+          <p class="employee-vacation-section__note">Consultando horarios...</p>
+        } @else if (workSchedulesError) {
+          <p class="employee-vacation-section__note">No se pudieron consultar los horarios. El resto del formulario sigue disponible.</p>
+          <button type="button" class="btn-outline" (click)="loadWorkSchedules()">Reintentar</button>
+        } @else if (workSchedules; as schedule) {
+          <div class="employee-vacation-stat employee-vacation-stat--available">
+            <span class="employee-vacation-stat__label">Hora de entrada vigente</span>
+            <strong>{{ schedule.arrival_time }}</strong>
+            <span class="employee-vacation-stat__detail">
+              @if (schedule.effective_from) {
+                Desde {{ schedule.effective_from | date:'dd/MM/yyyy':'UTC' }}
+              } @else { Horario predeterminado }
+            </span>
+          </div>
+          <div class="c-form-grid c-form-grid--two employee-schedule-form employee-work-schedule-form"
+               [formGroup]="workScheduleForm" (keydown.enter)="$event.preventDefault()">
+            <div class="c-form-grid__field">
+              <app-input-field formControlName="arrival_time" label="Nueva hora de entrada"
+                type="text" placeholder="HH:mm" [maxLength]="5" [showError]="true"
+                errorMessage="Escribe una hora válida (HH:mm)"></app-input-field>
+            </div>
+            <div class="c-form-grid__field">
+              <app-input-date formControlName="effective_from" label="Fecha de vigencia"
+                mode="single" [allowFutureDates]="true" [showClear]="true"></app-input-date>
+            </div>
+          </div>
+          @if (scheduleDateError; as error) {
+            <p class="employee-vacation-section__note" role="alert">{{ error }}</p>
+          }
+          <p class="employee-vacation-section__note">
+            El horario se guarda de forma independiente a los datos generales. No modifica llegadas ya registradas.
+            Para volver a las 08:00, registra esa hora con una nueva vigencia.
+          </p>
+          <div class="employee-schedule-actions">
+            <button type="button" class="btn-primary" [disabled]="!canSaveWorkSchedule" (click)="saveWorkSchedule()">
+              <mat-icon>save</mat-icon>{{ savingWorkSchedule ? 'Guardando...' : 'Guardar horario' }}
+            </button>
+          </div>
+          <div class="employee-schedule-history">
+            <h4>Historial de horarios</h4>
+            <div class="employee-schedule-history__list" role="region" aria-label="Historial de horarios" tabindex="0">
+              @for (item of schedule.history; track item.id) {
+                <div class="employee-schedule-history__row">
+                  <strong>{{ item.arrival_time }}</strong>
+                  <span>{{ item.effective_from | date:'dd/MM/yyyy':'UTC' }}</span>
+                  <span>{{ getWorkScheduleStatus(item) }}</span>
+                </div>
+              } @empty {
+                <p class="employee-vacation-section__note">Sin cambios de horario registrados.</p>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="employee-vacation-section employee-config-card" aria-live="polite">
+        <div class="employee-vacation-section__heading"><h4>Descansos programados</h4></div>
+        @if (!isEditMode) {
+          <p class="employee-vacation-section__note">Guarda al empleado y vuelve a editarlo para configurar descansos.</p>
+        } @else if (restSchedulesLoading) {
+          <p class="employee-vacation-section__note">Consultando descansos...</p>
+        } @else if (restSchedulesError) {
+          <p class="employee-vacation-section__note">No se pudieron consultar los descansos.</p>
+          <button type="button" class="btn-outline" (click)="loadRestSchedules()">Reintentar</button>
+        } @else if (restSchedules; as rest) {
+          <div class="employee-vacation-stat employee-vacation-stat--available">
+            <span class="employee-vacation-stat__label">Descansos vigentes</span>
+            <strong>{{ restDaysLabel(rest.rest_days_mask) }}</strong>
+            <span class="employee-vacation-stat__detail">
+              @if (rest.effective_from) { Desde {{ rest.effective_from | date:'dd/MM/yyyy':'UTC' }} }
+              @else { Configuración predeterminada }
+            </span>
+          </div>
+          <div [formGroup]="restScheduleForm" class="employee-rest-form employee-schedule-form" (keydown.enter)="$event.preventDefault()">
+            <div class="employee-rest-days" role="group" aria-label="Días de descanso">
+              @for (day of restDays; track day.bit) {
+                <div class="c-form-grid__field">
+                  <mat-checkbox color="primary" [checked]="isRestDaySelected(day.bit)" [disabled]="savingRestSchedule || isSaving || savingWorkSchedule" (change)="toggleRestDay(day.bit, $event.checked)">{{ day.label }}</mat-checkbox>
+                </div>
+              }
+            </div>
+            <div class="c-form-grid__field">
+              <app-input-date formControlName="effective_from" label="Fecha de vigencia" mode="single" [allowFutureDates]="true" [showClear]="true"></app-input-date>
+            </div>
+          </div>
+          @if (restScheduleDateError; as error) { <p class="employee-vacation-section__note" role="alert">{{ error }}</p> }
+          <p class="employee-vacation-section__note">Descansos pagados con distribución de costos a proyectos. El domingo conserva su proceso actual. Para quitar descansos, desmarca todos los días y guarda una nueva vigencia.</p>
+          <div class="employee-schedule-actions">
+            <button type="button" class="btn-primary" [disabled]="!canSaveRestSchedule" (click)="saveRestSchedule()"><mat-icon>save</mat-icon>{{ savingRestSchedule ? 'Guardando...' : 'Guardar descansos' }}</button>
+          </div>
+          <div class="employee-schedule-history">
+            <h4>Historial de descansos</h4>
+            <div class="employee-schedule-history__list" role="region" aria-label="Historial de descansos" tabindex="0">
+              @for (item of rest.history; track item.id) {
+                <div class="employee-schedule-history__row">
+                  <strong>{{ restDaysLabel(item.rest_days_mask) }}</strong><span>{{ item.effective_from | date:'dd/MM/yyyy':'UTC' }}</span><span>{{ getRestScheduleStatus(item) }}</span>
+                </div>
+              } @empty { <p class="employee-vacation-section__note">Sin configuraciones registradas.</p> }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Vacaciones: solo lectura, calculadas por el backend en empleados guardados. -->
+      <div class="employee-vacation-section employee-config-card employee-vacation-card" aria-live="polite">
+        <div class="employee-vacation-section__heading">
+          <h4>Vacaciones</h4>
+          <span>Antigüedad: {{ vacationCompletedYears ?? '—' }} año(s)</span>
+        </div>
+        <div class="employee-vacation-stats">
+          <div class="employee-vacation-stat">
+            <span class="employee-vacation-stat__label">Días que corresponden</span>
+            <strong>{{ annualVacationDays !== null ? annualVacationDays + ' días' : '—' }}</strong>
+            <span class="employee-vacation-stat__detail">Según el último aniversario cumplido</span>
+          </div>
+          <div class="employee-vacation-stat">
+            <span class="employee-vacation-stat__label">Días tomados</span>
+            <strong>{{ takenVacationDays !== null ? takenVacationDays + ' días' : '—' }}</strong>
+            <span class="employee-vacation-stat__detail">Registros de Asistencias</span>
+          </div>
+          <div class="employee-vacation-stat employee-vacation-stat--available">
+            <span class="employee-vacation-stat__label">Días disponibles</span>
+            <strong>{{ availableVacationDays !== null ? availableVacationDays + ' días' : '—' }}</strong>
+            <span class="employee-vacation-stat__detail">Saldo acumulado registrado</span>
+          </div>
+        </div>
+        @if (vacationNextAnniversary && nextAnniversaryVacationDays !== null) {
+          <p class="employee-vacation-section__detail">
+            Próximo aniversario: <strong>{{ vacationNextAnniversary | date:'dd/MM/yyyy':'UTC' }}</strong>
+            · Días correspondientes entonces: <strong>{{ nextAnniversaryVacationDays }}</strong>
+            @if (accruedVacationDays !== null) {
+              · Días acumulados reconocidos: <strong>{{ accruedVacationDays }}</strong>
+            }
+          </p>
+        }
+        <p class="employee-vacation-section__note">{{ vacationStatusText }}</p>
+      </div>
+    </div>
   </form>
 
-  <app-btns-section
-
-    form="form"
-
-    [saveDisabled]="form.invalid || isSaving || savingWorkSchedule || savingRestSchedule"
-
-    (action)="onFooterAction($event)">
-
-  </app-btns-section>
-
+  <div class="c-form-footer employee-form-footer">
+    <app-btns-section
+      form="form"
+      [saveDisabled]="form.invalid || isSaving || savingWorkSchedule || savingRestSchedule"
+      (action)="onFooterAction($event)">
+    </app-btns-section>
+  </div>
 </div>

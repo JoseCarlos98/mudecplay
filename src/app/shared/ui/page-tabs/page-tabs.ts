@@ -1,6 +1,8 @@
 import { Component, EventEmitter, Input, OnChanges, SimpleChanges, Output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
+import { ActionPopover } from '../data-table/components/action-popover/action-popover';
+import type { DataTableActionPopover } from '../data-table/interfaces/table-interfaces';
 
 export interface PageTab {
   id: string;
@@ -14,12 +16,14 @@ export interface PageTab {
 @Component({
   selector: 'app-page-tabs',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, MatIconModule, ActionPopover],
   templateUrl: './page-tabs.html',
   styleUrl: './page-tabs.scss',
 })
 export class PageTabsComponent implements OnChanges {
   @Input() title = '';
+  /** Ayuda contextual opcional para el encabezado de la variante cards. */
+  @Input() help: DataTableActionPopover | null = null;
   @Input() description = '';
   @Input() tabs: PageTab[] = [];
 

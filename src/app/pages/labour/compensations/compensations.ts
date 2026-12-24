@@ -110,6 +110,15 @@ export class Compensations implements OnInit {
   readonly summary = signal<CompensationsSummary>({ ...EMPTY_SUMMARY });
   // Nuevo sólo aparece para quienes tienen permiso financiero o administración general.
   readonly headerConfig: ModuleHeaderConfig = {
+    help: {
+      title: '¿Cómo funciona este módulo?',
+      message: 'Registra compensaciones y controla su autorización para nómina.',
+      items: [
+        'Las compensaciones pendientes pueden aprobarse o cancelarse.',
+        'Una compensación aprobada requiere un ajuste auditado desde Nómina; no se cancela desde este listado.',
+      ],
+      kind: 'info',
+    },
     showNew: true, newRoles: ['COMPENSACIONES_EDITOR', 'ADMIN_GENERAL'],
   };
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
