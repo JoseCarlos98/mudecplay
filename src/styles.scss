@@ -2955,3 +2955,274 @@ mat-icon.c-context-help-icon:focus-visible {
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+
+
+/* =========================================================
+ * GLOBAL: MODAL DE ACCIÓN CONTEXTUAL SOBRE UN REGISTRO (opt-in)
+ * Reutiliza c-modal, c-modal-summary, c-modal-help, c-form-status
+ * y app-btns-section. No altera los modales existentes.
+ * ========================================================= */
+.c-modal--record-action {
+  position: relative;
+  max-height: min(88dvh, calc(100dvh - 48px));
+
+  > app-module-header .c-module-header > div:first-child {
+    min-width: 0;
+    padding-inline-end: 36px;
+
+    h2 {
+      line-height: 1.2 !important;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .c-modal-record-action__body {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 2px 2px 0;
+  }
+
+  .c-modal-summary--record {
+    margin: 0;
+    min-width: 0;
+    padding: 12px;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .c-modal-record-action__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    min-width: 0;
+  }
+
+  .c-modal-record-action__identity {
+    display: flex;
+    flex: 1 1 230px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .c-modal-record-action__icon {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: rgba(30, 134, 177, 0.10);
+    color: var(--color-primary-strong);
+
+    mat-icon {
+      width: 19px;
+      height: 19px;
+      font-size: 19px;
+      line-height: 19px;
+    }
+  }
+
+  .c-modal-record-action__folio,
+  .c-modal-record-action__amount,
+  .c-modal-record-action__field {
+    display: grid;
+    gap: 3px;
+    align-content: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .c-modal-record-action__folio > strong,
+  .c-modal-record-action__folio .c-modal-record-action__tags > strong {
+    color: var(--color-secundary);
+    font-size: 0.98rem;
+    font-weight: 700;
+  }
+
+  .c-modal-record-action__label {
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .c-modal-record-action__amount {
+    text-align: end;
+    flex: 0 1 auto;
+    max-width: 100%;
+
+    strong {
+      color: var(--color-secundary);
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+  }
+
+  .c-modal-record-action__tags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 7px;
+    min-width: 0;
+
+    > span {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  .c-form-status__tag {
+    text-transform: none;
+    letter-spacing: normal;
+    padding: 3px 8px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .c-modal-record-action__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    gap: 10px 16px;
+    padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .c-modal-record-action__field {
+    font-size: 0.85rem;
+
+    > strong {
+      font-weight: 600;
+      line-height: 1.35;
+    }
+  }
+
+  .c-modal-record-action__field--full {
+    grid-column: 1 / -1;
+  }
+
+  .c-modal-record-action__project-compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 8px;
+
+    > mat-icon {
+      color: #64748b;
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+    }
+  }
+
+  .c-modal-record-action__project-target > strong {
+    color: var(--color-primary-strong);
+  }
+
+  .c-modal-help {
+    margin: 0;
+    flex: 0 0 auto;
+    overflow-wrap: anywhere;
+  }
+
+  .c-modal-record-action__form {
+    display: grid;
+    flex: 0 0 auto;
+    gap: 10px;
+    min-width: 0;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+
+    > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    > app-autocomplete,
+    > app-input-field {
+      display: block;
+      width: 100%;
+    }
+
+    .c-input,
+    .c-input-field {
+      margin-bottom: 0 !important;
+    }
+
+    .c-input-field {
+      height: auto !important;
+    }
+
+    app-autocomplete:has(.field-error) {
+      padding-bottom: 16px;
+    }
+  }
+
+  .c-modal-record-action__form--empty {
+    display: none;
+  }
+
+  .c-modal-record-action__error {
+    margin: 0;
+    color: #b42318;
+    font-size: 0.8rem;
+  }
+
+  > app-btns-section {
+    padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+    margin-top: 10px;
+
+    .c-modal-actions {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+}
+
+@media screen and (max-width: 500px) {
+  .c-modal--record-action {
+    .c-modal-record-action__heading {
+      align-items: flex-start;
+    }
+
+    .c-modal-record-action__identity {
+      flex-basis: 100%;
+    }
+
+    .c-modal-record-action__amount {
+      text-align: start;
+      padding-inline-start: 40px;
+    }
+
+    .c-modal-record-action__fields {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .c-modal-record-action__project-compare {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+
+      > mat-icon {
+        transform: rotate(90deg);
+      }
+    }
+  }
+}

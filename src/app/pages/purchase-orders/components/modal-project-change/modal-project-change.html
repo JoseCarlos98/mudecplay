@@ -1,39 +1,138 @@
-<div class="c-modal project-change-modal">
+<div class="c-modal c-modal--record-action" [attr.aria-busy]="saving()">
   <app-module-header [title]="title" [config]="headerConfig" (action)="closeModal()"></app-module-header>
-  <div class="project-change-modal__body">
+
+  <div class="c-modal-record-action__body">
     @if (reviewRequest; as request) {
-      <section class="authorize-summary">
-        <div><strong>Folio:</strong> <span>{{ folio }}</span></div>
-        <div><strong>Monto solicitado:</strong> <span>{{ request.requested_amount == null ? '—' : (request.requested_amount | currency:'$ ':'symbol':'1.2-2') }}</span></div>
-        <div><strong>Solicitante:</strong> <span>{{ request.requested_by_name_snapshot }}</span></div>
-        <div><strong>Estatus:</strong> <span class="review-status">Pendiente</span></div>
-        <div class="authorize-summary__concept"><strong>Concepto:</strong> {{ request.concept || '—' }}</div>
-        <div class="review-projects">
-          <div class="review-project"><span>Proyecto actual</span><strong>{{ currentProject }}</strong></div>
-          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-          <div class="review-project review-project--target"><span>Proyecto solicitado</span><strong>{{ newProjectName }}</strong></div>
+      <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la solicitud">
+        <div class="c-modal-record-action__heading">
+          <div class="c-modal-record-action__identity">
+            <span class="c-modal-record-action__icon"><mat-icon aria-hidden="true">assignment</mat-icon></span>
+            <div class="c-modal-record-action__folio">
+              <span class="c-modal-record-action__label">Folio O.C.</span>
+              <div class="c-modal-record-action__tags">
+                <strong>{{ folio }}</strong>
+                <span [ngClass]="request.status === 'pending' ? 'c-form-status--warning' :
+                  request.status === 'approved' ? 'c-form-status--success' : 'c-form-status--danger'">
+                  <span class="c-form-status__tag">{{ request.status === 'pending' ? 'Pendiente' : request.status === 'approved' ? 'Autorizada' : 'Rechazada' }}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="c-modal-record-action__amount">
+            <span class="c-modal-record-action__label">Monto solicitado</span>
+            <strong>{{ request.requested_amount == null ? '—' : (request.requested_amount | currency:'$ ':'symbol':'1.2-2') }}</strong>
+          </div>
         </div>
-        <div class="authorize-summary__concept"><strong>Motivo del cambio:</strong> {{ request.reason }}</div>
+
+        <div class="c-modal-record-action__fields">
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Solicitante del cambio</span>
+            <strong>{{ request.requested_by_name_snapshot }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Concepto</span>
+            <strong>{{ request.concept || '—' }}</strong>
+          </div>
+          <div class="c-modal-record-action__project-compare c-modal-record-action__field--full">
+            <div class="c-modal-summary__item c-modal-record-action__field">
+              <span class="c-modal-record-action__label">Proyecto actual</span>
+              <strong>{{ currentProject }}</strong>
+            </div>
+            <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+            <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__project-target">
+              <span class="c-modal-record-action__label">Proyecto solicitado</span>
+              <strong>{{ newProjectName }}</strong>
+            </div>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+            <span class="c-modal-record-action__label">Motivo del cambio</span>
+            <strong>{{ request.reason }}</strong>
+          </div>
+        </div>
       </section>
     } @else {
-      <section class="mapping-summary">
-        <div class="mapping-summary__icon"><mat-icon>swap_horiz</mat-icon></div>
-        <div class="mapping-summary__content"><span>Orden de compra</span><strong>{{ folio }}</strong></div>
+      <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la orden de compra">
+        <div class="c-modal-record-action__identity">
+          <span class="c-modal-record-action__icon"><mat-icon aria-hidden="true">assignment</mat-icon></span>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Folio O.C.</span>
+            <strong>{{ folio }}</strong>
+          </div>
+        </div>
+        <div class="c-modal-record-action__fields">
+          <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+            <span class="c-modal-record-action__label">Proyecto actual</span>
+            <strong>{{ currentProject }}</strong>
+          </div>
+        </div>
       </section>
-      <section class="current-classification"><span>Proyecto actual</span><strong>{{ currentProject }}</strong></section>
     }
-    <form id="projectChangeForm" class="reassign-form" [class.review-confirm-form]="isApprove" [formGroup]="form" (ngSubmit)="saveData()">
+
+    <div class="c-modal-help" [ngClass]="isReject ? 'c-modal-help--warning' : 'c-modal-help--info'" role="note">
+      <mat-icon class="c-modal-help__icon" aria-hidden="true">{{ isReject ? 'warning_amber' : 'info' }}</mat-icon>
+      <div class="c-modal-help__content">
+        @if (isReject) {
+          La solicitud se cerrará sin modificar el proyecto ni los gastos relacionados.
+        } @else if (isApprove) {
+          Se actualizará el proyecto de la O.C. y sus conceptos directos relacionados. Los importes, pagos y movimientos de almacén se conservarán.
+        } @else {
+          El cambio se aplicará únicamente después de su autorización. Se actualizará la O.C. y sus conceptos directos relacionados, sin modificar importes, pagos ni movimientos de almacén.
+        }
+      </div>
+    </div>
+
+    <form
+      id="projectChangeForm"
+      class="c-form c-modal-record-action__form"
+      [class.c-modal-record-action__form--empty]="isApprove"
+      [formGroup]="form"
+      (ngSubmit)="saveData()">
       @if (!isReview) {
-        <app-autocomplete formControlName="project" label="Nuevo proyecto" placeholder="Buscar proyecto" [remote]="true" catalogType="project" (optionSelected)="selectProject($event)"></app-autocomplete>
-        @if (sameProject) { <p class="project-change-error">Selecciona un proyecto diferente al actual.</p> }
+        <app-autocomplete
+          formControlName="project"
+          label="Nuevo proyecto"
+          placeholder="Buscar proyecto"
+          [remote]="true"
+          catalogType="project"
+          (optionSelected)="selectProject($event)">
+        </app-autocomplete>
+        @if (sameProject) {
+          <p class="c-modal-record-action__error" role="alert">Selecciona un proyecto diferente al actual.</p>
+        }
       }
       @if (!isApprove) {
-        <app-input-field formControlName="reason" [label]="isReject ? 'Motivo de rechazo' : 'Motivo del cambio'" [maxLength]="500" placeholder="Escribe el motivo"></app-input-field>
+        <app-input-field
+          formControlName="reason"
+          [label]="isReject ? 'Motivo de rechazo' : 'Motivo del cambio'"
+          [maxLength]="500"
+          placeholder="Escribe el motivo">
+        </app-input-field>
       }
     </form>
-    <div class="reassign-help"><mat-icon>info</mat-icon><span>{{ isReject ? 'La solicitud se cerrará sin modificar el proyecto ni los gastos relacionados.' : isApprove ? 'Se actualizará el proyecto de la O.C. y sus conceptos directos relacionados. Los importes, pagos y movimientos de almacén se conservarán.' : 'El cambio se aplicará únicamente después de su autorización. Se actualizará la O.C. y sus conceptos directos relacionados, sin modificar importes, pagos ni movimientos de almacén.' }}</span></div>
-    @if (errorMessage()) { <p role="alert" class="project-change-error">{{ errorMessage() }}</p> }
+
+    @if (errorMessage()) {
+      <div class="c-modal-help c-modal-help--danger" role="alert">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">error_outline</mat-icon>
+        <div class="c-modal-help__content">{{ errorMessage() }}</div>
+      </div>
+    }
   </div>
-  <app-btns-section type="save" form="projectChangeForm" [cancelLabel]="isReview ? 'Cancelar' : 'Cerrar'" [saveLabel]="saveLabel" [saveVariant]="isReject ? 'danger' : 'primary'" [cancelDisabled]="saving()" [saveDisabled]="!canSave" (action)="onFooterAction($event)"></app-btns-section>
-  <app-loading-overlay [visible]="saving()" [fullscreen]="false" [text]="isApprove ? 'Autorizando solicitud...' : isReject ? 'Rechazando solicitud...' : 'Guardando solicitud...'"></app-loading-overlay>
+
+  <app-btns-section
+    type="save"
+    form="projectChangeForm"
+    saveMode="submit"
+    cancelLabel="Volver"
+    [saveLabel]="saveLabel"
+    [saveVariant]="isReject ? 'danger' : 'primary'"
+    [cancelDisabled]="saving()"
+    [saveDisabled]="!canSave"
+    (action)="onFooterAction($event)">
+  </app-btns-section>
+
+  <app-loading-overlay
+    [visible]="saving()"
+    [fullscreen]="false"
+    [text]="isApprove ? 'Autorizando solicitud...' : isReject ? 'Rechazando solicitud...' : 'Guardando solicitud...'">
+  </app-loading-overlay>
 </div>

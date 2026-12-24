@@ -18,6 +18,7 @@
       [disabled]="isActionDisabled('save')"
       [ngClass]="{
         'btn-danger': saveVariant === 'danger',
+        'btn-warning': saveVariant === 'warning',
         'not-cursor-pointer': isActionDisabled('save')
       }">
       @if (saveIcon) {
@@ -66,6 +67,7 @@
       [disabled]="isActionDisabled('continue')"
       [ngClass]="{
         'btn-danger': continueVariant === 'danger',
+        'btn-warning': continueVariant === 'warning',
         'not-cursor-pointer': isActionDisabled('continue')
       }">
       @if (continueIcon) {

@@ -1,65 +1,99 @@
-<div class="c-modal">
-  <app-module-header [title]="'Autorizar O.C.'" [config]="headerConfig" (action)="closeModal()">
+<div class="c-modal c-modal--record-action" [attr.aria-busy]="saving">
+  <app-module-header
+    [title]="'Autorizar O.C.'"
+    [config]="headerConfig"
+    (action)="closeModal()">
   </app-module-header>
 
-  <div class="authorize-body">
-    <div class="authorize-summary">
-      <div>
-        <strong>Folio:</strong> {{ data.folio }}
-      </div>
-
-      <div>
-        <strong>Proyecto:</strong> {{ projectName }}
-      </div>
-
-      <div>
-        <strong>Solicitante:</strong> {{ requesterName }}
-      </div>
-
-      <div>
-        <strong>Capturado por:</strong> {{ capturedByName }}
-      </div>
-
-      <div>
-        <strong>Destino:</strong> {{ destinationLabel }}
-      </div>
-
-      <div>
-        <strong>Factura:</strong> {{ invoiceLabel }}
-      </div>
-
-      <div>
-        <strong>Estatus:</strong> {{ statusLabel }}
-      </div>
-
-      <div>
-        <strong>Monto solicitado:</strong>
-        {{ data.requested_amount | currency:'$ ':'symbol':'1.2-2' }}
-      </div>
-
-      <div class="authorize-summary__concept">
-        <strong>Concepto:</strong> {{ data.concept }}
-      </div>
-    </div>
-
-    <form [formGroup]="form" (ngSubmit)="authorizePurchaseOrder()" id="form" class="c-form">
-
-      <div class="authorize-form-grid">
-        <div>
-          <app-autocomplete formControlName="authorized_by_employee_id" label="Autorizado por"
-            placeholder="Buscar autorizador" [data]="authorizerOptions">
-          </app-autocomplete>
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la orden de compra">
+        <div class="c-modal-record-action__heading">
+          <div class="c-modal-record-action__identity">
+            <span class="c-modal-record-action__icon"><mat-icon aria-hidden="true">assignment</mat-icon></span>
+            <div class="c-modal-record-action__folio">
+              <span class="c-modal-record-action__label">Folio O.C.</span>
+              <div class="c-modal-record-action__tags">
+                <strong>{{ data.folio }}</strong>
+                <span [ngClass]="data.status === 'authorized' || data.status === 'closed' ? 'c-form-status--success' :
+                  data.status === 'in_review' || data.status === 'not_authorized' ? 'c-form-status--warning' :
+                  data.status === 'cancelled' ? 'c-form-status--danger' : 'c-form-status--neutral'">
+                  <span class="c-form-status__tag">{{ statusLabel }}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="c-modal-record-action__amount">
+            <span class="c-modal-record-action__label">Monto solicitado</span>
+            <strong>{{ data.requested_amount | currency:'$ ':'symbol':'1.2-2' }}</strong>
+          </div>
         </div>
-
-        <div>
-          <app-input-field formControlName="notes" label="Notas" type="text">
-          </app-input-field>
+        <div class="c-modal-record-action__fields">
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Proyecto</span>
+            <strong>{{ projectName }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Solicitante</span>
+            <strong>{{ requesterName }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Destino y factura</span>
+            <div class="c-modal-record-action__tags">
+              <span class="c-form-status--neutral"><span class="c-form-status__tag">{{ destinationLabel }}</span></span>
+              <span [ngClass]="data.will_have_invoice ? 'c-form-status--success' : 'c-form-status--neutral'">
+                <span class="c-form-status__tag">{{ invoiceLabel }}</span>
+              </span>
+            </div>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Capturado por</span>
+            <strong>{{ capturedByName }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+            <span class="c-modal-record-action__label">Concepto</span>
+            <strong>{{ data.concept }}</strong>
+          </div>
         </div>
-      </div>
+      </section>
+
+    <form
+      id="modal-authorize-purchase-order-form d-flex"
+      class="c-form c-modal-record-action__form"
+      [formGroup]="form"
+      (ngSubmit)="authorizePurchaseOrder()">
+      <app-autocomplete
+          formControlName="authorized_by_employee_id"
+          label="Autorizado por"
+          placeholder="Buscar autorizador"
+          [data]="authorizerOptions"
+          [requireSelection]="true"
+          [showInfo]="true"
+          infoTooltip="Es la persona que autorizó la compra. Puede ser diferente del usuario que registra la autorización.">
+        </app-autocomplete>
+        <app-input-field
+          formControlName="notes"
+          label="Notas"
+          placeholder="Agregar notas (opcional)"
+          type="text">
+        </app-input-field>
     </form>
   </div>
 
-  <app-btns-section class="modal-actions-spacer" type="save" form="form" [saveDisabled]="form.invalid || saving"
+  <app-btns-section
+    type="save"
+    form="modal-authorize-purchase-order-form"
+    saveMode="submit"
+    cancelLabel="Volver"
+    saveLabel="Autorizar O.C."
+    saveVariant="primary"
+    [cancelDisabled]="saving"
+    [saveDisabled]="form.invalid || saving"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
+
+  <app-loading-overlay
+    [visible]="saving"
+    [fullscreen]="false"
+    text="Autorizando O.C...">
+  </app-loading-overlay>
 </div>

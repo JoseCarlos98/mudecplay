@@ -33,7 +33,8 @@ export type ModuleFooterSaveMode = 'legacy' | 'submit' | 'action';
 
 export type ModuleFooterButtonVariant =
   | 'primary'
-  | 'danger';
+  | 'danger'
+  | 'warning';
 
 @Component({
   selector: 'app-btns-section',
