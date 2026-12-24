@@ -1,3 +1,4 @@
+import { MatIconModule } from '@angular/material/icon';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,7 +38,7 @@ type EmployeeSearchOption = Catalog & { areaName: string | null };
   selector: 'app-modal-overtime-form',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule, ModuleHeader,
+    CommonModule, ReactiveFormsModule, ModuleHeader, MatIconModule,
     BtnsSection, InputField, InputDate, InputSelect, Autocomplete,
   ],
   templateUrl: './modal-overtime-form.html',
@@ -52,7 +53,19 @@ export class ModalOvertimeForm implements OnInit {
   private readonly attendanceApi = inject(DailyAssistanceService);
   private readonly catalogsApi = inject(CatalogsService);
 
-  readonly headerConfig = HEADER_CONFIG;
+  readonly headerConfig: ModuleHeaderConfig = this.data.kind === 'overtime' ? {
+    ...HEADER_CONFIG,
+    help: {
+      title: 'Registro de horas extra',
+      message: 'El importe se calcula con el sueldo correspondiente a la jornada.',
+      items: [
+        'Si cambias la fecha, vuelve a elegir al empleado.',
+        'No puede haber dos registros pendientes o autorizados para el mismo empleado, proyecto y fecha.',
+        'Si es un descanso programado, registra primero la jornada normal.',
+      ],
+      kind: 'info',
+    },
+  } : HEADER_CONFIG;
   saving = false;
   loadingProjects = false;
   selectedEmployee: EmployeeSearchOption | null = null;
@@ -108,6 +121,19 @@ export class ModalOvertimeForm implements OnInit {
     const hours = Number(this.form.controls.overtime_hours.value || 0);
     const minutes = Number(this.form.controls.overtime_minutes.value || 0);
     return `${hours} h ${String(minutes).padStart(2, '0')} min`;
+  }
+
+  get durationError(): string {
+    const { overtime_hours: hours, overtime_minutes: minutes } = this.form.controls;
+    if (hours.value == null || minutes.value == null || String(hours.value).trim() === '') {
+      return 'Completa las horas y los minutos.';
+    }
+    const h = Number(hours.value);
+    const m = Number(minutes.value);
+    if (!Number.isInteger(h) || h < 0) return 'Usa horas enteras y captura los minutos por separado.';
+    if (!Number.isInteger(m) || m < 0 || m > 59) return 'Selecciona entre 00 y 59 minutos.';
+    if (h * 60 + m < 1 || h * 60 + m > 1440) return 'La duración debe ser de 1 minuto a 24 horas.';
+    return '';
   }
 
   private get isSundayDate(): boolean {

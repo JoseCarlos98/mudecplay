@@ -78,3 +78,16 @@
     }
   }
 }
+
+// Solo el contexto específico de la jornada.
+.overtime-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: -4px;
+  font-size: .81rem;
+  color: #526476;
+  overflow-wrap: anywhere;
+
+  strong { margin-inline-start: 4px; color: #25334a; }
+}

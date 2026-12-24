@@ -19,3 +19,9 @@
 @container overtime-filters (max-width: 440px) {
   .overtime-filters { grid-template-columns: minmax(0, 1fr); }
 }
+
+// Espacio exterior después del paginador, incluso al terminar el scroll.
+.c-table-page.c-table-page--summary {
+  box-sizing: border-box;
+  padding-bottom: 16px;
+}
