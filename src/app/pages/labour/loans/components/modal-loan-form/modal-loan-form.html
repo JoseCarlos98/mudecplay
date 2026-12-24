@@ -1,98 +1,62 @@
-<div class="c-modal loan-form-modal">
+<div class="c-modal c-modal--entry loan-form-modal">
   <app-module-header
     title="Nueva solicitud de préstamo"
     [config]="headerConfig"
     (action)="onHeaderAction($event)">
   </app-module-header>
 
-  <div class="loan-form-modal__body">
-    <section class="loan-form-modal__identity">
-      <mat-icon>account_balance_wallet</mat-icon>
-      <div>
-        <span>Solicitud de préstamo</span>
-        <strong>Registro nuevo</strong>
-      </div>
-      <span class="loan-form-modal__status">Pendiente</span>
-    </section>
+  <form id="loan-request-form" class="c-modal-entry__body"
+    [formGroup]="form" [attr.aria-busy]="saving" (ngSubmit)="save()">
 
-    <div class="c-form-alert c-form-alert--info loan-form-modal__notice" role="note">
-      <mat-icon class="c-form-alert__icon">info</mat-icon>
-      <div class="c-form-alert__content">
-        <strong>Esta operación no entrega dinero.</strong>
-        <p>La solicitud se creará como pendiente y con saldo $0.00.
-          La entrega se confirma posteriormente desde la tabla de Préstamos.</p>
-      </div>
+    <div class="c-modal-entry__row">
+      <app-autocomplete
+        formControlName="employee"
+        label="Empleado"
+        placeholder="Buscar trabajador"
+        [remote]="true"
+        [remoteSearch]="searchEmployees"
+        [requireSelection]="true"
+        (optionSelected)="onEmployeeSelected($event)">
+      </app-autocomplete>
+      <app-input-date
+        formControlName="requested_on"
+        label="Fecha de solicitud"
+        mode="single"
+        [showClear]="false">
+      </app-input-date>
+      <app-input-field
+        formControlName="principal_amount"
+        label="Importe solicitado (MXN)"
+        type="money"
+        prefix="$"
+        [decimals]="2"
+        errorMessage="Introduce un importe válido con hasta dos decimales.">
+      </app-input-field>
     </div>
 
-    <form
-      id="loan-request-form"
-      class="c-form loan-form-modal__form"
-      [formGroup]="form"
-      (ngSubmit)="save()">
+    <div class="c-modal-entry__row">
+      <app-input-field
+        formControlName="reason"
+        label="Motivo del préstamo"
+        type="text"
+        placeholder="Describe el motivo del préstamo"
+        [maxLength]="500"
+        errorMessage="Escribe un motivo de 5 a 500 caracteres.">
+      </app-input-field>
+    </div>
 
-      <section class="c-form-section">
-        <div class="c-form-section__header">
-          <div>
-            <h3 class="c-form-section__title">Datos de la solicitud</h3>
-            <p class="c-form-section__desc">Selecciona un empleado y captura los datos del préstamo.</p>
-          </div>
-        </div>
+    <div class="c-modal-help c-modal-help--info" role="note">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>La solicitud quedará <strong>pendiente, con saldo $0.00</strong>.
+        La entrega del dinero se confirma posteriormente desde la tabla de Préstamos.</span>
+    </div>
+  </form>
 
-        <!-- Autocompletado individual reutilizable. No se modifica el componente compartido. -->
-        <div class="c-form-grid__field loan-form-modal__employee-field">
-          <app-autocomplete
-            formControlName="employee"
-            label="Empleado"
-            [data]="employeeCatalog"
-            (optionSelected)="onEmployeeSelected($event)">
-          </app-autocomplete>
-        </div>
-
-        <div class="c-form-grid c-form-grid--two-wide loan-form-modal__grid">
-          <div class="c-form-grid__field">
-            <app-input-date
-              formControlName="requested_on"
-              label="Fecha de solicitud"
-              mode="single"
-              [showClear]="false">
-            </app-input-date>
-          </div>
-          <div class="c-form-grid__field">
-            <app-input-field
-              formControlName="principal_amount"
-              label="Importe solicitado (MXN)"
-              type="money"
-              prefix="$"
-              [decimals]="2">
-            </app-input-field>
-          </div>
-        </div>
-
-        <div class="c-form-grid loan-form-modal__reason-row">
-          <div class="c-form-grid__field">
-            <app-input-field
-              formControlName="reason"
-              label="Motivo del préstamo"
-              type="text"
-              placeholder="Describe el motivo del préstamo" [maxLength]="500">
-            </app-input-field>
-          </div>
-        </div>
-      </section>
-    </form>
-
-  </div>
-
-  <div class="loan-form-modal__footer">
-    <app-btns-section
-      type="save"
-      cancelLabel="Cancelar"
-      saveLabel="Registrar solicitud"
-      [cancelDisabled]="saving"
-      [saveDisabled]="!canSave"
-      (action)="onFooterAction($event)">
-    </app-btns-section>
-  </div>
+  <app-btns-section type="save" saveMode="action" form="loan-request-form"
+    [saveLabel]="saving ? 'Registrando…' : 'Registrar solicitud'"
+    [cancelDisabled]="saving" [saveDisabled]="!canSave"
+    (action)="onFooterAction($event)">
+  </app-btns-section>
 
   <app-loading-overlay
     [visible]="saving"
