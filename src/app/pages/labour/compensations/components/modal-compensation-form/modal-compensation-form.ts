@@ -60,7 +60,18 @@ const validYmdDate: ValidatorFn = (control: AbstractControl): ValidationErrors |
     ? null : { invalidDate: true };
 };
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Datos de la compensación',
+    message: 'La fecha de compensación identifica el periodo correspondiente de Nómina.',
+    items: [
+      'Captura un importe mayor a $0.00, con hasta dos decimales.',
+      'El motivo debe contener entre 5 y 500 caracteres.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-compensation-form',
@@ -88,7 +99,7 @@ export class ModalCompensationForm {
 
   readonly headerConfig = HEADER_CONFIG;
   saving = false;
-  employeeCatalog: Catalog[] = [];
+  readonly searchEmployees = (term: string) => this.employeesService.getCatalog(term);
   selectedEmployee: Catalog | null = null;
 
   readonly form = this.fb.group({
@@ -109,16 +120,8 @@ export class ModalCompensationForm {
   });
 
   constructor() {
-    // Mismo catálogo y autocompletado individual reutilizable que en Préstamos.
-    this.employeesService.getCatalog()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (rows) => { this.employeeCatalog = rows ?? []; },
-        error: () => { this.employeeCatalog = []; }, // El interceptor gestiona el error.
-      });
-
-    // El ControlValueAccessor del autocompletado emite texto al escribir y un ID al elegir.
-    // No permitimos enviar texto libre en lugar de un empleado seleccionado.
+    // El autocompletado remoto reutiliza el catálogo real de empleados.
+    // La selección se invalida al editar el texto; nunca se envía texto libre.
     this.form.controls.employee.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {

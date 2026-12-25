@@ -1,30 +1,31 @@
-<div class="compensations-page">
-  <section class="card-content shadow-md compensations-filter-card">
+<div class="c-table-page c-table-page--min-height c-table-page--summary compensations-page">
+  <section class="card-content shadow-md">
     <app-module-header
       title="Compensaciones"
       [config]="headerConfig"
       (action)="onHeaderAction($event)">
     </app-module-header>
 
-    <form [formGroup]="formFilters" (ngSubmit)="searchWithFilters()">
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 compensations-filters">
+    <form [formGroup]="formFilters" class="compensations-filter-form" (ngSubmit)="searchWithFilters()">
+      <div class="c-filters compensations-filters">
+        <app-input-date
+          formControlName="dateRange"
+          label="Rango de fechas"
+          mode="range"
+          [showClear]="true"
+          errorMessage="La fecha final debe ser igual o posterior a la inicial.">
+        </app-input-date>
+
         <app-autocomplete-multiple
           formControlName="employees"
           label="Empleados"
-          placeholder="Buscar empleados"
-          searchPlaceholder="Escribe un nombre"
+          placeholder="Todos"
+          searchPlaceholder="Buscar empleados"
           [remote]="true"
           [requireSearch]="true"
           catalogType="employee"
           valueMode="objects">
         </app-autocomplete-multiple>
-
-        <app-input-date
-          formControlName="dateRange"
-          label="Rango de fechas"
-          mode="range"
-          [showClear]="true">
-        </app-input-date>
 
         <app-input-select
           formControlName="status"
@@ -35,83 +36,74 @@
         <app-btns-section
           type="search"
           [hasActiveFilters]="hasActiveFilters"
+          [searchDisabled]="loadingTable() || formFilters.invalid"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
       </div>
 
-      @if (formFilters.controls.dateRange.hasError('dateRange')) {
-        <p class="compensations-error">La fecha final debe ser igual o posterior a la inicial.</p>
-      }
     </form>
   </section>
 
-  <section class="compensations-summary-grid" aria-label="Resumen de compensaciones">
-    <div class="compensations-summary-card compensations-summary-card--warning">
-      <div class="compensations-summary-card__icon"><mat-icon>schedule</mat-icon></div>
-      <div class="compensations-summary-card__content">
-        <span class="compensations-summary-card__label">Pendientes</span>
-        <strong class="compensations-summary-card__value">{{ summary().pending_count }}</strong>
+  <section class="c-summary-grid" aria-label="Resumen de las compensaciones filtradas"
+    [attr.aria-busy]="loadingTable()">
+    <div class="c-summary-card c-summary-card--warning">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">schedule</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Pendientes</span>
+        <strong class="c-summary-card__value">{{ summary().pending_count }}</strong>
       </div>
     </div>
 
-    <div class="compensations-summary-card compensations-summary-card--success">
-      <div class="compensations-summary-card__icon"><mat-icon>verified</mat-icon></div>
-      <div class="compensations-summary-card__content">
-        <span class="compensations-summary-card__label">Aprobadas</span>
-        <strong class="compensations-summary-card__value">{{ summary().approved_count }}</strong>
+    <div class="c-summary-card c-summary-card--success">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">verified</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Aprobadas</span>
+        <strong class="c-summary-card__value">{{ summary().approved_count }}</strong>
       </div>
     </div>
 
-    <div class="compensations-summary-card compensations-summary-card--danger">
-      <div class="compensations-summary-card__icon"><mat-icon>cancel</mat-icon></div>
-      <div class="compensations-summary-card__content">
-        <span class="compensations-summary-card__label">Canceladas</span>
-        <strong class="compensations-summary-card__value">{{ summary().cancelled_count }}</strong>
+    <div class="c-summary-card c-summary-card--danger">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">cancel</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Canceladas</span>
+        <strong class="c-summary-card__value">{{ summary().cancelled_count }}</strong>
       </div>
     </div>
 
-    <div class="compensations-summary-card compensations-summary-card--purple">
-      <div class="compensations-summary-card__icon"><mat-icon>payments</mat-icon></div>
-      <div class="compensations-summary-card__content">
-        <span class="compensations-summary-card__label">Importe de compensaciones aprobadas</span>
-        <strong class="compensations-summary-card__value">{{ summary().approved_amount_total | currency:'$ ':'symbol':'1.2-2' }}</strong>
-      </div>
-    </div>
-  </section>
-
-  <section class="card-content compensations-board">
-    <div class="compensations-table-layout">
-      <div class="compensations-table-scroll">
-        <div class="c-module-table">
-          <app-data-table
-            [data]="tableData.data"
-            [columnsConfig]="columnsConfig"
-            [displayedColumns]="displayedColumns"
-            [extraActions]="actions"
-            [actionPermissions]="permissions"
-            [sorts]="sorts"
-            (sortChange)="onSortChange($event)"
-            (action)="onTableAction($event)">
-          </app-data-table>
-        </div>
-      </div>
-
-      <div class="compensations-paginator-bar">
-        <mat-paginator
-          [length]="tableData.meta.total"
-          [pageSize]="filters.limit"
-          [pageIndex]="filters.page - 1"
-          [pageSizeOptions]="pageSizeOptions"
-          (page)="onPageChange($event)"
-          showFirstLastButtons>
-        </mat-paginator>
+    <div class="c-summary-card c-summary-card--purple">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">payments</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Importe aprobado</span>
+        <strong class="c-summary-card__value">{{ summary().approved_amount_total | currency:'$':'symbol':'1.2-2' }}</strong>
       </div>
     </div>
   </section>
 
-  <app-loading-overlay
-    [visible]="loadingTable()"
-    [fullscreen]="true"
-    text="Cargando compensaciones...">
-  </app-loading-overlay>
+  <section class="c-module-table" [attr.aria-busy]="loadingTable()">
+    <app-data-table
+      [data]="tableData.data"
+      [columnsConfig]="columnsConfig"
+      [displayedColumns]="displayedColumns"
+      [extraActions]="actions"
+      [actionPermissions]="permissions"
+      [sorts]="sorts"
+      (sortChange)="onSortChange($event)"
+      (action)="onTableAction($event)">
+    </app-data-table>
+
+    <mat-paginator
+      [length]="tableData.meta.total"
+      [pageSize]="filters.limit"
+      [pageIndex]="filters.page - 1"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
+  </section>
 </div>
+
+<app-loading-overlay
+  [visible]="loadingTable()"
+  [fullscreen]="true"
+  text="Cargando compensaciones...">
+</app-loading-overlay>

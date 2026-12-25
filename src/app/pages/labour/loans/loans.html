@@ -3,11 +3,6 @@
     <app-module-header title="Préstamos" [config]="headerConfig" (action)="onHeaderAction($event)"></app-module-header>
     <form [formGroup]="formFilters" class="loans-filter-form" (ngSubmit)="searchWithFilters()">
       <div class="c-filters loans-filters">
-        <app-autocomplete-multiple
-          formControlName="employees" label="Empleados" placeholder="Todos"
-          searchPlaceholder="Buscar empleados" [remote]="true" [requireSearch]="true"
-          catalogType="employee" valueMode="objects">
-        </app-autocomplete-multiple>
         <app-input-date
           formControlName="dateRange"
           label="Rango de solicitud"
@@ -15,6 +10,11 @@
           [showClear]="true"
           errorMessage="La fecha final debe ser igual o posterior a la inicial.">
         </app-input-date>
+        <app-autocomplete-multiple
+          formControlName="employees" label="Empleados" placeholder="Todos"
+          searchPlaceholder="Buscar empleados" [remote]="true" [requireSearch]="true"
+          catalogType="employee" valueMode="objects">
+        </app-autocomplete-multiple>
         <app-input-select formControlName="status" label="Estatus" [options]="statusOptions"></app-input-select>
         <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters"
           [searchDisabled]="loadingTable() || formFilters.invalid"

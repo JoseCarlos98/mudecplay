@@ -3,7 +3,7 @@ import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route'
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { finalize, Subscription, take } from 'rxjs';
@@ -76,6 +76,22 @@ function validStatus(value: unknown): CompensationStatus | null {
   return value === 'pending' || value === 'approved' || value === 'cancelled' ? value : null;
 }
 
+function validDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function rangeError(control: AbstractControl): ValidationErrors | null {
+  const range = control.value as DateRangeValue | null;
+  if (!range) return null;
+  const { startDate, endDate } = range;
+  if ((startDate != null && !validDay(startDate)) || (endDate != null && !validDay(endDate))) {
+    return { matDatepickerParse: true };
+  }
+  return startDate && endDate && startDate > endDate ? { rangeOrder: true } : null;
+}
+
 @Component({
   selector: 'app-compensations',
   standalone: true,
@@ -112,14 +128,15 @@ export class Compensations implements OnInit {
   readonly headerConfig: ModuleHeaderConfig = {
     help: {
       title: '¿Cómo funciona este módulo?',
-      message: 'Registra compensaciones y controla su autorización para nómina.',
+      message: 'Consulta las compensaciones y su aprobación para Nómina. Los indicadores resumen todos los registros filtrados, no solo la página visible.',
       items: [
         'Las compensaciones pendientes pueden aprobarse o cancelarse.',
+        'El importe aprobado no representa un pago realizado.',
         'Una compensación aprobada requiere un ajuste auditado desde Nómina; no se cancela desde este listado.',
       ],
       kind: 'info',
     },
-    showNew: true, newRoles: ['COMPENSACIONES_EDITOR', 'ADMIN_GENERAL'],
+    showNew: true, newLabel: 'Nueva compensación', newRoles: ['COMPENSACIONES_EDITOR', 'ADMIN_GENERAL'],
   };
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
   readonly actions: DataTableExtraAction<CompensationRow>[] = [
@@ -161,7 +178,7 @@ export class Compensations implements OnInit {
   readonly formFilters = this.fb.group({
     employees: this.fb.nonNullable.control<Catalog[]>([]),
     status: this.fb.control<CompensationStatus | null>(null),
-    dateRange: this.fb.control<DateRangeValue | null>(null),
+    dateRange: this.fb.control<DateRangeValue | null>(null, rangeError),
   });
 
   filters: CompensationUiFilters = {
@@ -191,7 +208,10 @@ export class Compensations implements OnInit {
     const value = this.formFilters.getRawValue();
     return !!(
       value.employees?.length || value.status ||
-      value.dateRange?.startDate || value.dateRange?.endDate || this.sorts.length
+      value.dateRange?.startDate || value.dateRange?.endDate ||
+      this.formFilters.controls.dateRange.invalid || this.sorts.length ||
+      this.filters.employees.length || this.filters.status ||
+      this.filters.effectiveFrom || this.filters.effectiveTo
     );
   }
 
@@ -266,14 +286,13 @@ export class Compensations implements OnInit {
   }
 
   searchWithFilters(): void {
+    if (this.formFilters.invalid) {
+      this.formFilters.markAllAsTouched();
+      return;
+    }
     const value = this.formFilters.getRawValue();
     const effectiveFrom = value.dateRange?.startDate ?? '';
     const effectiveTo = value.dateRange?.endDate ?? '';
-    if (effectiveFrom && effectiveTo && effectiveFrom > effectiveTo) {
-      this.formFilters.controls.dateRange.setErrors({ dateRange: true });
-      this.formFilters.controls.dateRange.markAsTouched();
-      return;
-    }
     this.filters = {
       employees: sanitizeCatalogs(value.employees),
       status: value.status ?? null,
@@ -369,6 +388,9 @@ export class Compensations implements OnInit {
     if (!saved) return;
     const page = Number(saved.page);
     const limit = Number(saved.limit);
+    const effectiveFrom = validDay(saved.effectiveFrom) ? saved.effectiveFrom : '';
+    const effectiveTo = validDay(saved.effectiveTo) ? saved.effectiveTo : '';
+    const reversedRange = !!(effectiveFrom && effectiveTo && effectiveFrom > effectiveTo);
     this.sorts = Array.isArray(saved.sorts)
       ? saved.sorts.filter((item): item is CompensationSortItem => !!item &&
         SORT_KEYS.has(item.key) && (item.direction === 'asc' || item.direction === 'desc'))
@@ -376,8 +398,8 @@ export class Compensations implements OnInit {
     this.filters = {
       employees: sanitizeCatalogs(saved.employees),
       status: validStatus(saved.status),
-      effectiveFrom: typeof saved.effectiveFrom === 'string' ? saved.effectiveFrom : '',
-      effectiveTo: typeof saved.effectiveTo === 'string' ? saved.effectiveTo : '',
+      effectiveFrom: reversedRange ? '' : effectiveFrom,
+      effectiveTo: reversedRange ? '' : effectiveTo,
       page: Number.isSafeInteger(page) && page > 0 ? page : 1,
       limit: this.pageSizeOptions.includes(limit) ? limit : 5,
       sorts: [...this.sorts],
