@@ -34,7 +34,20 @@ import {
 } from '../../interfaces/payroll-interfaces';
 import { PayrollService } from '../../services/payroll.service';
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Qué implica autorizar y cerrar',
+    message: 'La autorización y el cierre se realizan en una sola operación.',
+    items: [
+      'Verifica asistencias, faltas, retardos, horas extra, domingos, compensaciones y descuentos.',
+      'Las incidencias bloqueantes impiden el cierre; las demás advertencias requieren confirmación y justificación.',
+      'El empleado autorizador y el usuario que registra la operación se identifican por separado.',
+      'Solo se permiten correcciones administrativas autorizadas después del cierre.',
+    ],
+    kind: 'info',
+  },
+};
 
 const reasonMinimum: ValidatorFn = (
   control: AbstractControl,

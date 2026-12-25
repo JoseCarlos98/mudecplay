@@ -1,129 +1,96 @@
 :host { display: block; min-width: 0; }
 
-.payroll-preview-modal {
+.c-modal.payroll-preview-modal {
   position: relative;
-  min-width: 0;
-
-  // Único scroll vertical: los bloques conservan su altura natural.
-  &__body {
-    flex: 1 1 auto;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    overscroll-behavior: contain;
-    padding: 0.8rem 1rem 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-
-    > * { flex-shrink: 0; }
-    &::-webkit-scrollbar { width: 6px; }
-    &::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
-    &::-webkit-scrollbar-track { background: transparent; }
+  min-height: 0;
+  height: auto;
+  max-height: min(92dvh, calc(100dvh - 48px));
+  > app-loading-overlay { position: absolute; inset: 0; z-index: 10; }
+  > app-btns-section {
+    flex: 0 0 auto;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 10px;
+    margin-top: 10px;
   }
-  &__identity { display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.8rem; border: 1px solid #dbe4ee; border-radius: 10px; background: #f8fafc; }
-  &__identity > mat-icon { color: #0284c7; padding: 0.25rem; box-sizing: content-box; border-radius: 6px; background: #e0f2fe; }
-  &__identity > div { min-width: 0; display: grid; gap: 0.2rem; flex: 1; }
-  &__identity span, &__run span { color: #64748b; font-size: 0.75rem; }
-  &__identity strong { font-size: 0.84rem; }
-  &__state { padding: 0.3rem 0.6rem; border-radius: 99px; color: #1d4ed8 !important; background: #dbeafe; font-weight: 700; }
-  &__run { display: flex; gap: 0.6rem; justify-content: space-between; align-items: center; border: 1px solid #dbe4ee; padding: 0.65rem 0.8rem; border-radius: 8px; }
-  &__run strong { color: #0f172a; font-size: 0.8rem; }
-  &__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 0.6rem; }
-  &__metrics > div { border: 1px solid #dbe4ee; border-radius: 9px; background: #f8fafc; padding: 0.7rem; display: grid; gap: 0.35rem; min-width: 0; }
-  &__metrics span { font-size: 0.72rem; color: #64748b; }
-  &__metrics strong { font-size: 0.92rem; color: #172033; overflow-wrap: anywhere; }
-  &__employees, &__concepts { min-width: 0; }
-  &__employees h3, &__concepts h3 { font-size: 0.88rem; font-weight: 700; margin: 0 0 0.25rem; }
-  &__employees p, &__concepts p { font-size: 0.73rem; color: #64748b; margin: 0 0 0.55rem; }
-  // No limitar la altura de la tabla: elimina el segundo scroll vertical.
-  // El estilo del DataTable compartido no se modifica.
+  > .payroll-preview-modal__body { container: payroll-detail / inline-size; padding: 0 4px 8px 0; }
+  .c-modal-help { margin: 0; }
+  .c-modal-help p { margin: 3px 0 0; }
+  .c-modal-table__context-item { flex-wrap: wrap; }
+  .c-modal-table__context-item > mat-icon { color: var(--color-primary-strong); font-size: 19px; width: 19px; height: 19px; }
+}
+
+.payroll-preview-modal {
+  &__toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+  &__employees, &__concepts, &__worker-column { min-width: 0; }
+  &__employees h3, &__concepts h3 { margin: 0 0 5px; font-size: .98rem; font-weight: 700; color: #172033; }
+  &__employees p, &__concepts p { margin: 0 0 8px; color: #64748b; font-size: .82rem; line-height: 1.45; overflow-wrap: anywhere; }
   &__table { min-width: 0; overflow-x: auto; }
-  // La lista de conceptos crece naturalmente; solo scroll horizontal cuando haga falta.
-  &__concept-scroll { overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 7px; margin-bottom: 0.85rem; }
-  &__concept-scroll table { border-collapse: collapse; width: 100%; min-width: 480px; }
-  &__concept-scroll th, &__concept-scroll td { padding: 0.6rem; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 0.75rem; }
-  &__concept-scroll th { background: #f8fafc; color: #334155; }
-  &__amount { text-align: right !important; font-weight: 600; }
-  // Las advertencias participan del scroll único del contenido.
-  &__warnings { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
-  &__warnings li { display: flex; align-items: flex-start; gap: 0.55rem; padding: 0.65rem; border: 1px solid #dbe4ee; border-radius: 7px; background: #f8fafc; color: #334155; font-size: 0.75rem; }
+  &__concepts { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; background: #fff; }
+  &__worker-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
+    border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;
+    > div { min-width: 0; }
+    h3 { font-size: 1.08rem; overflow-wrap: anywhere; }
+    p { margin: 0; }
+  }
+  &__worker-net {
+    min-width: 0; padding: 7px 12px; border: 1px solid #d7efff; border-radius: 9px; background: #f0f9ff;
+    display: grid; gap: 3px;
+    span { color: #475569; font-size: .75rem; }
+    strong { font-size: 1.1rem; color: #0e7490; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  }
+  &__worker-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  &__worker-column > h3 { margin-bottom: 8px; }
+  &__concept-scroll { min-width: 0; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px; }
+  &__concept-scroll table { border-collapse: collapse; width: 100%; min-width: 420px; }
+  &__concept-scroll th, &__concept-scroll td {
+    padding: 9px 10px; border-bottom: 1px solid #e2e8f0; text-align: left;
+    font-size: .82rem; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; vertical-align: top;
+  }
+  &__concept-scroll th { background: #f8fafc; color: #334155; font-weight: 700; }
+  &__concept-scroll tr:last-child td { border-bottom: 0; }
+  &__concept-scroll tbody tr:nth-child(even) { background: #f8fafc; }
+  &__amount { text-align: right !important; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap !important; }
+  &__warnings { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  &__warnings li {
+    display: flex; align-items: flex-start; gap: 8px; padding: 10px; border: 1px solid #dbe4ee;
+    border-radius: 9px; background: #f8fafc; color: #334155; font-size: .82rem; line-height: 1.45;
+  }
   &__warnings li > mat-icon { flex: 0 0 22px; font-size: 20px; color: #0284c7; }
   &__warnings li.payroll-preview-modal__warning--blocking { border-color: #fed7aa; background: #fffaf5; }
   &__warnings li.payroll-preview-modal__warning--blocking > mat-icon { color: #b45309; }
   &__warning-content { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-  &__warning-content p { margin: 0.25rem 0 0.4rem; color: inherit; }
-  &__warning-content small { display: block; color: #64748b; }
-  &__warning-content button, &__external-link { max-width: 100%; white-space: normal; }
-  &__external-link { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; cursor: pointer; }
-  &__external-link[aria-disabled='true'] { pointer-events: none; opacity: 0.55; cursor: default; }
-  &__footer {
-    border-top: 1px solid #e2e8f0;
-    background: #fff;
-    padding: 0.65rem 1rem;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 56px;
-    flex: 0 0 auto;
-  }
-
-  &__footer > app-btns-section { display: block; }
-}
-
-@media (max-width: 600px) {
-  .payroll-preview-modal__body { padding-inline: 0.75rem; }
-  .payroll-preview-modal__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* Gestión de reservas: mantiene el scroll único del modal. */
-.payroll-preview-modal {
-  &__loan-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.55rem 0 0.75rem; }
-  &__loan-panel { display: grid; gap: 0.7rem; border: 1px solid #dbe4ee; border-radius: 9px; padding: 0.8rem; margin-bottom: 0.8rem; background: #f8fafc; }
+  &__warning-content p { margin: 4px 0 6px; color: inherit; }
+  &__warning-content small { display: block; color: #64748b; font-size: .78rem; }
+  &__external-link { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; max-width: 100%; white-space: normal; }
+  &__external-link[aria-disabled='true'] { pointer-events: none; opacity: .55; }
+  &__no-incidents { display: flex; align-items: center; gap: 6px; color: #287348 !important; }
+  &__no-incidents > mat-icon { flex: 0 0 22px; }
+  &__loan-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  &__loan-panel { display: grid; gap: 10px; border: 1px solid #dbe4ee; border-radius: 10px; padding: 12px; margin-bottom: 14px; background: #f8fafc; }
   &__loan-panel h3, &__loan-panel p { margin: 0; }
-  &__loan-card { display: grid; gap: 0.65rem; padding: 0.75rem; border: 1px solid #dbe4ee; background: #fff; border-radius: 8px; min-width: 0; }
-  &__loan-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem; font-size: 0.84rem; }
-  &__loan-title span { font-size: 0.72rem; color: #64748b; }
-  &__loan-balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.45rem; }
-  &__loan-balances > div { display: grid; gap: 0.25rem; padding: 0.5rem; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; min-width: 0; }
-  &__loan-balances span { font-size: 0.7rem; color: #64748b; }
-  &__loan-balances strong { font-size: 0.84rem; color: #0f172a; overflow-wrap: anywhere; }
-  &__loan-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
-  &__loan-edit app-input-field { flex: 1 1 160px; min-width: 0; max-width: 230px; }
-  &__loan-error { color: #b91c1c !important; font-size: 0.75rem; }
-  &__loan-success { color: #166534 !important; font-size: 0.75rem; }
-}
-@media (max-width: 600px) {
-  .payroll-preview-modal__loan-balances { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .payroll-preview-modal__loan-edit { align-items: stretch; }
-  .payroll-preview-modal__loan-edit app-input-field { flex: 1 1 100%; max-width: none; }
-}
-
-.payroll-preview-modal__removed { display: block; color: #64748b; font-size: 11px; font-weight: 600; }
-
-// El contenedor compartido c-modal no debe determinar el scroll de este detalle.
-.c-modal.payroll-preview-modal {
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  height: auto;
-  min-height: 0;
-  max-height: min(90dvh, calc(100dvh - 48px));
-  overflow: hidden;
-
-  > app-module-header,
-  > .payroll-preview-modal__footer { flex: 0 0 auto; }
-
-  > app-loading-overlay {
-    position: absolute;
-    inset: 0;
-    z-index: 10;
-  }
+  &__loan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 1fr)); gap: 10px; align-items: start; }
+  &__loan-empty { grid-column: 1 / -1; }
+  &__loan-card { display: grid; gap: 10px; padding: 10px; border: 1px solid #dbe4ee; background: #fff; border-radius: 9px; min-width: 0; }
+  &__loan-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: .9rem; }
+  &__loan-title span { flex-basis: 100%; font-size: .78rem; color: #64748b; overflow-wrap: anywhere; }
+  &__loan-balances { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  &__loan-balances > div { display: grid; gap: 4px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; min-width: 0; }
+  &__loan-balances span { font-size: .76rem; color: #64748b; line-height: 1.3; overflow-wrap: anywhere; }
+  &__loan-balances strong { font-size: .9rem; color: #172033; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  &__loan-balances > &__loan-available { background: #f0f9ff; border-color: #d7efff; }
+  &__loan-edit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+  &__loan-edit app-input-field { flex: 1 1 100%; min-width: 0; }
+  &__loan-error { color: #b42318 !important; font-size: .8rem; }
+  &__loan-success { color: #166534 !important; font-size: .8rem; }
+  &__removed { display: block; color: #64748b; font-size: .72rem; font-weight: 600; }
 }
 
-@media (max-width: 600px) {
-  .c-modal.payroll-preview-modal {
-    max-height: min(94dvh, calc(100dvh - 32px));
-  }
+@container payroll-detail (max-width: 840px) {
+  .payroll-preview-modal__worker-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container payroll-detail (max-width: 440px) {
+  .payroll-preview-modal__loan-balances { grid-template-columns: minmax(0, 1fr); }
+  .payroll-preview-modal__concepts, .payroll-preview-modal__loan-panel { padding: 9px; }
+  .payroll-preview-modal__toolbar { justify-content: flex-start; }
 }

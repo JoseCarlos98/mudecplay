@@ -400,7 +400,7 @@ export class Payroll implements OnInit {
   }
 
   private openPreview(period: PayrollPeriodDto, runId?: string): void {
-    this.dialogs.open(ModalPayrollPreview, { period, runId }, 'medium');
+    this.dialogs.open(ModalPayrollPreview, { period, runId }, 'large', { width: '94vw', maxWidth: '1200px' });
   }
 
   private saveFilters(): void {

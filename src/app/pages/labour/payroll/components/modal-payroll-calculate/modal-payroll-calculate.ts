@@ -20,7 +20,20 @@ import { AuthService } from '../../../../../auth/services/auth.service';
 import { PayrollPeriodDto } from '../../interfaces/payroll-interfaces';
 import { PayrollService } from '../../services/payroll.service';
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Cómo se calcula la nómina',
+    message: 'El cálculo crea o actualiza un borrador para revisar.',
+    items: [
+      'Revisa asistencias, faltas, retardos, horas extra, domingos trabajados y compensaciones autorizadas.',
+      'La semana salarial y el corte de extras pueden tener fechas diferentes.',
+      'Si corriges datos de origen, vuelve a calcular antes de autorizar.',
+      'Calcular no autoriza, no cierra, no realiza pagos ni abonos a préstamos.',
+    ],
+    kind: 'info',
+  },
+};
 
 /** Fecha local YYYY-MM-DD: evita bloquear el sábado por UTC. */
 function localDate(): string {

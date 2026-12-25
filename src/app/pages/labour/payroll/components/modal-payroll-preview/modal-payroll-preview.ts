@@ -9,6 +9,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, of, Subscription, switchMap, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
@@ -56,12 +57,25 @@ interface PreviewEmployeeRow extends PayrollPreviewEmployee {
   net_value: number;
 }
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Cómo revisar la nómina',
+    message: 'El detalle corresponde a la versión del cálculo que estás consultando.',
+    items: [
+      'Ver conceptos permite revisar ingresos, descuentos e incidencias de cada empleado.',
+      'Las incidencias bloqueantes deben resolverse y recalcularse antes de cerrar.',
+      'Las descargas corresponden a esta versión; el recibo interno individual está disponible al cerrar.',
+      'Las propuestas de préstamos no reducen el saldo real hasta autorizar y cerrar la nómina.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-payroll-preview',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, InputField, MatIconModule, MatButtonModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
+  imports: [CommonModule, ReactiveFormsModule, InputField, MatIconModule, MatButtonModule, MatTooltipModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
   templateUrl: './modal-payroll-preview.html',
   styleUrl: './modal-payroll-preview.scss',
 })
