@@ -1,61 +1,65 @@
-<div class="c-modal compensation-approve-modal">
+<div class="c-modal c-modal--record-action" [attr.aria-busy]="saving">
   <app-module-header
     title="Aprobar compensación"
     [config]="headerConfig"
     (action)="onHeaderAction($event)">
   </app-module-header>
 
-  <div class="compensation-approve-modal__body">
-    <section class="compensation-approve-modal__identity">
-      <mat-icon>volunteer_activism</mat-icon>
-      <div>
-        <span>Compensación #{{ data.compensation.id }}</span>
-        <strong>{{ data.compensation.employee_name || ('Empleado #' + data.compensation.employee_id) }}</strong>
-      </div>
-      <span class="compensation-approve-modal__status">Pendiente</span>
-    </section>
-
-    <section class="compensation-approve-modal__summary">
-      <div class="compensation-approve-modal__summary-card">
-        <mat-icon>payments</mat-icon>
-        <div>
-          <span>Importe a aprobar</span>
-          <strong>{{ data.compensation.amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la compensación">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <span class="c-modal-record-action__icon">
+            <mat-icon aria-hidden="true">volunteer_activism</mat-icon>
+          </span>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Compensación</span>
+            <div class="c-modal-record-action__tags">
+              <strong>#{{ data.compensation.id }}</strong>
+              <span [ngClass]="data.compensation.status === 'pending' ? 'c-form-status--warning' : data.compensation.status === 'approved' ? 'c-form-status--success' : 'c-form-status--danger'">
+                <span class="c-form-status__tag">{{ data.compensation.status === 'pending' ? 'Pendiente' : data.compensation.status === 'approved' ? 'Aprobada' : 'Cancelada' }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="c-modal-record-action__amount">
+          <span class="c-modal-record-action__label">Importe (MXN)</span>
+          <strong>{{ data.compensation.amount | currency:'MXN':'$':'1.2-2' }}</strong>
         </div>
       </div>
-      <div class="compensation-approve-modal__summary-card">
-        <mat-icon>event</mat-icon>
-        <div>
-          <span>Fecha de compensación</span>
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-summary__item c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Empleado</span>
+          <strong>{{ data.compensation.employee_name || ('Empleado #' + data.compensation.employee_id) }}</strong>
+        </div>
+        <div class="c-modal-summary__item c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Fecha de compensación</span>
           <strong>{{ data.compensation.effective_date | date:'dd/MM/yyyy' }}</strong>
         </div>
+        <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+          <span class="c-modal-record-action__label">Motivo registrado</span>
+          <strong>{{ data.compensation.reason }}</strong>
+        </div>
       </div>
     </section>
 
-    <section class="compensation-approve-modal__reason">
-      <span>Motivo registrado</span>
-      <p>{{ data.compensation.reason }}</p>
-    </section>
-
-    <div class="compensation-approve-modal__warning" role="note">
-      <mat-icon>warning_amber</mat-icon>
-      <div>
-        <strong>Confirma la aprobación de esta compensación pendiente.</strong>
-        <p>Una vez aprobada, podrá considerarse en una Nómina elegible. Aprobarla no registra un pago ni un movimiento en Tesorería. Una compensación aprobada no puede cancelarse mediante la acción de cancelar pendientes.</p>
+    <div class="c-modal-help c-modal-help--info" role="note">
+      <mat-icon class="c-modal-help__icon" aria-hidden="true">info</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>Al aprobarla, podrá considerarse en una nómina elegible.</strong> No se registra un pago ni un movimiento en Tesorería.
       </div>
     </div>
   </div>
 
-  <div class="compensation-approve-modal__footer">
-    <app-btns-section
-      type="save"
-      cancelLabel="Volver"
-      saveLabel="Confirmar aprobación"
-      [cancelDisabled]="saving"
-      [saveDisabled]="!canApprove"
-      (action)="onFooterAction($event)">
-    </app-btns-section>
-  </div>
+  <app-btns-section
+    type="save"
+    saveMode="action"
+    cancelLabel="Volver"
+    [saveLabel]="saving ? 'Aprobando…' : 'Aprobar compensación'"
+    [cancelDisabled]="saving"
+    [saveDisabled]="!canApprove"
+    (action)="onFooterAction($event)">
+  </app-btns-section>
 
   <app-loading-overlay
     [visible]="saving"

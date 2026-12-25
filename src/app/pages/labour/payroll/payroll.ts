@@ -85,8 +85,9 @@ export class Payroll implements OnInit {
   readonly headerConfig: ModuleHeaderConfig = {
     help: {
       title: '¿Cómo funciona este módulo?',
-      message: 'Gestiona los períodos y borradores de nómina.',
+      message: 'Los indicadores resumen todos los períodos filtrados, no solo la página visible.',
       items: [
+        'El rango filtra por inicio de semana salarial (domingo).',
         'Calcula y revisa el borrador antes de autorizar y cerrar el período.',
         'Los descuentos de préstamos se programan en el borrador.',
         'Después del cierre, las correcciones se gestionan mediante el flujo especial con auditoría y los permisos correspondientes.',
@@ -94,6 +95,7 @@ export class Payroll implements OnInit {
       kind: 'info',
     },
     showNew: true,
+    newLabel: 'Nuevo período',
     newRoles: ['NOMINA_EDITOR', 'ADMIN_GENERAL'],
   };
 
@@ -261,6 +263,10 @@ export class Payroll implements OnInit {
       this.formFilters.controls.dateRange.markAsTouched();
       return;
     }
+    if (this.formFilters.controls.dateRange.invalid) {
+      this.formFilters.controls.dateRange.markAsTouched();
+      return;
+    }
     if (this.formFilters.controls.periodId.invalid) {
       this.formFilters.controls.periodId.markAsTouched();
       return;
@@ -330,7 +336,7 @@ export class Payroll implements OnInit {
     if (action !== 'new') return;
     if (!this.auth.hasRole('NOMINA_EDITOR') && !this.auth.hasRole('ADMIN_GENERAL')) return;
 
-    this.dialogs.open(ModalPayrollPeriodForm, undefined, 'medium').afterClosed()
+    this.dialogs.open(ModalPayrollPeriodForm, undefined, 'small').afterClosed()
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe(created => {
         if (created === true) this.clearFilters();

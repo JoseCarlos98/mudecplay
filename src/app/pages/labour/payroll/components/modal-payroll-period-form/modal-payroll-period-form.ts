@@ -51,7 +51,19 @@ function shiftDays(value: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Calendario de nómina',
+    message: 'La semana salarial comienza el domingo y termina el sábado.',
+    items: [
+      'El corte de horas extra va del jueves anterior al miércoles de la semana.',
+      'La fecha de pago corresponde al sábado.',
+      'No se puede crear otro período para el mismo inicio de semana.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-payroll-period-form',

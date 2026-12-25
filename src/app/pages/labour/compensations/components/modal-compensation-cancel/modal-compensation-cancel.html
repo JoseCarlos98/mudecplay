@@ -1,86 +1,82 @@
-<div class="c-modal compensation-cancel-modal">
+<div class="c-modal c-modal--record-action" [attr.aria-busy]="saving">
   <app-module-header
     title="Cancelar compensación"
     [config]="headerConfig"
     (action)="onHeaderAction($event)">
   </app-module-header>
 
-  <div class="compensation-cancel-modal__body">
-    <section class="compensation-cancel-modal__identity">
-      <mat-icon>volunteer_activism</mat-icon>
-      <div>
-        <span>Compensación #{{ data.compensation.id }}</span>
-        <strong>{{ data.compensation.employee_name || ('Empleado #' + data.compensation.employee_id) }}</strong>
-      </div>
-      <span class="compensation-cancel-modal__status">Pendiente</span>
-    </section>
-
-    <section class="compensation-cancel-modal__summary">
-      <div class="compensation-cancel-modal__summary-card">
-        <mat-icon>payments</mat-icon>
-        <div>
-          <span>Importe registrado</span>
-          <strong>{{ data.compensation.amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la compensación">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <span class="c-modal-record-action__icon">
+            <mat-icon aria-hidden="true">volunteer_activism</mat-icon>
+          </span>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Compensación</span>
+            <div class="c-modal-record-action__tags">
+              <strong>#{{ data.compensation.id }}</strong>
+              <span [ngClass]="data.compensation.status === 'pending' ? 'c-form-status--warning' : data.compensation.status === 'approved' ? 'c-form-status--success' : 'c-form-status--danger'">
+                <span class="c-form-status__tag">{{ data.compensation.status === 'pending' ? 'Pendiente' : data.compensation.status === 'approved' ? 'Aprobada' : 'Cancelada' }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="c-modal-record-action__amount">
+          <span class="c-modal-record-action__label">Importe (MXN)</span>
+          <strong>{{ data.compensation.amount | currency:'MXN':'$':'1.2-2' }}</strong>
         </div>
       </div>
-      <div class="compensation-cancel-modal__summary-card">
-        <mat-icon>event</mat-icon>
-        <div>
-          <span>Fecha de compensación</span>
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-summary__item c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Empleado</span>
+          <strong>{{ data.compensation.employee_name || ('Empleado #' + data.compensation.employee_id) }}</strong>
+        </div>
+        <div class="c-modal-summary__item c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Fecha de compensación</span>
           <strong>{{ data.compensation.effective_date | date:'dd/MM/yyyy' }}</strong>
         </div>
+        <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+          <span class="c-modal-record-action__label">Motivo registrado</span>
+          <strong>{{ data.compensation.reason }}</strong>
+        </div>
       </div>
     </section>
 
-    <section class="compensation-cancel-modal__reason">
-      <span>Motivo original</span>
-      <p>{{ data.compensation.reason }}</p>
-    </section>
-
-    <div class="compensation-cancel-modal__warning" role="note">
-      <mat-icon>warning_amber</mat-icon>
-      <div>
-        <strong>Solo se pueden cancelar compensaciones pendientes.</strong>
-        <p>Se guardarán el motivo, la fecha y el usuario de la cancelación. Una compensación ya aprobada no puede cancelarse por esta acción.</p>
+    <div class="c-modal-help c-modal-help--danger" role="note">
+      <mat-icon class="c-modal-help__icon" aria-hidden="true">error_outline</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>La compensación quedará cancelada y no podrá aprobarse.</strong> Se guardarán el motivo, la fecha y el usuario de la cancelación.
       </div>
     </div>
 
     <form
       id="compensation-cancel-form"
-      class="w-100 c-form compensation-cancel-modal__form"
+      class="c-form c-modal-record-action__form"
       [formGroup]="form"
       (ngSubmit)="save()">
-      <section class="c-form-section">
-        <div class="c-form-section__header">
-          <div>
-            <h3 class="c-form-section__title">Datos de la cancelación</h3>
-            <p class="c-form-section__desc">Indica por qué no debe autorizarse esta compensación.</p>
-          </div>
-        </div>
-        <div class="c-form-grid compensation-cancel-modal__reason-grid">
-          <div class="c-form-grid__field">
-            <app-input-field
-              formControlName="cancellation_reason"
-              label="Motivo de cancelación"
-              type="text">
-            </app-input-field>
-          </div>
-        </div>
-      </section>
+      <app-input-field
+        formControlName="cancellation_reason"
+        label="Motivo de cancelación"
+        type="text"
+        placeholder="Escribe el motivo"
+        [maxLength]="255"
+        errorMessage="Escribe un motivo de 5 a 255 caracteres.">
+      </app-input-field>
     </form>
   </div>
 
-  <div class="compensation-cancel-modal__footer">
-    <app-btns-section
-      type="save"
-      cancelLabel="Volver"
-      saveLabel="Confirmar cancelación"
-      saveVariant="danger"
-      [cancelDisabled]="saving"
-      [saveDisabled]="!canSave"
-      (action)="onFooterAction($event)">
-    </app-btns-section>
-  </div>
+  <app-btns-section
+    type="save"
+    saveMode="submit"
+    form="compensation-cancel-form"
+    cancelLabel="Volver"
+    [saveLabel]="saving ? 'Cancelando…' : 'Cancelar compensación'"
+    saveVariant="danger"
+    [cancelDisabled]="saving"
+    [saveDisabled]="!canSave"
+    (action)="onFooterAction($event)">
+  </app-btns-section>
 
   <app-loading-overlay
     [visible]="saving"

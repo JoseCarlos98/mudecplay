@@ -1,135 +1,118 @@
-<div class="c-modal">
+<div class="c-modal c-modal--entry payroll-authorizer-modal">
   <app-module-header
-    title="Autorizadores"
+    title="Autorizadores de nómina"
     [config]="headerConfig"
     (action)="closeModal()">
   </app-module-header>
 
-  <div class="authorizer-summary">
-    <div class="authorizer-summary__icon">
-      <mat-icon>verified_user</mat-icon>
-    </div>
-
-    <div class="authorizer-summary__content">
-      <h3>Configura quién puede autorizar nóminas</h3>
-
-      <p>
-        Solo los empleados agregados en esta lista aparecerán como
-        <strong>autorizadores</strong>
-        al autorizar una nómina.
-      </p>
-
-      <p>
-        El usuario que registre la autorización se guardará automáticamente como
-        <strong>registrado por</strong>.
-      </p>
-    </div>
-  </div>
-
   <form
     [formGroup]="form"
     (ngSubmit)="saveData()"
-    id="form"
-    class="c-form">
+    id="payroll-authorizer-form"
+    class="c-modal-entry__body"
+    [attr.aria-busy]="loading || saving">
 
-    <div class="c-content-form grid md:grid-cols-1 sm:grid-cols-1">
-      <div>
-        <app-autocomplete
-          formControlName="employee_id"
-          label="Empleado autorizador"
-          placeholder="Buscar empleado"
-          [remote]="true"
-          catalogType="payrollAuthorizerCandidate">
-        </app-autocomplete>
-
-        <small class="field-helper">
-          Busca empleados registrados en Mano de Obra que aún no estén agregados
-          como autorizadores.
-        </small>
-      </div>
-    </div>
-  </form>
-
-  <section class="authorizers-list">
-    <div class="authorizers-list__header">
-      <div>
-        <h4>Autorizadores actuales</h4>
-        <p>
-          {{ authorizers.length }}
-          {{ authorizers.length === 1 ? 'empleado autorizado' : 'empleados autorizados' }}
-        </p>
-      </div>
-
-      @if (loading) {
-        <span class="authorizers-list__loading">Cargando...</span>
-      }
+    <div class="c-modal-entry__row">
+      <app-autocomplete
+        formControlName="employee_id"
+        label="Empleado autorizador"
+        placeholder="Buscar empleado"
+        [remote]="true"
+        [remoteSearch]="searchAuthorizerCandidates"
+        [requireSelection]="true"
+        catalogType="payrollAuthorizerCandidate">
+      </app-autocomplete>
     </div>
 
-    @if (loadFailed) {
-      <div class="authorizers-empty">
-        <mat-icon>error_outline</mat-icon>
-        <strong>No se pudo consultar el catálogo.</strong>
-        <span>Cierra el catálogo y vuelve a abrirlo para actualizar la información.</span>
-      </div>
-    }
+    <div class="c-modal-help c-modal-help--info" role="note">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>Agrega empleados que podrán seleccionarse como autorizadores de Nómina. Esto no asigna permisos de usuario.</span>
+    </div>
 
-    @if (!loading && !loadFailed && authorizers.length === 0) {
-      <div class="authorizers-empty">
-        <mat-icon>person_search</mat-icon>
-        <strong>Sin autorizadores configurados</strong>
-        <span>
-          Agrega empleados autorizados para que puedan seleccionarse al autorizar
-          una nómina.
-        </span>
-      </div>
-    }
+    <section class="authorizers-list">
+      <div class="authorizers-list__header">
+        <div>
+          <h4>Autorizadores actuales</h4>
+          @if (!loading && !loadFailed) {
+            <p>{{ authorizers.length }} {{ authorizers.length === 1 ? 'empleado autorizado' : 'empleados autorizados' }}</p>
+          }
+        </div>
 
-    @if (authorizers.length > 0) {
-      <div class="authorizer-items">
-        @for (row of authorizers; track row.id) {
-          <article class="authorizer-item">
-            <div class="authorizer-item__avatar">
-              <mat-icon>person</mat-icon>
-            </div>
-
-            <div class="authorizer-item__content">
-              <h5>
-                {{ row.employee_name || row.employee?.name || 'Empleado sin nombre' }}
-              </h5>
-
-              <p>
-                @if (row.employee?.employee_area?.name) {
-                  <span>{{ row.employee?.employee_area?.name }}</span>
-                }
-
-                @if (row.employee?.position) {
-                  <span>{{ row.employee?.position }}</span>
-                }
-
-                @if (!row.employee?.employee_area?.name && !row.employee?.position) {
-                  <span>Sin área o puesto registrado</span>
-                }
-              </p>
-            </div>
-
-            <button
-              type="button"
-              mat-icon-button
-              class="authorizer-item__remove"
-              [disabled]="saving || loading || loadFailed"
-              (click)="deactivateAuthorizer(row)"
-              aria-label="Quitar autorizador">
-              <mat-icon>person_remove</mat-icon>
-            </button>
-          </article>
+        @if (loading) {
+          <span class="authorizers-list__loading">Cargando...</span>
         }
       </div>
-    }
-  </section>
+
+      @if (loadFailed) {
+        <div class="authorizers-empty">
+          <mat-icon>error_outline</mat-icon>
+          <strong>No se pudo consultar el catálogo.</strong>
+          <button type="button" class="btn-outline" [disabled]="loading || saving" (click)="loadAuthorizers()">Reintentar</button>
+        </div>
+      }
+
+      @if (!loading && !loadFailed && authorizers.length === 0) {
+        <div class="authorizers-empty">
+          <mat-icon>person_search</mat-icon>
+          <strong>Sin autorizadores configurados</strong>
+          <span>
+            Agrega empleados autorizados para que puedan seleccionarse al autorizar
+            una nómina.
+          </span>
+        </div>
+      }
+
+      @if (!loadFailed && authorizers.length > 0) {
+        <div class="authorizer-items">
+          @for (row of authorizers; track row.id) {
+            <article class="authorizer-item">
+              <div class="authorizer-item__avatar">
+                <mat-icon>person</mat-icon>
+              </div>
+
+              <div class="authorizer-item__content">
+                <h5>
+                  {{ row.employee_name || row.employee?.name || 'Empleado sin nombre' }}
+                </h5>
+
+                <p>
+                  @if (row.employee?.employee_area?.name) {
+                    <span>{{ row.employee?.employee_area?.name }}</span>
+                  }
+
+                  @if (row.employee?.position) {
+                    <span>{{ row.employee?.position }}</span>
+                  }
+
+                  @if (!row.employee?.employee_area?.name && !row.employee?.position) {
+                    <span>Sin área o puesto registrado</span>
+                  }
+                </p>
+              </div>
+
+              <button
+                type="button"
+                mat-icon-button
+                class="authorizer-item__remove"
+                [disabled]="saving || loading || loadFailed"
+                (click)="deactivateAuthorizer(row)"
+                matTooltip="Quitar del catálogo"
+                [attr.aria-label]="'Quitar autorizador: ' + (row.employee_name || row.employee?.name || 'Empleado')">
+                <mat-icon aria-hidden="true">person_remove</mat-icon>
+              </button>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  </form>
 
   <app-btns-section
     type="save"
-    form="form"
+    saveMode="submit"
+    form="payroll-authorizer-form"
+    cancelLabel="Cerrar"
+    [saveLabel]="saving ? 'Procesando…' : 'Agregar autorizador'"
     (action)="onBtnsSectionAction($event)"
     [saveDisabled]="form.invalid || saving || loading || loadFailed"
     [cancelDisabled]="saving">
