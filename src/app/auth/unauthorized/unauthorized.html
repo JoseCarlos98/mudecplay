@@ -12,15 +12,22 @@
     </p>
 
     <div class="unauth-actions">
-      <a class="btn btn-outline" routerLink="/gastos">
-        <mat-icon>arrow_back</mat-icon>
-        Volver
-      </a>
+      @if (homeRoute(); as home) {
+        <a class="btn btn-outline" [routerLink]="home">
+          <mat-icon>arrow_back</mat-icon>
+          Volver
+        </a>
 
-      <a class="btn btn-primary" routerLink="/">
-        <mat-icon>home</mat-icon>
-        Ir al inicio
-      </a>
+        <a class="btn btn-primary" [routerLink]="home">
+          <mat-icon>home</mat-icon>
+          Ir al inicio
+        </a>
+      } @else {
+        <button type="button" class="btn btn-primary" (click)="logout()">
+          <mat-icon>logout</mat-icon>
+          Cerrar sesión
+        </button>
+      }
     </div>
 
     <div class="unauth-tip">

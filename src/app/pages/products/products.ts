@@ -68,6 +68,15 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Catálogo de productos utilizado en los gastos.',
+    items: [
+      'La clave SAT identifica el producto o servicio fiscalmente; el SKU es su identificador interno.',
+      'No se puede eliminar un producto asociado a uno o más gastos.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
 };
 

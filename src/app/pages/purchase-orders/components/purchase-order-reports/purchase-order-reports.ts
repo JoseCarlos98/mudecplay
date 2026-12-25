@@ -66,7 +66,17 @@ import * as entity from '../../interfaces/purchase-orders.interfaces';
 // =========================================================
 
 const HEADER_CONFIG:
-  ModuleHeaderConfig = {};
+  ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta el corte operativo y los pendientes del flujo de órdenes de compra.',
+    items: [
+      'El corte operativo resume el estado actual; el detalle muestra los registros de cada categoría.',
+      'Consulta pendientes de autorización, fotos, XML, gastos y pagos, así como los comprobantes aún sin relacionar.',
+    ],
+    kind: 'info',
+  },
+};
 
 
 // =========================================================

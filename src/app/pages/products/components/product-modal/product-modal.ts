@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -47,6 +48,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './product-modal.scss',
 })
 export class ProductModal implements OnInit {
+  readonly saving = signal(false);
+
   private readonly productsService = inject(ProductsService);
   readonly data = inject<ProductResponseDto | null>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<ProductModal>);
@@ -77,6 +80,7 @@ export class ProductModal implements OnInit {
   }
 
   saveData(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -88,7 +92,8 @@ export class ProductModal implements OnInit {
       no_identificacion: this.form.value.no_identificacion?.trim() || null,
     };
 
-    this.productsService.create(formData).subscribe({
+    this.saving.set(true);
+    this.productsService.create(formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },
@@ -97,6 +102,7 @@ export class ProductModal implements OnInit {
   }
 
   updateData(): void {
+    if (this.saving()) return;
     if (this.form.invalid || !this.data?.id) {
       this.form.markAllAsTouched();
       return;
@@ -108,7 +114,8 @@ export class ProductModal implements OnInit {
       no_identificacion: this.form.value.no_identificacion?.trim() || null,
     };
 
-    this.productsService.update(this.data.id, formData).subscribe({
+    this.saving.set(true);
+    this.productsService.update(this.data.id, formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },

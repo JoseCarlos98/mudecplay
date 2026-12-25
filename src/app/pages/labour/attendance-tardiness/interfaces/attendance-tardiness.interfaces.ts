@@ -1,4 +1,5 @@
-import type { PaginatedResponse } from '../../../../shared/interfaces/general-interfaces';
+import type { Catalog, PaginatedResponse } from '../../../../shared/interfaces/general-interfaces';
+import type { DateRangeValue } from '../../../../shared/ui/input-date/input-date';
 
 export type ArrivalGroup = 'pending' | 'confirmed';
 export type ArrivalCounts = Record<ArrivalGroup, number>;
@@ -50,13 +51,11 @@ export interface AttendanceTardinessRow {
 
 export interface AttendanceTardinessUiFilters {
 
-  workDate: string | null;
+  dateRange: DateRangeValue;
 
-  employeeName: string;
+  employees: Catalog[];
 
-  employeeId?: number | null;
-
-  employeeAreaId: number | null;
+  areas: number[];
 
   status: AttendanceArrivalStatus | null;
 
@@ -76,13 +75,17 @@ export interface AttendanceTardinessFilters {
 
   limit: number;
 
-  work_date: string | null;
+  // Los filtros simples se conservan para compatibilidad con el contrato anterior.
+  work_date?: string | null;
+  work_date_from?: string | null;
+  work_date_to?: string | null;
 
-  employee_name: string | null;
-
+  employee_name?: string | null;
   employee_id?: number | null;
+  employee_ids?: number[];
 
-  employee_area_id: number | null;
+  employee_area_id?: number | null;
+  employee_area_ids?: number[];
 
   status: EmployeeAttendanceStatus | null;
 

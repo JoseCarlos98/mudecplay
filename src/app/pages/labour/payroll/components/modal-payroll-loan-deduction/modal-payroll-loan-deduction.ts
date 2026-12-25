@@ -28,7 +28,19 @@ import {
 } from '../../interfaces/payroll-interfaces';
 import { PayrollService } from '../../services/payroll.service';
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Descuento previsto de préstamo',
+    message: 'Configura una reserva para este borrador, no un abono real.',
+    items: [
+      'El máximo disponible considera las reservas de otras nóminas y permite ajustar la propuesta actual.',
+      'Captura cero para retirar una propuesta existente.',
+      'El saldo real se actualiza al autorizar y cerrar la nómina.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-payroll-loan-deduction',
@@ -73,6 +85,8 @@ export class ModalPayrollLoanDeduction {
   loadingLoans = false;
   saving = false;
   noDraft = false;
+  draftLoadFailed = false;
+  loanLoadFailed = false;
   runId: string | null = null;
   preview: PayrollRunPreview | null = null;
   employeeCatalog: Catalog[] = [];
@@ -98,6 +112,7 @@ export class ModalPayrollLoanDeduction {
     if (this.loading || !this.preview || this.noDraft) return null;
     if (!this.employee) return 'Primero selecciona un trabajador.';
     if (this.loadingLoans) return 'Consultando préstamos activos...';
+    if (this.loanLoadFailed) return 'No fue posible consultar los préstamos. Vuelve a seleccionar el trabajador.';
     if (!this.loans.length) return 'El trabajador no tiene préstamos activos con saldo pendiente.';
     return null;
   }
@@ -113,22 +128,35 @@ export class ModalPayrollLoanDeduction {
     return Number(item?.amount ?? 0);
   }
 
-  get canSave(): boolean {
-    const loan = this.selectedLoan;
-    const employee = this.employee;
-    const value = this.form.controls.amount.value;
-    if (
-      this.loading || this.loadingLoans || this.saving ||
-      !this.runId || !this.selectedEmployee || !loan || !employee || this.form.invalid ||
-      value === null || value === undefined
-    ) return false;
+  // Misma precisión en centavos que el desglose de préstamos del detalle.
+  private parseLoanCents(value: unknown): number | null {
+    const match = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(String(value ?? '').trim());
+    if (!match) return null;
+    const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+    return Number.isSafeInteger(cents) && cents <= 999_999_999_999 ? cents : null;
+  }
 
-    const amount = Number(value);
-    const limit = Number(loan.remaining_balance);
-    const precise = Math.abs(Math.round(amount * 100) - amount * 100) < 1e-7;
-    return Number.isFinite(amount) && amount >= 0 &&
-      Number.isFinite(limit) && amount <= limit && precise &&
-      (amount > 0 || this.currentPlan > 0);
+  get amountIssue(): string | null {
+    const loan = this.selectedLoan;
+    const value = this.form.controls.amount.value;
+    if (!loan) return null;
+    const limit = this.parseLoanCents(loan.max_deduction);
+    if (limit === null) return 'No se pudo validar el máximo disponible.';
+    if (value === null || value === undefined || String(value).trim() === '') return null;
+    const amount = this.parseLoanCents(value);
+    if (amount === null) return 'Ingresa un importe válido con hasta dos decimales.';
+    if (amount > limit) return 'El importe supera el máximo disponible de ' + this.mx(limit / 100) + '.';
+    if (amount === 0 && this.currentPlan <= 0) return 'No hay una propuesta existente para retirar.';
+    return null;
+  }
+
+  get canSave(): boolean {
+    const value = this.form.controls.amount.value;
+    return !this.loading && !this.loadingLoans && !this.saving &&
+      !this.draftLoadFailed && !this.loanLoadFailed && this.period.status === 'open' &&
+      this.preview?.run.status === 'draft' && !!this.runId && !!this.selectedEmployee &&
+      !!this.selectedLoan && !!this.employee && this.form.valid &&
+      value !== null && value !== undefined && String(value).trim() !== '' && !this.amountIssue;
   }
 
   constructor() {
@@ -152,6 +180,7 @@ export class ModalPayrollLoanDeduction {
 
   private loadDraft(): void {
     this.loading = true;
+    this.draftLoadFailed = false;
     this.service.getPeriodRuns(String(this.period.id))
       .pipe(
         take(1),
@@ -176,6 +205,9 @@ export class ModalPayrollLoanDeduction {
           if (this.noDraft) this.runId = null;
         },
         error: error => {
+          this.draftLoadFailed = true;
+          this.preview = null;
+          this.runId = null;
           console.error('No fue posible consultar el borrador de nómina:', error);
           // El interceptor global gestiona la notificación.
         },
@@ -193,13 +225,14 @@ export class ModalPayrollLoanDeduction {
   private clearLoanSelection(): void {
     this.loansSubscription?.unsubscribe();
     this.loadingLoans = false;
+    this.loanLoadFailed = false;
     this.loans = [];
     this.loanOptions = [];
     const loanControl = this.form.controls.loan_id;
     loanControl.reset({ value: '', disabled: true }, { emitEvent: false });
     loanControl.markAsPristine();
     loanControl.markAsUntouched();
-    this.form.controls.amount.setValue(null, { emitEvent: false });
+    this.form.controls.amount.reset(null, { emitEvent: false });
   }
 
   private onEmployeeChanged(id: number): void {
@@ -222,7 +255,7 @@ export class ModalPayrollLoanDeduction {
           this.loans = loans;
           this.loanOptions = loans.map(loan => ({
             id: String(loan.id),
-            name: `Préstamo #${loan.id} · saldo ${this.mx(loan.remaining_balance)}`,
+            name: `Préstamo #${loan.id} · disp. ${this.mx(loan.max_deduction)}`,
           }));
           // Solo se habilita si el trabajador realmente tiene préstamos disponibles.
           if (loans.length) {
@@ -233,6 +266,7 @@ export class ModalPayrollLoanDeduction {
           }
         },
         error: error => {
+          this.loanLoadFailed = true;
           console.error('No fue posible consultar los préstamos activos del empleado:', error);
           // El interceptor global gestiona la notificación.
         },
@@ -241,7 +275,7 @@ export class ModalPayrollLoanDeduction {
 
   private onLoanChanged(): void {
     const value = this.currentPlan;
-    this.form.controls.amount.setValue(value > 0 ? value : null, { emitEvent: false });
+    this.form.controls.amount.reset(value > 0 ? value : null, { emitEvent: false });
   }
 
   private mx(value: string | number): string {

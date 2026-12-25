@@ -36,7 +36,18 @@ const validCancellationReason: ValidatorFn = (
   return reason.length >= 5 && reason.length <= 255 ? null : { cancellationReason: true };
 };
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Cancelación de compensaciones',
+    message: 'Solo se pueden cancelar compensaciones pendientes.',
+    items: [
+      'El motivo debe contener entre 5 y 255 caracteres útiles.',
+      'Una compensación aprobada requiere un ajuste auditado en Nómina.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-compensation-cancel',

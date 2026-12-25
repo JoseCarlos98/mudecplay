@@ -74,6 +74,16 @@ const DISPLAYED_COLUMNS: string[] = [
 const READ_ONLY_COLUMNS: string[] = COLUMNS_CONFIG.map((c) => c.key);
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Administra los usuarios y sus roles de acceso.',
+    items: [
+      'Los roles determinan los módulos y acciones disponibles para cada usuario.',
+      'El correo identifica la cuenta y no puede duplicarse.',
+      'No puedes eliminar tu propio usuario.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
   newRoles: ['USUARIOS_EDITOR'],
 };

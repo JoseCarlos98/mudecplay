@@ -1,326 +1,93 @@
-<div class="overtime-page">
-
-  <!-- ENCABEZADO Y FILTROS -->
-
-  <section class="card-content shadow-md overtime-filter-card">
-
-    <app-module-header
-
-      [title]="currentTitle()"
-
-      [config]="headerConfig"
-
+<div class="c-table-page c-table-page--min-height c-table-page--summary">
+  <section class="card-content shadow-md">
+    <app-module-header [title]="currentTitle()" [config]="headerConfig"
       (action)="onHeaderAction($event)">
-
     </app-module-header>
 
-    <form [formGroup]="formFilters">
-
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 overtime-filters">
-
-        <app-input-date
-
-          formControlName="workDate"
-
-          label="Fecha"
-
-          mode="single"
-
-          [showClear]="false">
-
+    <form [formGroup]="formFilters" class="overtime-filter-form">
+      <div class="c-filters overtime-filters">
+        <app-input-date formControlName="workDate" label="Fecha de trabajo" mode="range"
+          [showClear]="true" errorMessage="La fecha final debe ser igual o posterior a la inicial.">
         </app-input-date>
 
-        <app-autocomplete-multiple
-          formControlName="employee"
-          label="Empleado"
-          placeholder="Buscar empleados"
-          searchPlaceholder="Escribe un nombre"
-          [remote]="true"
-          [requireSearch]="true"
-          catalogType="employee"
-          valueMode="objects">
+        <app-autocomplete-multiple formControlName="employee" label="Empleados"
+          placeholder="Todos" searchPlaceholder="Buscar empleados" [remote]="true"
+          [requireSearch]="true" catalogType="employee" valueMode="objects">
         </app-autocomplete-multiple>
 
-        <app-input-select
-
-          formControlName="area"
-
-          label="Área"
-
-          [options]="areaOptions">
-
-        </app-input-select>
-
-        <app-autocomplete-multiple
-          formControlName="project"
-          label="Proyecto"
-          placeholder="Buscar proyectos"
-          searchPlaceholder="Escribe un proyecto"
-          [remote]="true"
-          [requireSearch]="true"
-          catalogType="project"
-          valueMode="objects">
+        <app-autocomplete-multiple formControlName="area" label="Áreas"
+          placeholder="Todas" searchPlaceholder="Buscar área" [data]="areaOptions" valueMode="ids">
         </app-autocomplete-multiple>
 
-        <app-input-select
+        <app-autocomplete-multiple formControlName="project" label="Proyectos"
+          placeholder="Todos" searchPlaceholder="Buscar proyectos" [remote]="true"
+          [requireSearch]="true" catalogType="project" valueMode="objects">
+        </app-autocomplete-multiple>
 
-          formControlName="status"
-
-          label="Estatus"
-
-          [options]="statusOptions">
-
+        <app-input-select formControlName="status" label="Estatus" [options]="statusOptions">
         </app-input-select>
 
-        <app-btns-section
-
-          type="search"
-
-          [hasActiveFilters]="hasActiveFilters"
-
+        <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters"
+          [searchDisabled]="loadingTable() || savingAction() || formFilters.invalid"
           (action)="onBtnsSectionAction($event)">
-
         </app-btns-section>
-
       </div>
-
     </form>
-
   </section>
 
-  <!-- TARJETAS DE INDICADORES -->
-
-  <section class="overtime-summary-grid">
-
-    <!-- PENDIENTES -->
-
-    <div class="overtime-summary-card overtime-summary-card--warning">
-
-      <div class="overtime-summary-card__icon">
-
-        <mat-icon>schedule</mat-icon>
-
+  <section class="c-summary-grid" aria-label="Resumen de los registros filtrados"
+    [attr.aria-busy]="loadingTable()">
+    <div class="c-summary-card c-summary-card--warning">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">schedule</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Pendientes</span>
+        <strong class="c-summary-card__value">{{ pendingCount() }}</strong>
       </div>
-
-      <div class="overtime-summary-card__content">
-
-        <span class="overtime-summary-card__label">
-
-          Pendientes
-
-        </span>
-
-        <strong class="overtime-summary-card__value">
-
-          {{ pendingCount() }}
-
-        </strong>
-
-      </div>
-
     </div>
-
-    <!-- AUTORIZADOS -->
-
-    <div class="overtime-summary-card overtime-summary-card--success">
-
-      <div class="overtime-summary-card__icon">
-
-        <mat-icon>verified</mat-icon>
-
+    <div class="c-summary-card c-summary-card--success">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">verified</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">{{ activeTab() === 'overtime' ? 'Autorizadas' : 'Autorizados' }}</span>
+        <strong class="c-summary-card__value">{{ authorizedCount() }}</strong>
       </div>
-
-      <div class="overtime-summary-card__content">
-
-        <span class="overtime-summary-card__label">
-
-          {{ activeTab() === 'overtime' ? 'Autorizadas' : 'Autorizados' }}
-
-        </span>
-
-        <strong class="overtime-summary-card__value">
-
-          {{ authorizedCount() }}
-
-        </strong>
-
-      </div>
-
     </div>
-
-    <!-- HORAS / DOMINGOS -->
-
-    <div class="overtime-summary-card overtime-summary-card--info">
-
-      <div class="overtime-summary-card__icon">
-
-        <mat-icon>timer</mat-icon>
-
+    <div class="c-summary-card c-summary-card--info">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">{{ activeTab() === 'overtime' ? 'timer' : 'calendar_month' }}</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">{{ activeTab() === 'overtime' ? 'Horas registradas' : 'Domingos registrados' }} <small>Sin cancelados</small></span>
+        <strong class="c-summary-card__value">{{ totalRegisteredLabel() }}</strong>
       </div>
-
-      <div class="overtime-summary-card__content">
-
-        <span class="overtime-summary-card__label">
-
-          {{ activeTab() === 'overtime' ? 'Horas registradas (no canceladas)' : 'Domingos registrados (no cancelados)' }}
-
-        </span>
-
-        <strong class="overtime-summary-card__value">
-
-          {{ totalRegisteredLabel() }}
-
-        </strong>
-
-      </div>
-
     </div>
-
-    <!-- IMPORTE -->
-
-    <div class="overtime-summary-card overtime-summary-card--purple">
-
-      <div class="overtime-summary-card__icon">
-
-        <mat-icon>payments</mat-icon>
-
+    <div class="c-summary-card c-summary-card--purple">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">payments</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Importe registrado <small>Sin cancelados</small></span>
+        <strong class="c-summary-card__value">{{ totalAmount() | currency:'$':'symbol':'1.2-2' }}</strong>
       </div>
-
-      <div class="overtime-summary-card__content">
-
-        <span class="overtime-summary-card__label">
-
-          Importe registrado (no cancelado)
-
-        </span>
-
-        <strong class="overtime-summary-card__value">
-
-          {{ totalAmount() | currency:'$ ':'symbol':'1.2-2' }}
-
-        </strong>
-
-      </div>
-
     </div>
-
   </section>
 
-  <!-- PANEL DE REGISTROS -->
+  <section class="c-module-table c-module-table--tabs">
+    <app-page-tabs variant="inline" ariaLabel="Tipo de registro"
+      [tabs]="tabs" [activeTab]="activeTab()"
+      [attr.inert]="loadingTable() || savingAction() ? '' : null"
+      (activeTabChange)="onTabChange($event)">
+    </app-page-tabs>
 
-  <section class="card-content overtime-board-card">
+    <app-data-table [data]="overtimeTableData.data" [columnsConfig]="columnsConfig"
+      [displayedColumns]="displayedColumns" [extraActions]="extraActions" [sorts]="sorts"
+      [actionPermissions]="tableActionPermissions"
+      (sortChange)="onSortChange($event)" (action)="onTableAction($event)">
+    </app-data-table>
 
-    <!-- PESTAÑAS -->
-
-    <div
-
-      class="c-pill-tabs overtime-tabs"
-
-      role="tablist"
-
-      aria-label="Tipo de registro">
-
-      <button
-
-        type="button"
-
-        role="tab"
-
-        class="c-pill-tab-btn"
-
-        [class.c-pill-tab-btn--active]="activeTab() === 'overtime'"
-
-        [attr.aria-selected]="activeTab() === 'overtime'"
-
-        (click)="setActiveTab('overtime')">
-
-        Horas extra
-
-      </button>
-
-      <button
-
-        type="button"
-
-        role="tab"
-
-        class="c-pill-tab-btn"
-
-        [class.c-pill-tab-btn--active]="activeTab() === 'sunday'"
-
-        [attr.aria-selected]="activeTab() === 'sunday'"
-
-        (click)="setActiveTab('sunday')">
-
-        Domingo trabajado
-
-      </button>
-
-    </div>
-
-    <!-- TABLA Y PAGINADOR -->
-
-    <div class="overtime-table-layout">
-
-      @if (overtimeTableData?.data) {
-
-        <div class="overtime-table-scroll">
-
-          <div class="c-module-table overtime-table-content">
-
-            <app-data-table
-
-              [data]="overtimeTableData.data"
-
-              [columnsConfig]="columnsConfig"
-
-              [displayedColumns]="displayedColumns"
-
-              [extraActions]="extraActions"
-              [sorts]="sorts"
-
-              [actionPermissions]="tableActionPermissions"
-
-              (sortChange)="onSortChange($event)"
-              (action)="onTableAction($event)">
-
-            </app-data-table>
-
-          </div>
-
-        </div>
-
-        <!-- PAGINADOR FUERA DEL CONTENEDOR DE TABLA -->
-
-        <div class="overtime-paginator-bar">
-
-          <mat-paginator
-
-            [length]="overtimeTableData.meta.total"
-
-            [pageSize]="filters.limit"
-
-            [pageIndex]="filters.page - 1"
-
-            [pageSizeOptions]="[5, 10, 25, 50]"
-
-            (page)="onPageChange($event)"
-
-            showFirstLastButtons>
-
-          </mat-paginator>
-
-        </div>
-
-      }
-
-    </div>
-
+    <mat-paginator [length]="overtimeTableData.meta.total" [pageSize]="filters.limit"
+      [pageIndex]="filters.page - 1" [pageSizeOptions]="[5, 10, 25, 50]"
+      (page)="onPageChange($event)" showFirstLastButtons>
+    </mat-paginator>
   </section>
+</div>
 
-  <!-- LOADING ORIGINAL -->
-
-  <app-loading-overlay
+<app-loading-overlay
 
     [visible]="loadingTable()"
 
@@ -333,5 +100,3 @@
       : 'Cargando domingos trabajados...'">
 
   </app-loading-overlay>
-
-</div>

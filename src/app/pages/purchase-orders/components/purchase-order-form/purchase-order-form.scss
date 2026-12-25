@@ -1,3 +1,97 @@
-.purchase-order-form-alert {
-  margin-top: 16px;
+/* Solo acomodo de este formulario; los controles, alertas y botones son globales. */
+.purchase-order-form__section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0 16px;
+  container-type: inline-size;
+}
+
+.purchase-order-form__grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+}
+
+.purchase-order-form__concept {
+  grid-column: span 3;
+}
+
+.purchase-order-form__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+}
+
+.purchase-order-form__option,
+.purchase-order-form__option .c-form-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.purchase-order-form__option {
+  max-width: 100%;
+}
+
+.purchase-order-form__option .c-form-check input {
+  flex-shrink: 0;
+}
+
+.purchase-order-form__option app-action-popover {
+  flex: 0 0 auto;
+}
+
+.purchase-order-form__footer {
+  border-top: 1px solid #e5e7eb;
+  padding: 12px 15px 0;
+}
+
+.purchase-order-form__captured {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--color-secundary);
+  overflow-wrap: anywhere;
+}
+
+/* El ancho real disponible (incluyendo el menú lateral) decide la distribución. */
+@container (max-width: 860px) {
+  .purchase-order-form__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .purchase-order-form__concept {
+    grid-column: span 1;
+  }
+}
+
+@container (max-width: 520px) {
+  .purchase-order-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* No crear una zona de scroll interna para el formulario compacto en móvil. */
+@media screen and (max-width: 640px) {
+  .purchase-order-form {
+    height: auto;
+    overflow: visible;
+  }
+
+  .purchase-order-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .purchase-order-form__concept {
+    grid-column: span 1;
+  }
+
+  .purchase-order-form__footer {
+    padding-inline: 0;
+  }
 }

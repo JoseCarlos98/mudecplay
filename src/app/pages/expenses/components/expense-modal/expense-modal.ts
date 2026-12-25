@@ -13,7 +13,19 @@ import { ExpenseItem } from '../../interfaces/expense-interfaces';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
+  help: {
+    title: '¿Qué puedo consultar aquí?',
+    message: 'Consulta los conceptos del gasto y sus importes.',
+    items: [
+      'La tabla muestra los productos o conceptos, su proyecto, los pagos y el saldo.',
+      'Si hay material de almacén, verás cuánto se ha asignado y cuánto está pendiente.',
+      'Los impuestos locales, cuando existan, ya están incluidos en el total del gasto.',
+    ],
+    kind: 'info',
+  },
 };
+
+type ExpenseTypeLabel = 'Manual' | 'XML' | 'Mano de obra';
 
 type ExpenseModalMode = 'labor' | 'warehouse' | 'direct' | 'mixed';
 
@@ -47,7 +59,13 @@ type ExpenseModalData =
   | ExpenseItemWithWarehouseSummary[]
   | {
       id?: number;
+      internal_folio?: string | null;
       origin_type?: string | null;
+      cfdi_uuid?: string | null;
+      cfdi_uuid_name?: string | null;
+      expense_type_display?: ExpenseTypeLabel;
+      total_amount?: number | null;
+      remaining_amount?: number | null;
       provider_display_name?: string | null;
       items?: ExpenseItemWithWarehouseSummary[];
     };
@@ -302,11 +320,16 @@ export class ExpenseModal implements OnInit {
   mode: ExpenseModalMode = 'direct';
   expenseOriginType: string | null = null;
   providerDisplayName: string | null = null;
+  expenseFolio: string | null = null;
+  expenseTypeLabel: ExpenseTypeLabel | null = null;
+  private reportedTotalAmount: number | null = null;
+  private reportedRemainingAmount: number | null = null;
 
   columnsConfig: ColumnsConfig[] = [];
   displayedColumns: string[] = [];
 
   items: ExpenseItemTableRow[] = [];
+  paginatedItems: ExpenseItemTableRow[] = [];
 
   pageIndex: number = 0;
   pageSize: number = 5;
@@ -317,8 +340,14 @@ export class ExpenseModal implements OnInit {
 
     this.expenseOriginType = normalized.originType;
     this.providerDisplayName = normalized.providerDisplayName;
+    this.expenseFolio = normalized.folio;
+    this.reportedTotalAmount = normalized.totalAmount;
+    this.reportedRemainingAmount = normalized.remainingAmount;
 
     this.mode = this.resolveMode(normalized.items);
+    // Conserva la identificación de gastos laborales históricos sin metadatos.
+    this.expenseTypeLabel =
+      normalized.expenseType ?? (this.isLaborMode ? 'Mano de obra' : null);
     this.columnsConfig = this.resolveColumnsConfig(this.mode);
 
     this.displayedColumns = this.columnsConfig.map(
@@ -328,25 +357,60 @@ export class ExpenseModal implements OnInit {
     this.items = normalized.items.map(
       (item) => this.mapItemToTableRow(item),
     );
+    this.updatePaginatedItems();
   }
 
-  get paginatedItems(): ExpenseItemTableRow[] {
+  private updatePaginatedItems(): void {
     const start = this.pageIndex * this.pageSize;
     const end = start + this.pageSize;
 
-    return this.items.slice(start, end);
+    this.paginatedItems = this.items.slice(start, end);
   }
 
   onPageChange(event: PageEvent): void {
+    if (this.pageIndex === event.pageIndex && this.pageSize === event.pageSize) {
+      return;
+    }
+
     this.pageIndex = event.pageIndex;
     this.pageSize = event.pageSize;
+    this.updatePaginatedItems();
   }
 
+  /** El listado y el detalle muestran el mismo total informado por la API.
+   *  Mantiene el cálculo original para llamadas que solo entregan conceptos. */
   get totalAmount(): number {
+    if (this.reportedTotalAmount !== null) return this.reportedTotalAmount;
+
     return this.items.reduce(
       (sum, item) => sum + Number(item.amount ?? 0),
       0,
     );
+  }
+
+  /** Pagos efectivos por concepto, ya resueltos por el backend. */
+  get totalPaidAmount(): number {
+    return this.items.reduce(
+      (sum, item) => sum + Number(item.payment_amount ?? 0),
+      0,
+    );
+  }
+
+  /** Respeta el saldo del gasto de la API; solo calcula para el formato anterior. */
+  get totalRemainingAmount(): number {
+    if (this.reportedRemainingAmount !== null) return this.reportedRemainingAmount;
+
+    return this.items.reduce(
+      (sum, item) => sum + Number(
+        item.remaining_amount ?? Math.max(0, Number(item.amount ?? 0) - Number(item.payment_amount ?? 0)),
+      ),
+      0,
+    );
+  }
+
+  /** Mantiene el selector disponible si hay más de una página al tamaño mínimo. */
+  get hasPagination(): boolean {
+    return this.items.length > (this.pageSizeOptions[0] ?? 5);
   }
 
   // =====================================================
@@ -424,21 +488,48 @@ export class ExpenseModal implements OnInit {
   ): {
     originType: string | null;
     providerDisplayName: string | null;
+    folio: string | null;
+    expenseType: ExpenseTypeLabel | null;
+    totalAmount: number | null;
+    remainingAmount: number | null;
     items: ExpenseItemWithWarehouseSummary[];
   } {
     if (Array.isArray(data)) {
       return {
         originType: null,
         providerDisplayName: null,
+        folio: null,
+        expenseType: null,
+        totalAmount: null,
+        remainingAmount: null,
         items: data,
       };
+    }
+
+    let expenseType: ExpenseTypeLabel | null = data?.expense_type_display ?? null;
+    if (data?.origin_type === 'labor_auto') {
+      expenseType = 'Mano de obra';
+    } else if (!expenseType && (data?.cfdi_uuid || data?.cfdi_uuid_name === 'XML')) {
+      expenseType = 'XML';
+    } else if (!expenseType && (data?.cfdi_uuid === null || data?.cfdi_uuid_name === 'Manual')) {
+      expenseType = 'Manual';
     }
 
     return {
       originType: data?.origin_type ?? null,
       providerDisplayName: data?.provider_display_name ?? null,
+      folio: data?.internal_folio?.trim() || null,
+      expenseType,
+      totalAmount: this.parseReportedAmount(data?.total_amount),
+      remainingAmount: this.parseReportedAmount(data?.remaining_amount),
       items: data?.items ?? [],
     };
+  }
+
+  private parseReportedAmount(value: number | null | undefined): number | null {
+    if (value == null) return null;
+    const amount = Number(value);
+    return Number.isFinite(amount) ? amount : null;
   }
 
   private resolveMode(

@@ -1,95 +1,70 @@
-<div class="c-modal payroll-calculate-modal">
-  <app-module-header
-    title="Calcular nómina"
-    [config]="headerConfig"
-    (action)="onHeaderAction($event)">
-  </app-module-header>
+<div class="c-modal c-modal--record-action payroll-calculate-modal" [attr.aria-busy]="saving">
+  <app-module-header title="Calcular nómina" [config]="headerConfig" (action)="onHeaderAction($event)"></app-module-header>
 
-  <div class="payroll-calculate-modal__body">
-    <section class="payroll-calculate-modal__identity">
-      <mat-icon>calculate</mat-icon>
-      <div>
-        <span>Período #{{ period.id }}</span>
-        <strong>Semana {{ period.week_start | date:'dd/MM/yyyy' }} – {{ period.week_end | date:'dd/MM/yyyy' }}</strong>
-      </div>
-      <span class="payroll-calculate-modal__status">Abierto</span>
-    </section>
-
-    <section class="payroll-calculate-modal__summary">
-      <div class="payroll-calculate-modal__summary-card">
-        <mat-icon>event</mat-icon>
-        <div>
-          <span>Corte de horas extras</span>
-          <strong>{{ period.overtime_start | date:'dd/MM/yyyy' }} – {{ period.overtime_end | date:'dd/MM/yyyy' }}</strong>
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record" aria-label="Datos del período">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <span class="c-modal-record-action__icon"><mat-icon aria-hidden="true">calculate</mat-icon></span>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Período #{{ period.id }} · Semana salarial</span>
+            <div class="c-modal-record-action__tags">
+              <strong>{{ period.week_start | date:'dd/MM/yyyy' }} – {{ period.week_end | date:'dd/MM/yyyy' }}</strong>
+              <span [ngClass]="period.status === 'open' ? 'c-form-status--info' : 'c-form-status--success'">
+                <span class="c-form-status__tag">{{ period.status === 'open' ? 'Abierto' : 'Cerrado' }}</span>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="payroll-calculate-modal__summary-card">
-        <mat-icon>payments</mat-icon>
-        <div>
-          <span>Fecha de pago programada</span>
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-summary__item c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Corte de horas extra</span>
+          <strong>{{ period.overtime_start | date:'dd/MM/yyyy' }} – {{ period.overtime_end | date:'dd/MM/yyyy' }}</strong>
+        </div>
+        <div class="c-modal-summary__item c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Fecha de pago programada</span>
           <strong>{{ period.pay_date | date:'dd/MM/yyyy' }}</strong>
         </div>
       </div>
     </section>
 
-    <div class="payroll-calculate-modal__notice" role="note">
-      <mat-icon>info</mat-icon>
-      <div>
-        <strong>Este cálculo crea o actualiza un borrador; no es un pago.</strong>
-        <p>Antes de calcular, revisa las asistencias, faltas, retardos, horas extra,
-          domingos trabajados y compensaciones autorizadas. Si ya existe un borrador,
-          el sistema puede recalcularlo.</p>
+    <div class="c-modal-help c-modal-help--info" role="note">
+      <mat-icon class="c-modal-help__icon" aria-hidden="true">info</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>Este cálculo crea o actualiza un borrador.</strong> No autoriza, cierra, realiza pagos ni abonos a préstamos. Verifica los registros de asistencia, extras y compensaciones autorizadas.
       </div>
     </div>
 
-    @if (futureWeek) {
-      <div class="payroll-calculate-modal__warning" role="note">
-        <mat-icon>warning_amber</mat-icon>
-        <div>
-          <strong>La semana salarial todavía no termina.</strong>
-          <p>Finaliza el {{ period.week_end | date:'dd/MM/yyyy' }}. Puedes calcular
-            un <strong>borrador provisional</strong> con los datos registrados hasta ahora.
-            Faltas, retardos, asistencias y otros conceptos podrían estar incompletos;
-            será necesario revisarlo y recalcularlo antes de autorizar.</p>
+    @if (period.status !== 'open') {
+      <div class="c-modal-help c-modal-help--danger" role="note">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">lock</mat-icon>
+        <div class="c-modal-help__content">
+          <strong>Este período está cerrado.</strong> No se puede recalcular desde esta acción.
         </div>
       </div>
     } @else {
-      <div class="payroll-calculate-modal__warning" role="note">
-        <mat-icon>warning_amber</mat-icon>
-        <div>
-          <strong>Verifica las fuentes antes de confirmar.</strong>
-          <p>Este proceso generará resultados y conceptos de Nómina que deberán revisarse
-            posteriormente. No autoriza, cierra, transfiere dinero ni realiza abonos a préstamos.</p>
+      @if (futureWeek) {
+        <div class="c-modal-help c-modal-help--warning" role="note">
+          <mat-icon class="c-modal-help__icon" aria-hidden="true">event_busy</mat-icon>
+          <div class="c-modal-help__content">
+            <strong>La semana salarial aún no termina.</strong> Finaliza el {{ period.week_end | date:'dd/MM/yyyy' }}. El borrador puede estar incompleto; revísalo y vuelve a calcular antes de autorizar.
+          </div>
         </div>
+      }
+      <div class="payroll-calculate-modal__confirmation">
+        <mat-checkbox color="primary" [checked]="reviewAcknowledged" [disabled]="saving"
+          (change)="reviewAcknowledged = $event.checked">
+          Entiendo que debo revisar los resultados y las advertencias del borrador antes de autorizar.
+        </mat-checkbox>
       </div>
     }
-
-    <div class="payroll-calculate-modal__confirmation">
-      <mat-checkbox
-        color="primary"
-        [checked]="reviewAcknowledged"
-        [disabled]="saving"
-        (change)="reviewAcknowledged = $event.checked">
-        Entiendo que este cálculo es un borrador y debo revisar sus resultados
-        y advertencias antes de cualquier autorización.
-      </mat-checkbox>
-    </div>
   </div>
 
-  <div class="payroll-calculate-modal__footer">
-    <app-btns-section
-      type="save"
-      cancelLabel="Volver"
-      [saveLabel]="futureWeek ? 'Calcular provisional' : 'Calcular borrador'"
-      [cancelDisabled]="saving"
-      [saveDisabled]="!canCalculate"
-      (action)="onFooterAction($event)">
-    </app-btns-section>
-  </div>
+  <app-btns-section type="save" saveMode="action" cancelLabel="Volver"
+    [saveLabel]="saving ? 'Calculando…' : futureWeek ? 'Calcular provisional' : 'Calcular borrador'"
+    [cancelDisabled]="saving" [saveDisabled]="!canCalculate" (action)="onFooterAction($event)">
+  </app-btns-section>
 
-  <app-loading-overlay
-    [visible]="saving"
-    [fullscreen]="false"
-    text="Calculando borrador de nómina...">
-  </app-loading-overlay>
+  <app-loading-overlay [visible]="saving" [fullscreen]="false" text="Calculando borrador de nómina..."></app-loading-overlay>
 </div>

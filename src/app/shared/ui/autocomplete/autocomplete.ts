@@ -36,6 +36,7 @@ import {
 import { MatIcon, MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
+import { ActionPopover } from '../data-table/components/action-popover/action-popover';
 
 import { CatalogsService } from '../../services/catalogs.service';
 import { Catalog } from '../../interfaces/general-interfaces';
@@ -53,6 +54,7 @@ import { Catalog } from '../../interfaces/general-interfaces';
     MatTooltipModule,
     MatIconModule,
     MatButtonModule,
+    ActionPopover,
   ],
   templateUrl: './autocomplete.html',
   styleUrls: ['./autocomplete.scss'],
@@ -95,6 +97,13 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
    *   option.name
    */
   @Input() valueMode: 'id' | 'name' = 'id';
+
+  /**
+   * En campos que requieren una selección del catálogo,
+   * el texto de búsqueda no representa un ID válido.
+   * Por defecto se conserva el comportamiento existente.
+   */
+  @Input() requireSelection = false;
 
   /**
    * Muestra un icono de información junto al label.
@@ -162,6 +171,10 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
     null;
 
   private optionsPool: Catalog[] = [];
+  // Respuestas del servidor por catálogo y término consultado.
+  private readonly searchCache = new Map<string, { results: Catalog[]; expiresAt: number }>();
+  private readonly maxCachedSearches = 50;
+  private readonly searchCacheTtlMs = 10 * 60 * 1000;
   private lastRemoteSearchFailed = false;
 
   displayValue: string = '';
@@ -199,7 +212,9 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
 
         // Permitir reintentar el mismo término si la petición anterior falló.
         distinctUntilChanged((previous, current) =>
-          previous === current && !this.lastRemoteSearchFailed,
+          previous === current &&
+          !this.lastRemoteSearchFailed &&
+          !this.isCachedSearchExpired(current),
         ),
 
         switchMap((text) => {
@@ -222,30 +237,22 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
            * Modo remoto.
            */
           if (this.remote) {
-            const localMatches =
-              this.filterFromPool(term);
+            const searchKey = this.buildSearchKey(term);
+            const cached = this.getCachedSearch(searchKey);
 
-            /**
-             * Si ya tenemos coincidencias
-             * en memoria evitamos otra llamada.
-             */
-            if (
-              localMatches.length > 0
-            ) {
-              return of(localMatches);
+            // El pool puede contener coincidencias parciales de otras búsquedas.
+            // Solo reutilizamos una respuesta del término ya consultado.
+            if (cached !== undefined) {
+              this.addToPool(cached);
+              return of(cached);
             }
 
-            /**
-             * Si no existe en el pool,
-             * consultamos backend.
-             */
             return defer(() => this.fetchRemote(term))
               .pipe(
-                tap((results) =>
-                  this.addToPool(
-                    results,
-                  ),
-                ),
+                tap((results) => {
+                  this.addToPool(results);
+                  this.cacheSearch(searchKey, results);
+                }),
                 // El interceptor conserva el manejo global de errores/401.
                 // Solo termina esta búsqueda, no el flujo de input$.
                 catchError(() => {
@@ -433,11 +440,22 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
      * Al escribir libremente mandamos
      * el texto al FormControl.
      */
-    this.onChange(
+    if (
+      this.requireSelection &&
+      this.valueMode === 'id' &&
       typeof term === 'string'
-        ? term
-        : term?.id,
-    );
+    ) {
+      // Al editar el texto, se invalida la selección anterior.
+      // El texto permanece visible y la búsqueda continúa normalmente.
+      this.innerValue = null;
+      this.onChange(null);
+    } else {
+      this.onChange(
+        typeof term === 'string'
+          ? term
+          : term?.id,
+      );
+    }
 
     this.input$.next(text);
 
@@ -667,19 +685,40 @@ export class Autocomplete implements ControlValueAccessor, OnInit {
       .reverse();
   }
 
-  private filterFromPool(
-    term: string,
-  ): Catalog[] {
+  private buildSearchKey(term: string): string {
+    return JSON.stringify([this.catalogType, (term ?? '').trim()]);
+  }
 
-    const lower =
-      term.toLowerCase();
+  private isCachedSearchExpired(term: string): boolean {
+    if (!this.remote) return false;
+    const entry = this.searchCache.get(this.buildSearchKey(term));
+    return entry !== undefined && entry.expiresAt <= Date.now();
+  }
 
-    return this.optionsPool.filter(
-      (option) =>
-        option.name
-          .toLowerCase()
-          .includes(lower),
-    );
+  private getCachedSearch(key: string): Catalog[] | undefined {
+    const entry = this.searchCache.get(key);
+    if (!entry) return undefined;
+
+    // La vigencia se verifica al buscar, sin temporizadores ni peticiones automáticas.
+    if (entry.expiresAt <= Date.now()) {
+      this.searchCache.delete(key);
+      return undefined;
+    }
+
+    return entry.results;
+  }
+
+  private cacheSearch(key: string, results: Catalog[]): void {
+    this.searchCache.set(key, {
+      results,
+      expiresAt: Date.now() + this.searchCacheTtlMs,
+    });
+
+    // Limitar la memoria adicional de la caché de consultas.
+    if (this.searchCache.size > this.maxCachedSearches) {
+      const oldest = this.searchCache.keys().next();
+      if (!oldest.done) this.searchCache.delete(oldest.value);
+    }
   }
 
   private addToPool(

@@ -157,7 +157,18 @@ const PENDING_RECEIVABLES_FILTERS_KEY =
 // =========================================================
 
 const HEADER_CONFIG:
-  ModuleHeaderConfig = {};
+  ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Relaciona entradas bancarias con cuentas por cobrar pendientes.',
+    items: [
+      'Puedes aplicar cobros parciales sin superar el saldo disponible del movimiento.',
+      'Al confirmar el cobro se reduce el saldo pendiente de las cuentas relacionadas.',
+      'Los cobros aplicados pueden consultarse en el historial.',
+    ],
+    kind: 'info',
+  },
+};
 
 
 // =========================================================

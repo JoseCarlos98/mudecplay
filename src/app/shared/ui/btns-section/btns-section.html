@@ -12,12 +12,13 @@
     <button
       mat-flat-button
       type="submit"
-      (click)="emitAction('save')"
+      (click)="onSaveClick($event)"
       [attr.form]="form"
       class="btn-primary"
       [disabled]="isActionDisabled('save')"
       [ngClass]="{
         'btn-danger': saveVariant === 'danger',
+        'btn-warning': saveVariant === 'warning',
         'not-cursor-pointer': isActionDisabled('save')
       }">
       @if (saveIcon) {
@@ -37,7 +38,7 @@
       <mat-icon>search</mat-icon>
     </button>
 
-    @if (searchDisabled) {
+    @if (showClearButton) {
       <button
         type="button"
         class="btn-outline"
@@ -66,6 +67,7 @@
       [disabled]="isActionDisabled('continue')"
       [ngClass]="{
         'btn-danger': continueVariant === 'danger',
+        'btn-warning': continueVariant === 'warning',
         'not-cursor-pointer': isActionDisabled('continue')
       }">
       @if (continueIcon) {

@@ -84,12 +84,65 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   showUploadXml: true,
   newRoles: ['GASTOS_EDITOR'],
   uploadXmlRoles: ['GASTOS_XML_IMPORTADOR'],
+  help: {
+    title: '¿Cómo funciona Gastos?',
+    message: 'Consulta gastos manuales, XML y automáticos de Mano de Obra.',
+    items: [
+      'El estado de pago y la asignación de material de almacén son controles independientes.',
+      'Los gastos automáticos de Mano de Obra se corrigen en su módulo de origen.',
+    ],
+    kind: 'info',
+  },
 };
 
 type ExpenseTableExtraAction =
   DataTableExtraAction<entity.ExpenseResponseDto> & {
     popoverContent?: (row: entity.ExpenseResponseDto) => DataTableActionPopover | null;
   };
+
+type ExpenseTypeLabel = 'Manual' | 'XML' | 'Mano de obra';
+
+type ExpenseTableRow = entity.ExpenseResponseDto & {
+  expense_type_display: ExpenseTypeLabel;
+};
+
+/** Tipo de presentación, sin modificar cfdi_uuid_name ni origin_type. */
+function getExpenseTypeLabel(row: entity.ExpenseResponseDto): ExpenseTypeLabel {
+  if (row.origin_type === 'labor_auto') return 'Mano de obra';
+  if (row.cfdi_uuid || row.cfdi_uuid_name === 'XML') return 'XML';
+  return 'Manual';
+}
+
+const EXPENSE_TYPE_DISPLAY: Record<ExpenseTypeLabel, {
+  variant: ColumnVariant;
+  popover: DataTableActionPopover;
+}> = {
+  Manual: {
+    variant: 'chip-neutral',
+    popover: {
+      title: 'Registro manual',
+      message: 'Gasto registrado manualmente, sin importar un archivo XML.',
+      kind: 'info',
+    },
+  },
+  XML: {
+    variant: 'chip-neutral',
+    popover: {
+      title: 'Factura XML',
+      message: 'Gasto registrado a partir de una factura electrónica (CFDI).',
+      kind: 'info',
+    },
+  },
+  'Mano de obra': {
+    variant: 'chip-success',
+    popover: {
+      title: 'Mano de obra',
+      message:
+        'Este gasto se genera automáticamente desde Mano de Obra. Realiza la corrección en su módulo de origen.',
+      kind: 'info',
+    },
+  },
+};
 
 function getWarehouseAssignmentColumnVariant(
   row: entity.ExpenseResponseDto,
@@ -146,10 +199,14 @@ function getWarehouseAssignmentColumnPopover(
 
 const COLUMNS_CONFIG: ColumnsConfig[] = [
   {
-    key: 'cfdi_uuid_name',
+    key: 'expense_type_display',
     label: 'Tipo',
     type: 'chip',
     typeVariant: 'chip-neutral',
+    variantResolver: (row: ExpenseTableRow) =>
+      EXPENSE_TYPE_DISPLAY[row.expense_type_display].variant,
+    popoverContent: (row: ExpenseTableRow) =>
+      EXPENSE_TYPE_DISPLAY[row.expense_type_display].popover,
   },
   {
     key: 'internal_folio',
@@ -346,6 +403,13 @@ export class Expenses implements OnInit {
     return null;
   };
 
+  private getBlockedActionPopover(
+    title: string,
+    message: string | null,
+  ): DataTableActionPopover | null {
+    return message ? { title, message, kind: 'warning' } : null;
+  }
+
   private isDownloadingThisReceipt(row: entity.ExpenseResponseDto): boolean {
     return this.downloadingReceipt() && this.downloadingReceiptExpenseId() === row.id;
   }
@@ -500,6 +564,26 @@ export class Expenses implements OnInit {
       visible: (row) => this.isWarehouseExpense(row) && !this.isLaborAutoExpense(row),
       disabled: (row) => this.isPurchaseOrderLinkedExpense(row),
     },
+    {
+      type: 'edit',
+      icon: 'edit',
+      buttonClass: 'edit-btn',
+      roles: ['GASTOS_EDITOR'],
+      tooltip: 'Editar',
+      disabled: (row) => !this.canEditRow(row),
+      popoverContent: (row) =>
+        this.getBlockedActionPopover('No se puede editar', this.editTooltip(row)),
+    },
+    {
+      type: 'delete',
+      icon: 'delete',
+      buttonClass: 'delete-btn',
+      roles: ['ADMIN_GENERAL'],
+      tooltip: 'Eliminar',
+      disabled: (row) => !this.canDeleteRow(row),
+      popoverContent: (row) =>
+        this.getBlockedActionPopover('No se puede eliminar', this.deleteTooltip(row)),
+    },
   ];
 
   catalogStatusExpense: Catalog[] = [];
@@ -516,7 +600,7 @@ export class Expenses implements OnInit {
     sorts: [],
   };
 
-  expensesTableData!: PaginatedResponse<entity.ExpenseResponseDto>;
+  expensesTableData!: PaginatedResponse<ExpenseTableRow>;
 
   formFilters = this.fb.group({
     dateRange: this.fb.control<DateRangeValue | null>(null),
@@ -605,9 +689,10 @@ export class Expenses implements OnInit {
     };
   }
 
-  private mapExpenseRow(row: entity.ExpenseResponseDto): entity.ExpenseResponseDto {
-    const mapped: entity.ExpenseResponseDto = {
+  private mapExpenseRow(row: entity.ExpenseResponseDto): ExpenseTableRow {
+    const mapped: ExpenseTableRow = {
       ...row,
+      expense_type_display: getExpenseTypeLabel(row),
       warehouse_assignment_status_display:
         row.warehouse_assignment_status_label ?? 'No aplica',
     };

@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import {
   CommonModule,
 } from '@angular/common';
@@ -6,6 +7,7 @@ import {
   Component,
   OnInit,
   inject,
+  signal,
 } from '@angular/core';
 
 import {
@@ -127,6 +129,8 @@ const HEADER_CONFIG:
 })
 export class AccountsReceivableForm
   implements OnInit {
+  readonly saving = signal(false);
+
 
   // =======================================================
   // INYECCIONES
@@ -600,6 +604,7 @@ export class AccountsReceivableForm
   // =======================================================
 
   saveData(): void {
+    if (this.saving()) return;
 
     if (
       this.form.invalid
@@ -613,10 +618,12 @@ export class AccountsReceivableForm
     const payload =
       this.buildCreatePayloadFromForm();
 
+    this.saving.set(true);
     this.accountsReceivableService
       .create(
         payload,
       )
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
 
         next: (
@@ -664,6 +671,7 @@ export class AccountsReceivableForm
   // =======================================================
 
   updateData(): void {
+    if (this.saving()) return;
 
     if (
       this.form.invalid
@@ -677,11 +685,13 @@ export class AccountsReceivableForm
     const payload =
       this.buildUpdatePayloadFromForm();
 
+    this.saving.set(true);
     this.accountsReceivableService
       .update(
         this.accountReceivableId,
         payload,
       )
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
 
         next: (

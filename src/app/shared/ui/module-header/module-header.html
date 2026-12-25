@@ -4,11 +4,46 @@
       <button class="go-back" mat-icon-button (click)="emit('back')">
         <mat-icon>arrow_back</mat-icon>
       </button>
+    } @else if (config.showBack) {
+      <app-action-popover #backHelp kind="info" [title]="config.backLabel || 'Regresar'">
+        <button
+          type="button"
+          class="go-back"
+          mat-icon-button
+          popover-trigger
+          [attr.aria-label]="config.backLabel || 'Regresar'"
+          (click)="$event.stopPropagation(); backHelp.closeNow(); emit('back')"
+          (keydown.escape)="$event.stopPropagation(); backHelp.closeNow()">
+          <mat-icon aria-hidden="true">arrow_back</mat-icon>
+        </button>
+      </app-action-popover>
     }
 
     <h2 class="color-secundary" [ngClass]="{ 'modal-text-format': config.modal || config.formFull }">
       {{ title }}
     </h2>
+
+    <!-- Ayuda reutilizable; solo aparece cuando el consumidor configura help. -->
+    @if (config.help; as help) {
+      <app-action-popover
+        #headerHelp
+        [title]="help.title"
+        [message]="help.message ?? null"
+        [items]="help.items ?? []"
+        [kind]="help.kind ?? 'info'">
+        <button
+          type="button"
+          mat-icon-button
+          popover-trigger
+          class="c-module-header__help"
+          [attr.aria-label]="'Ayuda: ' + title"
+          [attr.aria-expanded]="headerHelp.opened()"
+          (click)="$event.stopPropagation(); headerHelp.open()"
+          (keydown.escape)="$event.stopPropagation(); headerHelp.closeNow()">
+          <mat-icon aria-hidden="true">info_outline</mat-icon>
+        </button>
+      </app-action-popover>
+    }
   </div>
 
   <div class="section-btns-module-header flex gap-4">
@@ -39,7 +74,7 @@
         class="radius bg-[#1e86b1] text-white hover:bg-[#167195] transition-all"
         (click)="emit('new')">
         <mat-icon>add</mat-icon>
-        Nuevo
+        {{ config.newLabel || 'Nuevo' }}
       </button>
     }
 

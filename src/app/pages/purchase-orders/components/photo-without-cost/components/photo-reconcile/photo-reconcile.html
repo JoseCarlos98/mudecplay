@@ -7,59 +7,135 @@
 
   <div class="c-form photo-reconcile-form">
     <div class="c-form-layout c-form-layout--with-aside photo-reconcile-layout">
-      <div class="c-form-main">
-        <section class="c-form-section photo-reconcile-orders">
-          <div class="c-form-section__header">
-            <div>
-              <h3 class="c-form-section__title">Órdenes de compra disponibles</h3>
-              <p class="c-form-section__desc">
-                Selecciona la O.C. autorizada que corresponde a esta foto.
-              </p>
-            </div>
+      <aside class="c-form-aside c-form-aside--sticky photo-reconcile-aside photo-reconcile-card">
+        <div class="c-form-section__header photo-reconcile-section-title">
+          <span class="photo-reconcile-section-icon"><mat-icon>image</mat-icon></span>
+          <h3 class="c-form-section__title">Ticket del gasto</h3>
+        </div>
 
-            <span class="photo-reconcile-count">
-              {{ totalOrders }} O.C. disponible{{ totalOrders === 1 ? '' : 's' }}
-            </span>
+        <div class="photo-reconcile-preview">
+          @if (loadingPhotoDetail() || loadingPhoto()) {
+            <app-loading-overlay
+              [visible]="true"
+              [fullscreen]="false"
+              text="Cargando foto...">
+            </app-loading-overlay>
+          }
+
+          @if (!loadingPhotoDetail() && !loadingPhoto() && photoUrl && !imageError) {
+            <button
+              type="button"
+              class="photo-reconcile-preview__button"
+              aria-label="Ampliar ticket"
+              (click)="openPhotoModal()">
+              <img [src]="photoUrl" [alt]="fileName" draggable="false" (error)="onImageError()" />
+              <span class="photo-reconcile-preview__hint">
+                <mat-icon>zoom_in</mat-icon>
+                <span>Ampliar ticket</span>
+              </span>
+            </button>
+          }
+
+          @if (!loadingPhotoDetail() && !loadingPhoto() && (!photoUrl || imageError || errorMessage)) {
+            <div class="photo-reconcile-preview__empty">
+              <mat-icon>broken_image</mat-icon>
+              <strong>No se pudo mostrar la foto</strong>
+              <p>{{ errorMessage || 'La foto no está disponible.' }}</p>
+              @if (data) {
+                <button type="button" class="btn-outline" (click)="loadPhotoUrl()">Reintentar imagen</button>
+              }
+            </div>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="btn-outline photo-reconcile-view-button"
+          [disabled]="!photoUrl || imageError"
+          (click)="openPhotoModal()">
+          <mat-icon>zoom_in</mat-icon>
+          <span>Ampliar ticket</span>
+        </button>
+
+        <div class="photo-reconcile-meta">
+          <strong class="photo-reconcile-meta__file">{{ fileName }}</strong>
+          <span>Proyecto: <strong>{{ projectName }}</strong></span>
+          <span>Subido por {{ uploadedByName }}</span>
+          <span>{{ createdAt }}</span>
+        </div>
+      </aside>
+
+      <div class="c-form-main photo-reconcile-main">
+        <section class="c-form-section photo-reconcile-orders photo-reconcile-card">
+          <div class="c-form-section__header photo-reconcile-section-title">
+            <span class="photo-reconcile-section-icon"><mat-icon>receipt_long</mat-icon></span>
+            <div>
+              <h3 class="c-form-section__title">{{ orderContext ? 'Orden de compra seleccionada' : 'Órdenes de compra disponibles' }}</h3>
+              @if (orderContext) {
+                <p class="c-form-section__desc">Verifica que el ticket corresponde a {{ orderContext.folio }} y confirma la conciliación.</p>
+              }
+            </div>
           </div>
 
-          <form [formGroup]="formFilters">
-            <div class="c-filters photo-reconcile-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5">
-              <app-input-date
-                formControlName="dateRange"
-                label="Fecha O.C."
-                mode="range">
-              </app-input-date>
+          @if (!orderContext) {
+            <form [formGroup]="formFilters">
+              <div class="c-filters photo-reconcile-filters">
+                <app-input-date
+                  formControlName="dateRange"
+                  label="Fecha O.C."
+                  mode="range">
+                </app-input-date>
 
-              <app-input-field
-                formControlName="search"
-                label="Buscar O.C."
-                type="text"
-                [isFilter]="true">
-              </app-input-field>
+                <app-input-field
+                  formControlName="search"
+                  label="Buscar O.C."
+                  placeholder="Folio, concepto o solicitante"
+                  type="text"
+                  [isFilter]="true">
+                </app-input-field>
 
-              <app-autocomplete-multiple
-                formControlName="projects"
-                label="Proyecto"
-                [remote]="true"
-                catalogType="project"
-                valueMode="objects">
-              </app-autocomplete-multiple>
+                <app-autocomplete-multiple
+                  formControlName="projects"
+                  label="Proyectos"
+                  [remote]="true"
+                  catalogType="project"
+                  valueMode="objects">
+                </app-autocomplete-multiple>
 
-              <app-input-select
-                formControlName="ticket_filter"
-                label="Fotos"
-                [options]="ticketFilterOptions">
-              </app-input-select>
+                <app-input-select
+                  formControlName="ticket_filter"
+                  label="Tickets"
+                  [options]="ticketFilterOptions">
+                </app-input-select>
 
-              <app-btns-section
-                type="search"
-                [hasActiveFilters]="hasActiveFilters"
-                (action)="onBtnsSectionAction($event)">
-              </app-btns-section>
+                <app-btns-section
+                  type="search"
+                  [hasActiveFilters]="hasActiveFilters"
+                  (action)="onBtnsSectionAction($event)">
+                </app-btns-section>
+              </div>
+            </form>
+          }
+
+          @if (photoDetailError()) {
+            <div class="c-info-card" role="alert">
+              <div class="c-info-card__content">
+                <strong>{{ photoDetailError() }}</strong>
+                <button type="button" class="btn-outline" [disabled]="loadingPhotoDetail()" (click)="loadTicketPhotoDetail()">Actualizar ticket</button>
+              </div>
             </div>
-          </form>
+          } @else if (ordersError()) {
+            <div class="c-info-card" role="alert">
+              <div class="c-info-card__content">
+                <strong>{{ ordersError() }}</strong>
+                <button type="button" class="btn-outline" (click)="loadAvailableOrders()">Reintentar</button>
+              </div>
+            </div>
+          }
 
-          <div class="photo-reconcile-table">
+          <div class="photo-reconcile-table"
+            [class.photo-reconcile-table--loading]="loadingOrders()"
+            [attr.aria-busy]="loadingPhotoDetail() || loadingOrders()">
             @if (loadingOrders()) {
               <app-loading-overlay
                 [visible]="true"
@@ -68,20 +144,11 @@
               </app-loading-overlay>
             }
 
-            @if (!loadingOrders() && orders.length === 0) {
-              <div class="photo-reconcile-empty">
-                <mat-icon>assignment_late</mat-icon>
-                <strong>No hay O.C. disponibles</strong>
-                <p>
-                  No se encontraron órdenes autorizadas para conciliar con esta foto.
-                </p>
-              </div>
-            }
-
-            @if (!loadingOrders() && orders.length > 0) {
+            @if (!loadingPhotoDetail() && !loadingOrders() && !photoDetailError() && !ordersError()) {
               <div class="photo-reconcile-table__content">
                 <app-data-table
                   class="photo-reconcile-table__data"
+                  [class.photo-reconcile-table__data--populated]="orders.length > 0"
                   [data]="orders"
                   [columnsConfig]="columnsConfig"
                   [displayedColumns]="displayedColumns"
@@ -93,141 +160,70 @@
                   (action)="onTableAction($event)">
                 </app-data-table>
 
-                <mat-paginator
-                  [length]="ordersTableData.total"
-                  [pageSize]="filters.limit"
-                  [pageIndex]="filters.page - 1"
-                  [pageSizeOptions]="pageSizeOptions"
-                  (page)="onPageChange($event)"
-                  showFirstLastButtons>
-                </mat-paginator>
+                @if (!orderContext && totalOrders > 0) {
+                  <mat-paginator
+                    [length]="ordersTableData.total"
+                    [pageSize]="filters.limit"
+                    [pageIndex]="filters.page - 1"
+                    [pageSizeOptions]="pageSizeOptions"
+                    (page)="onPageChange($event)"
+                    showFirstLastButtons>
+                  </mat-paginator>
+                }
               </div>
             }
           </div>
-        </section>
 
-        @if (selectedOrder) {
-          <section class="c-info-card c-info-card--success photo-reconcile-selected">
-            <div class="c-info-card__icon">
-              <mat-icon>task_alt</mat-icon>
-            </div>
-
-            <div class="c-info-card__content">
-              <h3 class="c-info-card__title">
-                O.C. seleccionada
-              </h3>
-
-              <div class="c-info-card__grid">
-                <span class="c-info-card__item">
-                  Folio:
-                  <strong>{{ selectedOrder.folio }}</strong>
-                </span>
-
-                <span class="c-info-card__item">
-                  Proyecto:
-                  <strong>{{ selectedOrder.project_name }}</strong>
-                </span>
-
-                <span class="c-info-card__item">
-                  Solicitó:
-                  <strong>{{ selectedOrder.requested_by_display }}</strong>
-                </span>
-
-                <span class="c-info-card__item">
-                  Importe:
-                  <strong>{{ selectedOrder.requested_amount | currency:'$ ':'symbol':'1.2-2' }}</strong>
-                </span>
+          @if (projectWillChange) {
+            <div class="c-form-alert c-form-alert--warning photo-reconcile-alert" role="alert">
+              <mat-icon class="c-form-alert__icon">warning_amber</mat-icon>
+              <div class="c-form-alert__content">
+                <strong>Los proyectos son diferentes.</strong>
+                Al confirmar, el ticket quedará asignado al proyecto de la O.C. ({{ selectedOrder?.project_name }}).
               </div>
             </div>
-          </section>
-        }
-      </div>
-
-      <aside class="c-form-aside c-form-aside--sticky photo-reconcile-aside">
-        <div class="c-form-section__header photo-reconcile-photo-header">
-          <div>
-            <h3 class="c-form-section__title">Foto del gasto</h3>
-            <p class="c-form-section__desc">
-              Revisa el ticket antes de relacionarlo con una O.C.
-            </p>
-          </div>
-        </div>
-
-        <div class="photo-reconcile-preview">
-          @if (loadingPhoto()) {
-            <app-loading-overlay
-              [visible]="true"
-              [fullscreen]="false"
-              text="Cargando foto...">
-            </app-loading-overlay>
           }
 
-          @if (!loadingPhoto() && photoUrl && !imageError) {
-            <button
-              type="button"
-              class="photo-reconcile-preview__button"
-              title="Ampliar imagen"
-              aria-label="Ampliar imagen"
-              (click)="openPhotoModal()">
-              <img
-                [src]="photoUrl"
-                [alt]="fileName"
-                draggable="false"
-                (error)="onImageError()" />
-
-              <span class="photo-reconcile-preview__hint">
-                <mat-icon>zoom_in</mat-icon>
-                <span>Click para ampliar</span>
-              </span>
-            </button>
-          }
-
-          @if (!loadingPhoto() && (!photoUrl || imageError || errorMessage)) {
-            <div class="photo-reconcile-preview__empty">
-              <mat-icon>broken_image</mat-icon>
-              <strong>No se pudo mostrar la foto</strong>
-              <p>{{ errorMessage || 'La foto no está disponible.' }}</p>
+          @if (saveError()) {
+            <div class="c-form-alert c-form-alert--danger photo-reconcile-alert" role="alert">
+              <mat-icon class="c-form-alert__icon">error_outline</mat-icon>
+              <div class="c-form-alert__content">{{ saveError() }}</div>
             </div>
           }
-        </div>
 
-        <div class="photo-reconcile-meta">
-          <div>
-            <span>Archivo</span>
-            <strong>{{ fileName }}</strong>
+          <div class="c-form-footer photo-reconcile-footer">
+            @if (selectedOrder; as order) {
+              <div class="c-form-footer__summary photo-reconcile-selection" aria-label="O.C. seleccionada">
+                <div class="photo-reconcile-selection__field">
+                  <span class="c-form-footer__label">O.C. seleccionada</span>
+                  <strong>{{ order.folio }}</strong>
+                </div>
+                <div class="photo-reconcile-selection__field">
+                  <span class="c-form-footer__label">Proyecto</span>
+                  <strong>{{ order.project_name }}</strong>
+                </div>
+                <div class="photo-reconcile-selection__field">
+                  <span class="c-form-footer__label">Solicitó</span>
+                  <strong>{{ order.requested_by_display }}</strong>
+                </div>
+                <div class="photo-reconcile-selection__field">
+                  <span class="c-form-footer__label">Importe</span>
+                  <strong class="c-form-footer__value">{{ order.requested_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </div>
+              </div>
+            }
+
+            <app-btns-section
+              type="save"
+              saveMode="action"
+              saveLabel="Conciliar ticket"
+              [cancelDisabled]="saving()"
+              [saveDisabled]="!canReconcile"
+              (action)="onBtnsSectionAction($event)">
+            </app-btns-section>
           </div>
-
-          <div>
-            <span>Proyecto</span>
-            <strong>{{ projectName }}</strong>
-          </div>
-
-          <div>
-            <span>Subido por</span>
-            <strong>{{ uploadedByName }}</strong>
-          </div>
-
-          <div>
-            <span>Fecha</span>
-            <strong>{{ createdAt }}</strong>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="btn-outline photo-reconcile-view-button"
-          [disabled]="!photoUrl || imageError"
-          (click)="openPhotoModal()">
-          <mat-icon>zoom_in</mat-icon>
-          <span>Ampliar imagen</span>
-        </button>
-      </aside>
+        </section>
+      </div>
     </div>
   </div>
-
-  <app-btns-section
-    type="save"
-    [saveDisabled]="!canReconcile"
-    (action)="onBtnsSectionAction($event)">
-  </app-btns-section>
 </div>

@@ -56,6 +56,15 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
 
   formFull: true,
 
+  help: {
+    title: 'Configuración del empleado',
+    items: [
+      'Los horarios y descansos se personalizan después de guardar al empleado. Se guardan por separado de los datos generales.',
+      'Las fechas de ingreso, baja o reingreso modificadas muestran una vista previa de vacaciones; el saldo oficial se consulta después de guardar.',
+    ],
+    kind: 'info',
+  },
+
 };
 
 @Component({

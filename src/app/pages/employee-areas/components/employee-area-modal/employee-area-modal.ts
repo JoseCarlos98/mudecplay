@@ -1,5 +1,6 @@
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -34,6 +35,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './employee-area-modal.scss',
 })
 export class EmployeeAreaModal implements OnInit {
+  readonly saving = signal(false);
+
   private readonly employeeAreasService = inject(EmployeeAreasService);
   readonly data = inject<entity.EmployeeAreaResponseDto | null>(MAT_DIALOG_DATA);
   private readonly dialogRef = inject(MatDialogRef<EmployeeAreaModal>);
@@ -56,6 +59,7 @@ export class EmployeeAreaModal implements OnInit {
   }
 
   saveData(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -65,7 +69,8 @@ export class EmployeeAreaModal implements OnInit {
       name: this.form.value.name?.trim() || '',
     };
 
-    this.employeeAreasService.create(formData).subscribe({
+    this.saving.set(true);
+    this.employeeAreasService.create(formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },
@@ -74,6 +79,7 @@ export class EmployeeAreaModal implements OnInit {
   }
 
   updateData(): void {
+    if (this.saving()) return;
     if (this.form.invalid || !this.data?.id) {
       this.form.markAllAsTouched();
       return;
@@ -83,7 +89,8 @@ export class EmployeeAreaModal implements OnInit {
       name: this.form.value.name?.trim() || '',
     };
 
-    this.employeeAreasService.update(this.data.id, formData).subscribe({
+    this.saving.set(true);
+    this.employeeAreasService.update(this.data.id, formData).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },

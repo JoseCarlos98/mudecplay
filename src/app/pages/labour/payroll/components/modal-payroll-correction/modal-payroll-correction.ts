@@ -27,6 +27,14 @@ export interface PayrollCorrectionDialogData {
   concept: PayrollPreviewConcept;
 }
 
+// Contrato de cierre de las tres acciones administrativas de conceptos.
+export type PayrollConceptActionDialogResult = false | {
+  refreshRequired: true;
+  outcome: 'saved' | 'write_failed';
+  run_id: string;
+  employee_id: number;
+};
+
 const AMOUNT_PATTERN = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 const MAX_CENTS = 99_999_999_999_999;
 // Límite de DECIMAL(10,2) en expenses y expense_items, en centavos.
@@ -89,13 +97,25 @@ function decimal(cents: number): string {
 })
 export class ModalPayrollCorrection {
   readonly data = inject<PayrollCorrectionDialogData>(MAT_DIALOG_DATA);
-  private readonly dialogRef = inject(MatDialogRef<ModalPayrollCorrection>);
+  private readonly dialogRef = inject(MatDialogRef<ModalPayrollCorrection, PayrollConceptActionDialogResult>);
   private readonly service = inject(PayrollService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly headerConfig: ModuleHeaderConfig = { modal: true };
+  readonly headerConfig: ModuleHeaderConfig = {
+    modal: true,
+    help: {
+      title: 'Corrección administrativa',
+      message: 'Corrige un importe de una nómina ya cerrada, sin cambiar su autorización original.',
+      items: [
+        'El alcance depende del concepto: algunos cambios también actualizan el registro de origen.',
+        'El motivo queda en el historial de correcciones. Comprueba cualquier pago externo antes de confirmar.',
+        'El resultado es una estimación; el sistema valida los importes y el estado de los registros al guardar.',
+      ],
+      kind: 'info',
+    },
+  };
   readonly form = this.fb.nonNullable.group({
     new_amount: this.fb.control<number | null>(
       toCents(this.data.concept.amount) === null ? null : Number(this.data.concept.amount),
@@ -176,7 +196,17 @@ export class ModalPayrollCorrection {
     if (action === 'cancel' || action === 'close') this.cancel();
     if (action === 'save') this.save();
   }
-  cancel(): void { if (!this.saving) this.dialogRef.close(false); }
+  cancel(): void {
+    if (this.saving) return;
+    // Un error tras enviar una escritura puede dejar el resultado sin confirmar.
+    // Una cancelación normal (incluye editar sin guardar) no requiere recargar.
+    this.dialogRef.close(this.writeFailed ? {
+      refreshRequired: true,
+      outcome: 'write_failed',
+      run_id: this.data.runId,
+      employee_id: this.employee.id,
+    } : false);
+  }
 
   save(): void {
     const scope = this.correctionScope;
@@ -225,7 +255,12 @@ export class ModalPayrollCorrection {
         this.form.enable({ emitEvent: false });
       }),
     ).subscribe({
-      next: response => this.dialogRef.close({ run_id: response.run_id, employee_id: response.employee_id }),
+      next: response => this.dialogRef.close({
+        refreshRequired: true,
+        outcome: 'saved',
+        run_id: response.run_id,
+        employee_id: response.employee_id,
+      }),
       error: (error: HttpErrorResponse) => {
         this.writeFailed = true;
         console.error('No se pudo corregir el concepto de nómina:', error);

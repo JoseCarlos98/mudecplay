@@ -1,10 +1,11 @@
 import { Routes } from '@angular/router';
 import { rolesGuard } from '../../auth/guards/roles.guard';
+import { treasuryHomeRedirect } from '../../auth/guards/home-redirect';
 
 export const TREASURY_ROUTES: Routes = [
   {
     path: '',
-    redirectTo: 'cuentas-bancarias',
+    redirectTo: treasuryHomeRedirect,
     pathMatch: 'full',
   },
 
@@ -109,11 +110,6 @@ export const TREASURY_ROUTES: Routes = [
 
   {
     path: '**',
-    redirectTo: 'cuentas-bancarias',
-  },
-
-  {
-    path: '**',
-    redirectTo: 'cuentas-bancarias',
+    redirectTo: treasuryHomeRedirect,
   },
 ];

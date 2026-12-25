@@ -1,76 +1,96 @@
-<div class="c-modal c-modal--purchase-cancel">
+<div class="c-modal c-modal--record-action" [attr.aria-busy]="saving">
   <app-module-header
     [title]="'Cancelar O.C.'"
     [config]="headerConfig"
     (action)="closeModal()">
   </app-module-header>
 
-  <div class="cancel-body">
-    <div class="cancel-warning">
-      <strong>Vas a cancelar esta Orden de Compra.</strong>
-      <span>
-        Una vez cancelada, ya no podrá editarse, autorizarse ni continuar su flujo.
-      </span>
-    </div>
-
-    <div class="cancel-summary">
-      <div>
-        <strong>Folio:</strong> {{ data.folio }}
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la orden de compra">
+        <div class="c-modal-record-action__heading">
+          <div class="c-modal-record-action__identity">
+            <span class="c-modal-record-action__icon"><mat-icon aria-hidden="true">assignment</mat-icon></span>
+            <div class="c-modal-record-action__folio">
+              <span class="c-modal-record-action__label">Folio O.C.</span>
+              <div class="c-modal-record-action__tags">
+                <strong>{{ data.folio }}</strong>
+                <span [ngClass]="data.status === 'authorized' || data.status === 'closed' ? 'c-form-status--success' :
+                  data.status === 'in_review' || data.status === 'not_authorized' ? 'c-form-status--warning' :
+                  data.status === 'cancelled' ? 'c-form-status--danger' : 'c-form-status--neutral'">
+                  <span class="c-form-status__tag">{{ statusLabel }}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="c-modal-record-action__amount">
+            <span class="c-modal-record-action__label">Monto solicitado</span>
+            <strong>{{ data.requested_amount | currency:'$ ':'symbol':'1.2-2' }}</strong>
+          </div>
+        </div>
+        <div class="c-modal-record-action__fields">
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Proyecto</span>
+            <strong>{{ projectName }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Solicitante</span>
+            <strong>{{ requesterName }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Destino y factura</span>
+            <div class="c-modal-record-action__tags">
+              <span class="c-form-status--neutral"><span class="c-form-status__tag">{{ destinationLabel }}</span></span>
+              <span [ngClass]="data.will_have_invoice ? 'c-form-status--success' : 'c-form-status--neutral'">
+                <span class="c-form-status__tag">{{ invoiceLabel }}</span>
+              </span>
+            </div>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Capturado por</span>
+            <strong>{{ capturedByName }}</strong>
+          </div>
+          <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+            <span class="c-modal-record-action__label">Concepto</span>
+            <strong>{{ data.concept }}</strong>
+          </div>
+        </div>
+      </section>
+    <div class="c-modal-help c-modal-help--danger" role="alert">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">error_outline</mat-icon>
+        <div class="c-modal-help__content">
+          <strong>La cancelación es definitiva.</strong> La O.C. no podrá editarse, autorizarse ni continuar su flujo.
+        </div>
       </div>
-
-      <div>
-        <strong>Proyecto:</strong> {{ projectName }}
-      </div>
-
-      <div>
-        <strong>Solicitante:</strong> {{ requesterName }}
-      </div>
-
-      <div>
-        <strong>Capturado por:</strong> {{ capturedByName }}
-      </div>
-
-      <div>
-        <strong>Destino:</strong> {{ destinationLabel }}
-      </div>
-
-      <div>
-        <strong>Factura:</strong> {{ invoiceLabel }}
-      </div>
-
-      <div>
-        <strong>Estatus:</strong> {{ statusLabel }}
-      </div>
-
-      <div>
-        <strong>Monto solicitado:</strong>
-        {{ data.requested_amount | currency:'$ ':'symbol':'1.2-2' }}
-      </div>
-
-      <div class="cancel-summary__concept">
-        <strong>Concepto:</strong> {{ data.concept }}
-      </div>
-    </div>
 
     <form
+      id="modal-purchase-cancel-form"
+      class="c-form c-modal-record-action__form"
       [formGroup]="form"
-      (ngSubmit)="cancelPurchaseOrder()"
-      id="form"
-      class="c-form">
-
+      (ngSubmit)="cancelPurchaseOrder()">
       <app-input-field
-        formControlName="reason"
-        label="Motivo de cancelación"
-        type="text">
-      </app-input-field>
+          formControlName="reason"
+          label="Motivo de cancelación"
+          placeholder="Escribe el motivo"
+          type="text">
+        </app-input-field>
     </form>
   </div>
 
   <app-btns-section
-    class="modal-actions-spacer"
     type="save"
-    form="form"
+    form="modal-purchase-cancel-form"
+    saveMode="submit"
+    cancelLabel="Volver"
+    saveLabel="Cancelar O.C."
+    saveVariant="danger"
+    [cancelDisabled]="saving"
     [saveDisabled]="form.invalid || saving"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
+
+  <app-loading-overlay
+    [visible]="saving"
+    [fullscreen]="false"
+    text="Cancelando O.C...">
+  </app-loading-overlay>
 </div>

@@ -22,7 +22,18 @@ import { ModalReassignExpenseClassification } from './components/modal-reassign-
 // =========================================================
 // HEADER
 // =========================================================
-const HEADER_CONFIG: ModuleHeaderConfig = {};
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Homologa conceptos de gasto para agruparlos en los reportes.',
+    items: [
+      'Las clasificaciones inactivas no están disponibles para nuevas homologaciones; las existentes se conservan.',
+      'Un grupo solo puede desactivarse si no tiene homologaciones activas asignadas.',
+      'Desactivar una homologación devuelve el concepto a los pendientes por homologar.',
+    ],
+    kind: 'info',
+  },
+};
 // =========================================================
 // OPCIONES
 // =========================================================

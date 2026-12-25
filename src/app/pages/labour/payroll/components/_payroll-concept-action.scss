@@ -1,0 +1,103 @@
+// Ajustes opt-in de los modales secundarios de conceptos de nómina.
+// El resumen, los avisos, el formulario y el footer parten de c-modal--record-action.
+:host { display: block; min-width: 0; }
+
+.c-modal.payroll-concept-action {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(86dvh, calc(100dvh - 64px));
+  overflow: hidden;
+
+  > .c-modal-record-action__body {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding: 0 4px 8px 0;
+    overscroll-behavior-y: contain;
+    gap: 10px;
+    > * { flex: 0 0 auto; min-width: 0; }
+  }
+
+  > app-btns-section {
+    flex: 0 0 auto;
+    margin-top: 8px;
+    padding-top: 10px;
+    background: #fff;
+  }
+
+  // No posicionar el host de app-loading-overlay: cuando no está visible,
+  // el host vacío interceptaría clics. Su capa interna ya es absoluta.
+
+  .c-modal-summary--record { padding: 10px 12px; }
+  .c-modal-record-action__fields { gap: 8px 12px; }
+  .c-modal-help { font-size: .82rem; line-height: 1.45; padding: 9px 11px; }
+  .c-modal-help p { margin: 4px 0 0; }
+
+  .payroll-concept-action__form {
+    gap: 10px;
+    > * { flex: 0 0 100%; min-width: 0; }
+  }
+}
+
+.payroll-concept-action {
+  &__context-line {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; min-width: 0;
+  }
+  &__context-line strong { overflow-wrap: anywhere; }
+  &__description { margin: 0; font-size: .8rem; color: #475569; line-height: 1.4; overflow-wrap: anywhere; }
+  &__field {
+    display: grid; align-content: start; gap: 5px; min-width: 0;
+    > app-input-field, > app-input-select { display: block; min-width: 0; }
+  }
+  &__selection {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: start; gap: 10px;
+    > * { min-width: 0; }
+    > :only-child { grid-column: 1 / -1; }
+  }
+  &__hint {
+    margin: 0; font-size: .76rem; line-height: 1.4; color: #64748b; overflow-wrap: anywhere;
+  }
+  &__reason-hint {
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+  }
+  &__result { display: grid; gap: 7px; min-width: 0; }
+  &__result h3 { font-size: .92rem; color: #172033; font-weight: 700; margin: 0; }
+  &__metrics {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px; padding: 0; border: 0; background: transparent;
+    > .c-modal-table__summary-item {
+      min-height: 58px; flex-direction: column; align-items: flex-start; justify-content: center;
+      padding: 8px 10px; gap: 4px; box-sizing: border-box;
+    }
+    .c-modal-table__summary-label, .c-modal-table__summary-value {
+      white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+    }
+    .c-modal-table__summary-value { font-size: .92rem; font-variant-numeric: tabular-nums; }
+    .c-modal-table__summary-item--soft .c-modal-table__summary-value { color: #146889; }
+  }
+  &__difference {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 10px; align-items: start;
+    padding: 6px 0; border-bottom: 1px solid #e5e7eb; color: #475569;
+    font-size: .8rem; min-width: 0;
+    strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  }
+  &__positive { color: #15803d; }
+  &__negative, &__error { color: #b42318; }
+  &__error { margin: 0; font-size: .8rem; line-height: 1.45; overflow-wrap: anywhere; }
+  &__confirmation {
+    border: 1px solid #e5e7eb; border-radius: 9px; padding: 5px 9px;
+    background: #f8fafc; min-width: 0;
+    mat-checkbox { display: block; white-space: normal; line-height: 1.4; }
+  }
+}
+
+@media (max-width: 560px) {
+  .payroll-concept-action__selection { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  .payroll-concept-action__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  .payroll-concept-action__metrics, .payroll-concept-action__difference { grid-template-columns: minmax(0, 1fr); }
+}

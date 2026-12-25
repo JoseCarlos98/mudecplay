@@ -10,7 +10,7 @@ import { environment } from '../../../../../environments/environment';
 
 import { ApiSuccess, Catalog, PaginatedResponse } from '../../../../shared/interfaces/general-interfaces';
 
-import { setScalar } from '../../../../shared/helpers/general-helpers';
+import { appendArray, setScalar } from '../../../../shared/helpers/general-helpers';
 
 @Injectable({
 
@@ -41,6 +41,12 @@ export class EmployeesService {
       params = setScalar(params, 'page', filters.page);
 
       params = setScalar(params, 'limit', filters.limit);
+
+      params = appendArray(params, 'employee_ids', filters.employee_ids);
+
+      params = setScalar(params, 'employee_id', filters.employee_id);
+
+      params = appendArray(params, 'employee_area_ids', filters.employee_area_ids);
 
       params = setScalar(params, 'full_name', filters.full_name?.trim());
 

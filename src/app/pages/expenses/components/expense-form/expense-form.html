@@ -106,11 +106,14 @@
     <div class="c-form-alert__content">
       <strong>Gasto bloqueado por pagos activos:</strong>
 
-      este gasto tiene pagos registrados en
-      <strong>Tesorería</strong> y no puede modificarse.
-
-      Para corregirlo, primero debes revertir sus pagos desde
-      <strong>Cuentas por pagar</strong>.
+      Este gasto tiene pagos registrados en <strong>Tesorería</strong>.
+      @if (isLaborAuto) {
+        Sus datos se administran desde el módulo de origen.
+      } @else {
+        Solo puedes completar o corregir el <strong>proveedor</strong>.
+        Para modificar los demás datos, primero debes revertir sus pagos desde
+        <strong>Cuentas por pagar</strong>.
+      }
 
       @if (formData) {
       <div>
@@ -137,7 +140,7 @@
   }
 
 
-  <form [formGroup]="form" id="form" class="c-form">
+  <form [formGroup]="form" id="save-expense-form" class="c-form">
     <div class="c-content-form grid md:grid-cols-3 sm:grid-cols-1">
       <!-- Fecha -->
       <div class="md:col-span-1">
@@ -152,7 +155,8 @@
         </app-input-field>
         } @else {
         <app-autocomplete formControlName="supplier_id" label="Proveedor" [remote]="true"
-          [initialDisplay]="formData?.supplier?.company_name ?? ''" catalogType="supplier">
+          [initialDisplay]="formData?.supplier?.company_name ?? ''" catalogType="supplier"
+          [showInfo]="true" [infoTooltip]="supplierHelpText">
         </app-autocomplete>
         }
       </div>
@@ -187,6 +191,26 @@
     itemsFA.length > 0 &&
     !isTreasuryLockedExpense && !isLaborAuto
   ">
+          <!-- Ayuda y cantidad seleccionada: solo los directos reciben las acciones masivas. -->
+          @let selection = bulkSelectionSummary;
+          <div class="bulk-heading">
+            <div class="flex items-center gap-2">
+              <span class="form-dinamic-title">Aplicación masiva</span>
+              <app-action-popover
+                [title]="'Aplicación masiva'"
+                [message]="'Selecciona los conceptos directos y usa Aplicar para sustituir su proyecto o importe. Los conceptos de almacén no se modifican.'"
+                kind="info"
+                [infoTrigger]="true">
+              </app-action-popover>
+            </div>
+            <span class="form-dinamic-chip">
+              {{ selection.selected }} seleccionado{{ selection.selected === 1 ? '' : 's' }}
+              @if (selection.selected !== selection.direct) {
+                · {{ selection.direct }} directo{{ selection.direct === 1 ? '' : 's' }}
+              }
+            </span>
+          </div>
+
           <div class="bulk-check">
             <mat-checkbox color="primary" class="bulk-checkbox" [checked]="allSelected"
               (change)="onToggleSelectAll($event.checked)">
@@ -196,8 +220,10 @@
 
           <div class="bulk-group bulk-group--project">
             <div class="bulk-field">
-              <app-autocomplete [formControl]="bulkProjectCtrl" label="Proyecto global" [remote]="true"
-                catalogType="project" (optionSelected)="onBulkProjectSelected($event)">
+              <app-autocomplete [formControl]="bulkProjectCtrl" label="Proyecto para seleccionados" [remote]="true"
+                catalogType="project" (optionSelected)="onBulkProjectSelected($event)"
+                [showInfo]="true"
+                infoTooltip="Aplica el mismo proyecto a cada concepto directo seleccionado. No modifica los conceptos de almacén.">
               </app-autocomplete>
             </div>
 
@@ -215,7 +241,9 @@
           @if (!isXmlImport && !isLaborAuto && !isWarehouseSafeExpense) {
           <div class="bulk-group bulk-group--amount">
             <div class="bulk-field">
-              <app-input-field [formControl]="bulkAmountCtrl" label="Importe global" type="money">
+              <app-input-field [formControl]="bulkAmountCtrl" label="Importe por concepto" type="money"
+                [showInfo]="true"
+                infoTooltip="Aplica el mismo importe a cada concepto directo seleccionado. Por ejemplo, $100 en 3 conceptos sustituye sus importes por $100 cada uno; no se divide entre ellos.">
               </app-input-field>
             </div>
 
@@ -245,7 +273,15 @@
 
                 @if (!isLaborAuto) {
                 <div class="item-type">
-                  <span class="item-type__label">Tipo</span>
+                  <span class="item-type__heading">
+                    <span class="item-type__label">Tipo</span>
+                    <app-action-popover
+                      [title]="'Tipo de concepto'"
+                      [message]="'Directo: puedes asignarlo a un proyecto. Almacén: genera existencias para asignarlas después desde Almacén.'"
+                      kind="info"
+                      [infoTrigger]="true">
+                    </app-action-popover>
+                  </span>
 
                   <div class="item-type__toggle">
                     <button type="button" [disabled]="!canChangeItemType(itemCtrl)"
@@ -315,46 +351,64 @@
               </div>
 
               <div>
-                <app-input-field formControlName="unit_price" label="Importe" type="money" [decimals]="6">
+                <app-input-field formControlName="unit_price" label="Precio unitario" type="money" [decimals]="6">
                 </app-input-field>
               </div>
 
               <div class="discount_amount">
                 @if ((itemCtrl.get('discount_amount')?.value ?? 0) > 0) {
-                <span class="discount_badge" [matTooltip]="buildDiscountTooltip(itemCtrl)">
-                  Descuento CFDI:
-                  -{{ itemCtrl.get('discount_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                </span>
+                <app-action-popover class="discount_badge" #discountHelp
+                  [title]="'Desglose del descuento'"
+                  [items]="buildDiscountTooltip(itemCtrl).split('\n')" kind="info">
+                  <span popover-trigger tabindex="0"
+                    (click)="$event.stopPropagation(); discountHelp.open()"
+                    (keydown.escape)="$event.stopPropagation(); discountHelp.closeNow()">
+                    Descuento CFDI:
+                    -{{ itemCtrl.get('discount_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                  </span>
+                </app-action-popover>
                 }
 
                 @if ((itemCtrl.get('withheld_amount')?.value ?? 0) > 0) {
-                <span class="discount_badge" [matTooltip]="buildWithheldTooltip(itemCtrl)">
-                  Retenciones CFDI:
-                  -{{ itemCtrl.get('withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                </span>
+                <app-action-popover class="discount_badge" #withheldHelp
+                  [title]="'Desglose de retenciones'"
+                  [items]="buildWithheldTooltip(itemCtrl).split('\n')" kind="info">
+                  <span popover-trigger tabindex="0"
+                    (click)="$event.stopPropagation(); withheldHelp.open()"
+                    (keydown.escape)="$event.stopPropagation(); withheldHelp.closeNow()">
+                    Retenciones CFDI:
+                    -{{ itemCtrl.get('withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                  </span>
+                </app-action-popover>
                 }
 
-                <app-input-field formControlName="amount" label="Importe" type="money">
+                <app-input-field formControlName="amount" label="Importe total" type="money">
                 </app-input-field>
                 <!-- NUEVO: impuestos locales del XML; no modifica descuentos ni retenciones CFDI -->
                 @if (
                   (itemCtrl.get('local_tax_amount')?.value ?? 0) > 0 ||
                   (itemCtrl.get('local_withheld_amount')?.value ?? 0) > 0
                 ) {
-                  <div class="xml-local-tax-info" [matTooltip]="buildLocalTaxTooltip(itemCtrl)">
-                    @if ((itemCtrl.get('local_tax_amount')?.value ?? 0) > 0) {
-                      <span class="xml-local-tax-info__item">
-                        Impuestos locales:
-                        +{{ itemCtrl.get('local_tax_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                      </span>
-                    }
-                    @if ((itemCtrl.get('local_withheld_amount')?.value ?? 0) > 0) {
-                      <span class="xml-local-tax-info__item">
-                        Retenciones locales:
-                        -{{ itemCtrl.get('local_withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                      </span>
-                    }
-                  </div>
+                  <app-action-popover class="c-action-popover--block" #localTaxHelp
+                    [title]="'Impuestos locales del gasto'"
+                    [items]="buildLocalTaxTooltip(itemCtrl).split('\n')" kind="info">
+                    <div class="xml-local-tax-info" popover-trigger tabindex="0"
+                      (click)="$event.stopPropagation(); localTaxHelp.open()"
+                      (keydown.escape)="$event.stopPropagation(); localTaxHelp.closeNow()">
+                      @if ((itemCtrl.get('local_tax_amount')?.value ?? 0) > 0) {
+                        <span class="xml-local-tax-info__item">
+                          Impuestos locales:
+                          +{{ itemCtrl.get('local_tax_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                        </span>
+                      }
+                      @if ((itemCtrl.get('local_withheld_amount')?.value ?? 0) > 0) {
+                        <span class="xml-local-tax-info__item">
+                          Retenciones locales:
+                          -{{ itemCtrl.get('local_withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                        </span>
+                      }
+                    </div>
+                  </app-action-popover>
                 }
 
               </div>
@@ -408,17 +462,29 @@
 
                 <div class="discount_amount">
                   @if ((itemCtrl.get('discount_amount')?.value ?? 0) > 0) {
-                  <span class="discount_badge" [matTooltip]="buildDiscountTooltip(itemCtrl)">
-                    Descuento CFDI:
-                    -{{ itemCtrl.get('discount_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                  </span>
+                  <app-action-popover class="discount_badge" #discountHelp
+                    [title]="'Desglose del descuento'"
+                    [items]="buildDiscountTooltip(itemCtrl).split('\n')" kind="info">
+                    <span popover-trigger tabindex="0"
+                      (click)="$event.stopPropagation(); discountHelp.open()"
+                      (keydown.escape)="$event.stopPropagation(); discountHelp.closeNow()">
+                      Descuento CFDI:
+                      -{{ itemCtrl.get('discount_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                    </span>
+                  </app-action-popover>
                   }
 
                   @if ((itemCtrl.get('withheld_amount')?.value ?? 0) > 0) {
-                  <span class="discount_badge" [matTooltip]="buildWithheldTooltip(itemCtrl)">
-                    Retenciones CFDI:
-                    -{{ itemCtrl.get('withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                  </span>
+                  <app-action-popover class="discount_badge" #withheldHelp
+                    [title]="'Desglose de retenciones'"
+                    [items]="buildWithheldTooltip(itemCtrl).split('\n')" kind="info">
+                    <span popover-trigger tabindex="0"
+                      (click)="$event.stopPropagation(); withheldHelp.open()"
+                      (keydown.escape)="$event.stopPropagation(); withheldHelp.closeNow()">
+                      Retenciones CFDI:
+                      -{{ itemCtrl.get('withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                    </span>
+                  </app-action-popover>
                   }
 
                   <app-input-field formControlName="amount" label="Importe" type="money">
@@ -428,26 +494,36 @@
                     (itemCtrl.get('local_tax_amount')?.value ?? 0) > 0 ||
                     (itemCtrl.get('local_withheld_amount')?.value ?? 0) > 0
                   ) {
-                    <div class="xml-local-tax-info" [matTooltip]="buildLocalTaxTooltip(itemCtrl)">
-                      @if ((itemCtrl.get('local_tax_amount')?.value ?? 0) > 0) {
-                        <span class="xml-local-tax-info__item">
-                          Impuestos locales:
-                          +{{ itemCtrl.get('local_tax_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                        </span>
-                      }
-                      @if ((itemCtrl.get('local_withheld_amount')?.value ?? 0) > 0) {
-                        <span class="xml-local-tax-info__item">
-                          Retenciones locales:
-                          -{{ itemCtrl.get('local_withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
-                        </span>
-                      }
-                    </div>
+                    <app-action-popover class="c-action-popover--block" #localTaxHelp
+                      [title]="'Impuestos locales del gasto'"
+                      [items]="buildLocalTaxTooltip(itemCtrl).split('\n')" kind="info">
+                      <div class="xml-local-tax-info" popover-trigger tabindex="0"
+                        (click)="$event.stopPropagation(); localTaxHelp.open()"
+                        (keydown.escape)="$event.stopPropagation(); localTaxHelp.closeNow()">
+                        @if ((itemCtrl.get('local_tax_amount')?.value ?? 0) > 0) {
+                          <span class="xml-local-tax-info__item">
+                            Impuestos locales:
+                            +{{ itemCtrl.get('local_tax_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                          </span>
+                        }
+                        @if ((itemCtrl.get('local_withheld_amount')?.value ?? 0) > 0) {
+                          <span class="xml-local-tax-info__item">
+                            Retenciones locales:
+                            -{{ itemCtrl.get('local_withheld_amount')?.value | currency:'$':'symbol':'1.2-2' }}
+                          </span>
+                        }
+                      </div>
+                    </app-action-popover>
                   }
 
                 </div>
 
                 <div class="project-cell">
-                  <app-autocomplete formControlName="project_id" label="Proyecto" [remote]="true" catalogType="project">
+                  <app-autocomplete formControlName="project_id" label="Proyecto" [remote]="true" catalogType="project"
+                    [showInfo]="true"
+                    [infoTooltip]="isPurchaseOrderProjectLocked
+                      ? 'El proyecto proviene de la orden de compra y no puede cambiarse desde Gastos.'
+                      : 'Si no seleccionas un proyecto, el concepto quedará pendiente de asignación.'">
                   </app-autocomplete>
                 </div>
               </div>
@@ -461,10 +537,25 @@
     </div>
   </form>
 
-  <app-btns-section [saveDisabled]="
-    isLaborAuto || (isTreasuryLockedExpense
-      ? !canSaveTreasurySupplierCorrection
-      : !form.valid)
-  " (action)="onFooterAction($event)">
-  </app-btns-section>
+  <!-- Resumen visual: no interviene en validaciones, payload ni guardado. -->
+  <div class="c-form-footer">
+    <div class="c-form-footer__summary" aria-label="Resumen del gasto">
+      <span class="c-form-footer__count">
+        {{ itemsFA.length }} concepto{{ itemsFA.length === 1 ? '' : 's' }}
+      </span>
+      <div class="c-form-footer__total">
+        <span class="c-form-footer__label">Total del gasto</span>
+        <strong class="c-form-footer__value">{{ expenseTotalDisplay | currency:'$ ':'symbol':'1.2-2' }}</strong>
+      </div>
+    </div>
+
+    <app-btns-section
+      saveMode="action"
+      form="save-expense-form" [saveDisabled]="
+      saving() || isLaborAuto || (isTreasuryLockedExpense
+        ? !canSaveTreasurySupplierCorrection
+        : !form.valid)
+    " (action)="onFooterAction($event)">
+    </app-btns-section>
+  </div>
 </div>

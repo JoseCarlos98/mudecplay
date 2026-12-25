@@ -37,7 +37,7 @@
   <form
     [formGroup]="form"
     (ngSubmit)="saveData()"
-    id="form"
+    id="save-modal-warehouse-lots"
     class="c-form">
 
     <div class="c-content-form grid md:grid-cols-2 sm:grid-cols-1">
@@ -79,9 +79,10 @@
   </form>
 
   <app-btns-section
+    saveMode="submit"
     type="save"
-    form="form"
+    form="save-modal-warehouse-lots"
     (action)="onBtnsSectionAction($event)"
-    [saveDisabled]="!form.valid">
+    [saveDisabled]="saving() || !form.valid">
   </app-btns-section>
 </div>

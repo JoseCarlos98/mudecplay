@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { Layout } from './layout/layout/layout';
 import { authGuard } from './auth/guards/auth.guard';
 import { rolesGuard } from './auth/guards/roles.guard';
-import { WarehouseLots } from './pages/warehouse-lots/warehouse-lots';
+import { homeRedirect } from './auth/guards/home-redirect';
 
 export const routes: Routes = [
   {
@@ -15,6 +15,11 @@ export const routes: Routes = [
       import('./auth/unauthorized/unauthorized').then((m) => m.Unauthorized),
   },
 
+  {
+    path: '',
+    pathMatch: 'full',
+    redirectTo: homeRedirect,
+  },
   {
     path: '',
     component: Layout,
@@ -79,7 +84,8 @@ export const routes: Routes = [
       },
       {
         path: 'almacen',
-        component: WarehouseLots,
+        loadComponent: () =>
+          import('./pages/warehouse-lots/warehouse-lots').then((m) => m.WarehouseLots),
         canActivate: [rolesGuard],
         data: { roles: ['ALMACEN_EDITOR'] },
       },
@@ -187,5 +193,5 @@ export const routes: Routes = [
   },
 
 
-  { path: '**', redirectTo: 'gastos' },
+  { path: '**', redirectTo: homeRedirect },
 ];

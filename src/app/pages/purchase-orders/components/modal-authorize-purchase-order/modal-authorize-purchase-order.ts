@@ -6,11 +6,13 @@ import {
   Validators,
 } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { finalize } from 'rxjs';
 
 import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
+import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
 import { InputField } from '../../../../shared/ui/input-field/input-field';
 import { Autocomplete } from '../../../../shared/ui/autocomplete/autocomplete';
 
@@ -32,6 +34,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     ReactiveFormsModule,
     ModuleHeader,
     BtnsSection,
+    MatIconModule,
+    LoadingOverlay,
     InputField,
     Autocomplete,
   ],
@@ -163,6 +167,8 @@ export class ModalAuthorizePurchaseOrder implements OnInit {
   }
 
   closeModal(saved?: boolean): void {
+    // Evita cerrar desde el header mientras la operación está en curso.
+    if (this.saving && !saved) return;
     this.dialogRef.close(!!saved);
   }
 

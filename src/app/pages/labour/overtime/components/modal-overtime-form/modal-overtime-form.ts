@@ -1,3 +1,4 @@
+import { MatIconModule } from '@angular/material/icon';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,7 +38,7 @@ type EmployeeSearchOption = Catalog & { areaName: string | null };
   selector: 'app-modal-overtime-form',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule, ModuleHeader,
+    CommonModule, ReactiveFormsModule, ModuleHeader, MatIconModule,
     BtnsSection, InputField, InputDate, InputSelect, Autocomplete,
   ],
   templateUrl: './modal-overtime-form.html',
@@ -52,11 +53,41 @@ export class ModalOvertimeForm implements OnInit {
   private readonly attendanceApi = inject(DailyAssistanceService);
   private readonly catalogsApi = inject(CatalogsService);
 
-  readonly headerConfig = HEADER_CONFIG;
+  readonly headerConfig: ModuleHeaderConfig = this.data.kind === 'overtime' ? {
+    ...HEADER_CONFIG,
+    help: {
+      title: 'Registro de horas extra',
+      message: 'El importe se calcula con el sueldo correspondiente a la jornada.',
+      items: [
+        'Si cambias la fecha, vuelve a elegir al empleado.',
+        'No puede haber dos registros pendientes o autorizados para el mismo empleado, proyecto y fecha.',
+        'Si es un descanso programado, registra primero la jornada normal.',
+      ],
+      kind: 'info',
+    },
+  } : {
+    ...HEADER_CONFIG,
+    help: {
+      title: 'Registro de domingo trabajado',
+      message: 'Registra únicamente domingos. La jornada inicia a las 09:00 y la salida se elige en cortes de 30 minutos.',
+      items: [
+        'A las 12:00 debes elegir entre pagar 3 horas o 1 día completo.',
+        'El importe adicional se calcula con el sueldo correspondiente; no se crean horas ordinarias.',
+        'Si cambias la fecha, vuelve a elegir al empleado.',
+      ],
+      kind: 'info',
+    },
+  };
   saving = false;
   loadingProjects = false;
   selectedEmployee: EmployeeSearchOption | null = null;
   projectOptions: SelectCatalogOption[] = [];
+
+  readonly sundayExitOptions: SelectCatalogOption[] = Array.from({ length: 18 }, (_, index) => {
+    const minutes = 9 * 60 + 30 + index * 30;
+    const time = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+    return { id: time, name: time };
+  });
 
   readonly sundayPaymentOptions: SelectCatalogOption[] = [
     { id: 'hours', name: 'Pagar 3 horas' },
@@ -84,30 +115,38 @@ export class ModalOvertimeForm implements OnInit {
   }
   get modalTitle(): string { return this.isOvertime ? 'Registrar horas extra' : 'Registrar domingo trabajado'; }
 
-  get selectedEmployeeName(): string {
-    return this.selectedEmployee?.name ?? 'Sin seleccionar';
-  }
-
   get selectedAreaName(): string {
     return this.selectedEmployee?.areaName ?? 'Sin área';
   }
 
-  get selectedProjectName(): string {
-    const id = Number(this.form.controls.project_id.value);
-    return this.projectOptions.find((project) => Number(project.id) === id)?.name ?? 'Sin seleccionar';
+  get sundayDateError(): string {
+    return !this.isOvertime && this.form.controls.work_date.valid && !this.isSundayDate
+      ? 'Selecciona una fecha que corresponda a domingo.' : '';
   }
 
-  get displayDate(): string {
-    const date = this.form.controls.work_date.value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-    const [year, month, day] = date.split('-');
-    return `${day}/${month}/${year}`;
+  get sundayPaidTimeLabel(): string {
+    if (this.isOvertime) return '—';
+    const { worked_until, sunday_payment_choice } = this.form.getRawValue();
+    return formatSundayPaidTime(worked_until, sunday_payment_choice);
   }
 
   get formattedDuration(): string {
     const hours = Number(this.form.controls.overtime_hours.value || 0);
     const minutes = Number(this.form.controls.overtime_minutes.value || 0);
     return `${hours} h ${String(minutes).padStart(2, '0')} min`;
+  }
+
+  get durationError(): string {
+    const { overtime_hours: hours, overtime_minutes: minutes } = this.form.controls;
+    if (hours.value == null || minutes.value == null || String(hours.value).trim() === '') {
+      return 'Completa las horas y los minutos.';
+    }
+    const h = Number(hours.value);
+    const m = Number(minutes.value);
+    if (!Number.isInteger(h) || h < 0) return 'Usa horas enteras y captura los minutos por separado.';
+    if (!Number.isInteger(m) || m < 0 || m > 59) return 'Selecciona entre 00 y 59 minutos.';
+    if (h * 60 + m < 1 || h * 60 + m > 1440) return 'La duración debe ser de 1 minuto a 24 horas.';
+    return '';
   }
 
   private get isSundayDate(): boolean {
@@ -146,9 +185,14 @@ export class ModalOvertimeForm implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     ).subscribe((workedUntil) => {
       // Evita mantener una elección oculta al cambiar de 12:00 a otra salida.
-      if (workedUntil.trim() !== '12:00') {
-        this.form.controls.sunday_payment_choice.setValue('');
+      const choice = this.form.controls.sunday_payment_choice;
+      if (!this.isOvertime && workedUntil === '12:00') {
+        choice.setValidators(Validators.required);
+      } else {
+        choice.clearValidators();
+        choice.setValue('', { emitEvent: false });
       }
+      choice.updateValueAndValidity({ emitEvent: false });
     });
     this.form.controls.work_date.valueChanges.pipe(
       distinctUntilChanged(),
@@ -252,4 +296,31 @@ export class ModalOvertimeForm implements OnInit {
     if (this.saving) return;
     this.dialogRef.close(null);
   }
+}
+
+/** Vista previa informativa de la regla vigente del backend, sin calcular importes.
+ * Mantener alineada con calculateLabourSunday; la API sigue siendo la fuente de verdad.
+ */
+function formatSundayPaidTime(workedUntil: string, paymentChoice: string): string {
+  if (!/^\d{2}:\d{2}$/.test(workedUntil)) return '—';
+  const [hour, minute] = workedUntil.split(':').map(Number);
+  const exit = hour * 60 + minute;
+  if ((minute !== 0 && minute !== 30) || exit < 570 || exit > 1080) return '—';
+
+  if (exit === 720) {
+    if (paymentChoice === 'hours') return '3 horas';
+    if (paymentChoice === 'day') return '1 día extra';
+    return 'Por definir';
+  }
+  if (exit >= 960) return '2 días extra';
+  if (exit === 750 || exit === 780) return '1 día extra';
+
+  const extraMinutes = exit < 720 ? exit - 540 : exit - 780;
+  const hours = Math.floor(extraMinutes / 60);
+  const minutes = extraMinutes % 60;
+  const time = [
+    hours > 0 ? `${hours} ${hours === 1 ? 'hora' : 'horas'}` : '',
+    minutes > 0 ? `${minutes} min` : '',
+  ].filter(Boolean).join(' ');
+  return exit < 720 ? time : `1 día + ${time}`;
 }

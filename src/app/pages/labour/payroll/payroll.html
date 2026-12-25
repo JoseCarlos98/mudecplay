@@ -1,18 +1,20 @@
-<div class="payroll-page">
-  <section class="card-content shadow-md payroll-heading-card">
+<div class="c-table-page c-table-page--min-height c-table-page--summary payroll-page">
+  <section class="card-content shadow-md">
     <app-module-header
       title="Nómina"
       [config]="headerConfig"
       (action)="onHeaderAction($event)">
     </app-module-header>
 
-    <form [formGroup]="formFilters" (ngSubmit)="searchWithFilters()">
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 payroll-filters">
+    <form class="payroll-filter-form" [formGroup]="formFilters" (ngSubmit)="searchWithFilters()">
+      <div class="c-filters payroll-filters">
         <app-input-date
           formControlName="dateRange"
           label="Rango de inicio de semana"
           mode="range"
-          [showClear]="true">
+          [showClear]="true"
+          [errorMessage]="formFilters.controls.dateRange.hasError('dateRange')
+            ? 'La fecha final debe ser igual o posterior a la inicial.' : 'Selecciona una fecha válida.'">
         </app-input-date>
 
         <app-input-select
@@ -25,92 +27,79 @@
           formControlName="periodId"
           label="Folio"
           type="text"
-          placeholder="Folio del período">
+          placeholder="Folio del período"
+          errorMessage="Introduce un folio numérico entero mayor que cero.">
         </app-input-field>
 
-        <app-btns-section
-          type="search"
-          [hasActiveFilters]="hasActiveFilters"
-          (action)="onBtnsSectionAction($event)">
-        </app-btns-section>
+        <div class="payroll-filter-actions">
+          <app-btns-section
+            type="search"
+            [hasActiveFilters]="hasActiveFilters"
+            [searchDisabled]="loading()"
+            (action)="onBtnsSectionAction($event)">
+          </app-btns-section>
 
-        @if (canManageAuthorizers) {
-          <div class="payroll-catalog-actions">
-            <button type="button" class="btn-outline payroll-catalog-actions__button"
-              [disabled]="loading()" (click)="openAuthorizersModal()">
-              <mat-icon>verified_user</mat-icon>
-              <span>Autorizadores</span>
-            </button>
-          </div>
-        }
+          @if (canManageAuthorizers) {
+            <div class="payroll-catalog-actions">
+              <button type="button" class="btn-outline payroll-catalog-actions__button"
+                [disabled]="loading()" (click)="openAuthorizersModal()">
+                <mat-icon aria-hidden="true">verified_user</mat-icon>
+                <span>Autorizadores</span>
+              </button>
+            </div>
+          }
+        </div>
       </div>
-
-      @if (formFilters.controls.dateRange.hasError('dateRange')) {
-        <p class="payroll-filter-error">
-          La fecha final debe ser igual o posterior a la inicial.
-        </p>
-      }
-      @if (formFilters.controls.periodId.invalid && formFilters.controls.periodId.touched) {
-        <p class="payroll-filter-error">
-          Introduce un folio numérico entero mayor que cero.
-        </p>
-      }
     </form>
   </section>
 
-  <section class="payroll-summary-grid" aria-label="Resumen de períodos filtrados">
-    <div class="payroll-summary-card payroll-summary-card--info">
-      <div class="payroll-summary-card__icon"><mat-icon>date_range</mat-icon></div>
-      <div class="payroll-summary-card__content">
-        <span class="payroll-summary-card__label">Períodos</span>
-        <strong class="payroll-summary-card__value">{{ tableData.meta.total }}</strong>
+  <section class="c-summary-grid payroll-summary-grid" aria-label="Resumen de períodos filtrados"
+    [attr.aria-busy]="loading()">
+    <div class="c-summary-card c-summary-card--info">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">date_range</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Períodos</span>
+        <strong class="c-summary-card__value">{{ tableData.meta.total }}</strong>
       </div>
     </div>
-    <div class="payroll-summary-card payroll-summary-card--warning">
-      <div class="payroll-summary-card__icon"><mat-icon>schedule</mat-icon></div>
-      <div class="payroll-summary-card__content">
-        <span class="payroll-summary-card__label">Abiertos</span>
-        <strong class="payroll-summary-card__value">{{ summary().open_count }}</strong>
+    <div class="c-summary-card c-summary-card--warning">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">schedule</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Abiertos</span>
+        <strong class="c-summary-card__value">{{ summary().open_count }}</strong>
       </div>
     </div>
-    <div class="payroll-summary-card payroll-summary-card--success">
-      <div class="payroll-summary-card__icon"><mat-icon>verified</mat-icon></div>
-      <div class="payroll-summary-card__content">
-        <span class="payroll-summary-card__label">Cerrados</span>
-        <strong class="payroll-summary-card__value">{{ summary().closed_count }}</strong>
+    <div class="c-summary-card c-summary-card--success">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">verified</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Cerrados</span>
+        <strong class="c-summary-card__value">{{ summary().closed_count }}</strong>
       </div>
     </div>
   </section>
 
-  <section class="card-content payroll-board" aria-label="Listado de períodos de nómina">
-    <div class="payroll-table-layout">
-      <div class="payroll-table-scroll">
-        <div class="c-module-table">
-          <app-data-table
-            [data]="tableData.data"
-            [columnsConfig]="columnsConfig"
-            [displayedColumns]="displayedColumns"
-            [extraActions]="actions"
-            [actionPermissions]="permissions"
-            [sorts]="sorts"
-            (sortChange)="onSortChange($event)"
-            (action)="onTableAction($event)"
-            emptyLabel="No hay períodos de nómina para mostrar.">
-          </app-data-table>
-        </div>
-      </div>
+  <section class="c-module-table" aria-label="Listado de períodos de nómina"
+    [attr.aria-busy]="loading()">
+    <app-data-table
+      [data]="tableData.data"
+      [columnsConfig]="columnsConfig"
+      [displayedColumns]="displayedColumns"
+      [extraActions]="actions"
+      [actionPermissions]="permissions"
+      [sorts]="sorts"
+      (sortChange)="onSortChange($event)"
+      (action)="onTableAction($event)"
+      emptyLabel="No hay períodos de nómina para mostrar.">
+    </app-data-table>
 
-      <div class="payroll-paginator-bar">
-        <mat-paginator
-          [length]="tableData.meta.total"
-          [pageSize]="filters.limit"
-          [pageIndex]="filters.page - 1"
-          [pageSizeOptions]="pageSizeOptions"
-          (page)="onPageChange($event)"
-          showFirstLastButtons>
-        </mat-paginator>
-      </div>
-    </div>
+    <mat-paginator
+      [length]="tableData.meta.total"
+      [pageSize]="filters.limit"
+      [pageIndex]="filters.page - 1"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
   </section>
 
   <app-loading-overlay

@@ -10,6 +10,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { ActionPopover } from '../data-table/components/action-popover/action-popover';
 import { normalizeTextOnBlur } from '../../helpers/general-helpers';
 
 type InputKind = 'text' | 'number' | 'money' | 'phone' | 'email';
@@ -17,7 +18,7 @@ type InputKind = 'text' | 'number' | 'money' | 'phone' | 'email';
 @Component({
   selector: 'app-input-field',
   standalone: true,
-  imports: [CommonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatButtonModule],
+  imports: [CommonModule, MatFormFieldModule, MatInputModule, MatIconModule, MatButtonModule, ActionPopover],
   templateUrl: './input-field.html',
   styleUrls: ['./input-field.scss'],
 })
@@ -27,6 +28,10 @@ export class InputField implements ControlValueAccessor {
   @Input() placeholder: string = '';
   @Input() type: InputKind = 'text';
   @Input() maxLength: number | null = 255;
+
+  /** Ayuda contextual opcional, con la misma API de Autocomplete. */
+  @Input() showInfo = false;
+  @Input() infoTooltip = '';
 
   /** MODO FILTRO
    * Si es true:

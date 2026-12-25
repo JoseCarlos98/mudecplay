@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -48,6 +48,8 @@ function samePassword(group: AbstractControl): ValidationErrors | null {
   styleUrl: './user-modal.scss',
 })
 export class UserModal {
+  readonly saving = signal(false);
+
   private readonly usersService = inject(UsersService);
   private readonly catalogsService = inject(CatalogsService);
   private readonly dialogRef = inject(MatDialogRef<UserModal>);
@@ -132,6 +134,7 @@ export class UserModal {
   }
 
   saveData() {
+    if (this.saving()) return;
     if (this.isEdit) return;
     if (this.form.invalid || !this.canSave) {
       this.form.markAllAsTouched();
@@ -149,8 +152,10 @@ export class UserModal {
       password: v.password,
     };
 
+    this.saving.set(true);
     this.usersService
       .create(payload)
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (response) => {          
           if (response.success) this.closeModal(true);
@@ -160,6 +165,7 @@ export class UserModal {
   }
 
   updateData() {
+    if (this.saving()) return;
     if (!this.isEdit) return;
     if (this.form.invalid || !this.canSave) {
       this.form.markAllAsTouched();
@@ -178,8 +184,10 @@ export class UserModal {
       ...(v.password?.trim() ? { password: v.password } : {}),
     };
 
+    this.saving.set(true);
     this.usersService
       .update(this.data?.id!, payload)
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (response) => {
           if (response.success) this.closeModal(true);

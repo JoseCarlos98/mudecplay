@@ -60,6 +60,16 @@ const REFRESH_INTERVAL_MS =
 
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta la situación financiera de los proyectos abiertos.',
+    items: [
+      'Los proyectos sin monto definido aparecen en el monitor, pero no calculan porcentajes, CxC proyectada ni utilidad estimada.',
+      'El flujo disponible corresponde a lo cobrado menos lo invertido.',
+      'Los totales financieros consideran proyectos con monto definido.',
+    ],
+    kind: 'info',
+  },
 
   showNew:
     false,

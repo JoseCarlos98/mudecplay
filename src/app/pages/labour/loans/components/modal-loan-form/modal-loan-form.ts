@@ -60,7 +60,18 @@ const validMoneyPrecision: ValidatorFn = (
     : { moneyPrecision: true };
 };
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Datos de la solicitud',
+    message: 'La fecha de solicitud indica cuándo se pidió el préstamo, no cuándo se entregó.',
+    items: [
+      'Captura un importe mayor a $0.00, con hasta dos decimales.',
+      'El motivo debe contener entre 5 y 500 caracteres.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-loan-form',
@@ -89,8 +100,8 @@ export class ModalLoanForm {
   readonly headerConfig = HEADER_CONFIG;
   saving = false;
 
-  /** Catálogo real para el autocompletado individual compartido. */
-  employeeCatalog: Catalog[] = [];
+  // Mismo catálogo real del empleado; consulta por término en lugar de descargarlo completo.
+  readonly searchEmployees = (term: string) => this.employeesService.getCatalog(term);
   selectedEmployee: Catalog | null = null;
 
   readonly form = this.fb.group({
@@ -111,15 +122,7 @@ export class ModalLoanForm {
   });
 
   constructor() {
-    this.employeesService.getCatalog()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (catalog) => { this.employeeCatalog = catalog ?? []; },
-        // El interceptor ya informa errores del backend.
-        error: () => { this.employeeCatalog = []; },
-      });
-
-    // El CVA compartido emite un texto al escribir y un ID al seleccionar.
+    // El CVA compartido invalida la selección cuando el usuario cambia el texto.
     // Nunca aceptamos texto libre como un empleado seleccionado.
     this.form.controls.employee.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))

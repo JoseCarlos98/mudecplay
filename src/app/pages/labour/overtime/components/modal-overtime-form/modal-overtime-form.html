@@ -1,103 +1,100 @@
-<div class="c-modal">
+<div class="c-modal c-modal--entry">
   <app-module-header
     [title]="modalTitle"
     [config]="headerConfig"
     (action)="closeModal()">
   </app-module-header>
 
-  <div class="overtime-form-body">
-    <div class="overtime-summary">
-      <div class="overtime-summary-grid">
-        <div class="overtime-summary-item">
-          <span class="overtime-summary-item__label">Empleado</span>
-          <span class="overtime-summary-item__value">{{ selectedEmployeeName }}</span>
-        </div>
-        <div class="overtime-summary-item">
-          <span class="overtime-summary-item__label">Área</span>
-          <span class="overtime-summary-item__value">{{ selectedAreaName }}</span>
-        </div>
-        <div class="overtime-summary-item">
-          <span class="overtime-summary-item__label">Fecha</span>
-          <span class="overtime-summary-item__value">{{ displayDate }}</span>
-        </div>
-        <div class="overtime-summary-item">
-          <span class="overtime-summary-item__label">Proyecto</span>
-          <span class="overtime-summary-item__value">{{ selectedProjectName }}</span>
-        </div>
-      </div>
+  <ng-template #assignmentFields>
+    <div class="md:col-span-1">
+      <app-input-date [formControl]="form.controls.work_date" label="Fecha"
+        mode="single" [showClear]="false"></app-input-date>
+    </div>
+    <div class="md:col-span-1">
+      @if (form.controls.work_date.valid) {
+        @for (date of [form.controls.work_date.value]; track date) {
+          <app-autocomplete [formControl]="form.controls.employee_id" label="Empleado"
+            placeholder="Buscar trabajador" [remote]="true"
+            [remoteSearch]="searchEmployees"
+            (optionSelected)="onEmployeeSelected($event, date)">
+          </app-autocomplete>
+        }
+      } @else {
+        <p class="text-sm">Selecciona una fecha válida para buscar al empleado.</p>
+      }
+    </div>
+    <div class="md:col-span-1">
+      <app-input-select [formControl]="form.controls.project_id" label="Proyecto"
+        [options]="projectOptions"></app-input-select>
+    </div>
+  </ng-template>
+
+  <form id="overtime-entry" class="c-modal-entry__body" [formGroup]="form" [attr.aria-busy]="saving">
+    <div class="c-modal-entry__row">
+      <ng-container [ngTemplateOutlet]="assignmentFields"></ng-container>
     </div>
 
-    <form [formGroup]="form" class="overtime-form c-form">
-      <div class="c-content-form grid md:grid-cols-3 sm:grid-cols-1">
-        <div class="md:col-span-1">
-          <app-input-date formControlName="work_date" label="Fecha"
-            mode="single" [showClear]="false"></app-input-date>
-        </div>
-        <div class="md:col-span-1">
-          @if (form.controls.work_date.valid) {
-            @for (date of [form.controls.work_date.value]; track date) {
-              <app-autocomplete formControlName="employee_id" label="Empleado"
-                placeholder="Buscar trabajador" [remote]="true"
-                [remoteSearch]="searchEmployees"
-                (optionSelected)="onEmployeeSelected($event, date)">
-              </app-autocomplete>
-            }
-          } @else {
-            <p class="text-sm">Selecciona una fecha válida para buscar al empleado.</p>
-          }
-        </div>
-        <div class="md:col-span-1">
-          <app-input-select formControlName="project_id" label="Proyecto"
-            [options]="projectOptions"></app-input-select>
-        </div>
-
-        @if (isOvertime) {
-          <div class="md:col-span-1">
-            <app-input-field formControlName="overtime_hours" label="Horas"
-              type="number"></app-input-field>
-          </div>
-          <div class="md:col-span-1">
-            <app-input-select formControlName="overtime_minutes" label="Minutos"
-              [options]="minutesOptions"></app-input-select>
-          </div>
-        } @else {
-          <div class="md:col-span-1">
-            <app-input-field formControlName="worked_until" label="Trabajó hasta (HH:mm)"
-              type="text"></app-input-field>
-          </div>
-          @if (requiresSundayPaymentChoice) {
-            <div class="md:col-span-1">
-              <app-input-select formControlName="sunday_payment_choice" label="Pago a las 12:00"
-                [options]="sundayPaymentOptions"></app-input-select>
-            </div>
-          }
+    @if (selectedEmployee || loadingProjects) {
+      <div class="overtime-context" role="status">
+        @if (selectedEmployee) {
+          <span>Área <strong>{{ selectedAreaName }}</strong></span>
         }
+        @if (loadingProjects) { <span>Cargando proyectos…</span> }
       </div>
+    }
 
-      <div class="overtime-preview overtime-preview--info">
-        @if (isOvertime) {
-          <div><strong>Duración:</strong> {{ formattedDuration }}</div>
-        } @else {
-          <div><strong>Trabajó hasta:</strong> {{ form.controls.worked_until.value }}</div>
-          <div><strong>Turno dominical:</strong> inicia a las 09:00; cortes de 30 minutos.</div>
-          @if (requiresSundayPaymentChoice) {
-            <div><strong>Regla 12:00:</strong> selecciona pagar 3 horas o 1 día completo.</div>
-          }
-          <div><strong>Costo:</strong> el importe adicional se asigna al proyecto elegido; no se crean horas ordinarias desde este formulario.</div>
-        }
-        <div><strong>Importe:</strong> lo calcula y registra NestJS con el sueldo correspondiente.</div>
-        <div><strong>Estado inicial:</strong> pendiente. No se crea ningún gasto hasta autorizar.</div>
-        @if (loadingProjects) {
-          <div>Cargando proyectos...</div>
-        }
-        @if (!isOvertime && !saveDisabled && form.controls.work_date.valid) {
-          <div>Confirma la fecha y hora de salida antes de guardar.</div>
-        }
+    @if (sundayDateError) {
+      <p class="c-modal-entry__error" role="alert">{{ sundayDateError }}</p>
+    }
+
+    @if (isOvertime) {
+      <div class="c-modal-entry__row">
+        <app-input-field formControlName="overtime_hours" label="Horas" type="number">
+        </app-input-field>
+        <app-input-select formControlName="overtime_minutes" label="Minutos" [options]="minutesOptions">
+        </app-input-select>
+        <div class="c-modal-entry__result" role="status" aria-atomic="true">
+          <mat-icon aria-hidden="true">timer</mat-icon>
+          <div>
+            <span>Duración total</span>
+            <strong>{{ durationError ? '—' : formattedDuration }}</strong>
+          </div>
+        </div>
       </div>
-    </form>
-  </div>
-
-  <app-btns-section class="modal-actions-spacer" type="save"
-    [saveDisabled]="saveDisabled" (action)="onBtnsSectionAction($event)">
+      @if (durationError) {
+        <p class="c-modal-entry__error" role="alert">{{ durationError }}</p>
+      }
+    } @else {
+      <div class="c-modal-entry__row">
+        <app-input-select formControlName="worked_until" label="Trabajó hasta"
+          [options]="sundayExitOptions" [notclean]="true">
+        </app-input-select>
+        @if (requiresSundayPaymentChoice) {
+          <app-input-select formControlName="sunday_payment_choice" label="Pago a las 12:00"
+            [options]="sundayPaymentOptions" placeholder="Seleccionar modalidad">
+          </app-input-select>
+        }
+        <div class="c-modal-entry__result" role="status" aria-atomic="true">
+          <mat-icon aria-hidden="true">timer</mat-icon>
+          <div>
+            <span>Tiempo a pagar</span>
+            <strong>{{ sundayPaidTimeLabel }}</strong>
+          </div>
+        </div>
+      </div>
+    }
+    <div class="c-modal-help c-modal-help--info">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      @if (isOvertime) {
+        <span>El registro quedará <strong>pendiente de autorización</strong>. El gasto se genera al autorizarlo.</span>
+      } @else {
+        <span>El registro quedará <strong>pendiente de autorización</strong>. El gasto adicional se asigna al proyecto al autorizarlo.</span>
+      }
+    </div>
+  </form>
+  <app-btns-section type="save" saveMode="action" form="overtime-entry"
+    [saveLabel]="saving ? 'Registrando…' : modalTitle"
+    [saveDisabled]="saveDisabled || (isOvertime && !!durationError)" [cancelDisabled]="saving"
+    (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 </div>

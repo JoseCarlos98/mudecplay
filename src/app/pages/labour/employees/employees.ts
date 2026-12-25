@@ -56,9 +56,7 @@ import {
   DataTable,
 } from '../../../shared/ui/data-table/data-table';
 
-import {
-  InputField,
-} from '../../../shared/ui/input-field/input-field';
+import { SearchMultiSelect } from '../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 
 import {
   InputSelect,
@@ -253,6 +251,16 @@ const DISPLAYED_COLUMNS:
 
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta la situación personal y laboral de cada trabajador.',
+    items: [
+      'El estatus depende de las fechas de ingreso, baja y reingreso.',
+      'Una baja efectiva desactiva la participación en llegadas, retardos y nómina. Tras guardar el reingreso, habilita las opciones manualmente.',
+      'Los cambios no modifican nóminas cerradas. Recalcula los borradores afectados.',
+    ],
+    kind: 'info',
+  },
 
   showNew: true,
 
@@ -277,7 +285,7 @@ const HEADER_CONFIG:
 
     ModuleHeader,
     DataTable,
-    InputField,
+    SearchMultiSelect,
     InputSelect,
     BtnsSection,
     MatPaginatorModule,
@@ -373,14 +381,11 @@ export class Employees
       limit:
         5,
 
-      full_name:
-        null,
+      employee_ids:
+        [],
 
-      curp:
-        null,
-
-      employee_area_id:
-        null,
+      employee_area_ids:
+        [],
 
       employment_status:
         null,
@@ -421,23 +426,11 @@ export class Employees
   formFilters =
     this.fb.group({
 
-      fullName:
-        this.fb.control<string>(
-          '',
-        ),
+      employees:
+        this.fb.nonNullable.control<Catalog[]>([]),
 
-      curp:
-        this.fb.control<string>(
-          '',
-        ),
-
-      area:
-        this.fb.control<
-          number |
-          null
-        >(
-          null,
-        ),
+      areas:
+        this.fb.nonNullable.control<Array<number | string>>([]),
 
       employmentStatus:
         this.fb.control<
@@ -649,6 +642,13 @@ export class Employees
         .getRawValue();
 
 
+    const employeeIds = [...new Set(
+      value.employees.map(item => Number(item.id)).filter(id => Number.isSafeInteger(id) && id > 0),
+    )];
+    const areaIds = [...new Set(
+      value.areas.map(Number).filter(id => Number.isSafeInteger(id) && id > 0),
+    )];
+
     this.filters = {
 
       ...this.filters,
@@ -656,19 +656,11 @@ export class Employees
       page:
         1,
 
-      full_name:
-        value.fullName
-          ?.trim() ||
-        null,
+      employee_ids:
+        employeeIds,
 
-      curp:
-        value.curp
-          ?.trim() ||
-        null,
-
-      employee_area_id:
-        value.area ??
-        null,
+      employee_area_ids:
+        areaIds,
 
       employment_status:
         value.employmentStatus ??
@@ -724,14 +716,11 @@ export class Employees
     this.formFilters.reset(
       {
 
-        fullName:
-          '',
+        employees:
+          [],
 
-        curp:
-          '',
-
-        area:
-          null,
+        areas:
+          [],
 
         employmentStatus:
           null,
@@ -754,14 +743,11 @@ export class Employees
       limit:
         this.filters.limit,
 
-      full_name:
-        null,
+      employee_ids:
+        [],
 
-      curp:
-        null,
-
-      employee_area_id:
-        null,
+      employee_area_ids:
+        [],
 
       employment_status:
         null,
@@ -787,18 +773,13 @@ export class Employees
 
 
     return !!(
-      form.fullName
-        ?.trim() ||
-
-      form.curp
-        ?.trim() ||
-
-      form.area ||
-
+      form.employees.length ||
+      form.areas.length ||
       form.employmentStatus ||
-
-      this.sorts.length >
-      0
+      this.filters.employee_ids?.length ||
+      this.filters.employee_area_ids?.length ||
+      this.filters.employment_status ||
+      this.sorts.length > 0
     );
   }
 

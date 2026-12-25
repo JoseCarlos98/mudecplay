@@ -34,7 +34,19 @@ import {
 import { formatClockDiscount, getClockArrivalDisplay } from './interfaces/clock-arrival-display.helper';
 
 const MAX_EXCEL_BYTES = 10 * 1024 * 1024;
-const HEADER_CONFIG: ModuleHeaderConfig = { formFull: true, showNew: false, showUploadXml: false };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Importa y revisa los marcajes del reloj checador.',
+    items: [
+      'La vinculación entre el trabajador del reloj y el empleado se conserva para futuras cargas.',
+      'Al guardar, se procesan las llegadas elegibles; las incidencias quedan pendientes de revisión.',
+      'Las filas ya aplicadas u omitidas no se procesan de nuevo.',
+    ],
+    kind: 'info',
+  },
+  formFull: true, showNew: false, showUploadXml: false
+};
 
 const STAGED_COLUMNS: ColumnsConfig[] = [
   { key: 'row_index', label: '#', align: 'center' },

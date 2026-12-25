@@ -141,6 +141,16 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Consulta existencias por lote y gasto de origen.',
+    items: [
+      'Disponible es la cantidad del lote que todavía puede asignarse; usado es lo ya consumido.',
+      'Al asignar material se registra el importe correspondiente en el proyecto.',
+      'Puedes consultar el historial de movimientos de cada lote.',
+    ],
+    kind: 'info',
+  },
   showNew: false,
 };
 

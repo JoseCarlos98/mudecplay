@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { DateRangeValue, InputDate } from '../../../../../../shared/ui/input-date/input-date';
 
@@ -36,7 +37,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
-import { finalize } from 'rxjs';
+import { distinctUntilChanged, finalize, map } from 'rxjs';
 
 import * as entity from '../../interfaces/treasury-accounts-payable.interfaces';
 
@@ -122,6 +123,11 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   private readonly storage = inject(LocalStorageService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  // Contexto temporal de navegación. No se guarda en los filtros normales.
+  readonly contextOrderId = signal<number | null>(null);
 
   readonly bankMovement = input<entity.TreasuryAvailableOutflowTableRow | null>(null);
 
@@ -190,6 +196,10 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
     },
     meta: { page: 1, limit: 10, total: 0, total_pages: 0 },
   });
+
+  readonly contextOrderFolio = computed(() =>
+    this.tableData().data.find((order) => order.purchase_order_id === this.contextOrderId())?.folio ?? null,
+  );
 
   private requestSequence = 0;
 
@@ -287,10 +297,44 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
   }
 
   ngOnInit(): void {
-    this.restoreFilters();
+    this.route.queryParamMap.pipe(
+      map((params) => {
+        const rawId = params.get('purchaseOrderId');
+        const id = Number(rawId);
+        return rawId && /^\d+$/.test(rawId) && Number.isSafeInteger(id) && id > 0 ? id : null;
+      }),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe((id) => {
+      this.contextOrderId.set(id);
+      this.filterError.set(null);
+      this.resetFilterForm();
+      this.filters.set({ ...this.buildFiltersFromUi(1, 10), sorts: [...DEFAULT_ORDER_SORTS] });
 
-    this.loadPendingPurchaseOrders();
+      // Al volver al listado se recupera la búsqueda previa, no la vista contextual.
+      if (id === null) this.restoreFilters();
 
+      this.loadPendingPurchaseOrders();
+    });
+  }
+
+  leaveOrderContext(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { purchaseOrderId: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private resetFilterForm(): void {
+    this.filterForm.reset({
+      dateRange: null,
+      search: '',
+      amount: null,
+      suppliersIds: [],
+      projectIds: [],
+    }, { emitEvent: false });
   }
 
   private normalizeAmountFilter(value: unknown): number | null {
@@ -319,6 +363,7 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
     return {
       page,
       limit,
+      purchase_order_id: this.contextOrderId(),
       search: ui.search?.trim() || '',
       amount: this.normalizeAmountFilter(ui.amount),
       supplier_id: null,
@@ -333,6 +378,8 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
   }
 
   private saveFilters(): void {
+    if (this.contextOrderId() !== null) return;
+
     const ui = this.filterForm.getRawValue();
 
     const saved: StoredPurchaseOrderUiFilters = {
@@ -484,15 +531,13 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
   }
 
   clearFilters(): void {
-    this.filterError.set(null);
+    if (this.contextOrderId() !== null) {
+      this.leaveOrderContext();
+      return;
+    }
 
-    this.filterForm.reset({
-      dateRange: null,
-      search: '',
-      amount: null,
-      suppliersIds: [],
-      projectIds: [],
-    }, { emitEvent: false });
+    this.filterError.set(null);
+    this.resetFilterForm();
 
     this.filters.set({ ...this.buildFiltersFromUi(), sorts: [...DEFAULT_ORDER_SORTS] });
 

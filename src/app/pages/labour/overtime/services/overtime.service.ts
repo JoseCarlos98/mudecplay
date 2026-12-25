@@ -149,6 +149,11 @@ export class OvertimeService {
       .set('limit', String(filters.limit));
 
     if (filters.work_date) params = params.set('work_date', filters.work_date);
+    if (filters.work_date_from) params = params.set('work_date_from', filters.work_date_from);
+    if (filters.work_date_to) params = params.set('work_date_to', filters.work_date_to);
+    if (filters.employee_area_ids?.length) {
+      params = params.set('employee_area_ids', filters.employee_area_ids.join(','));
+    }
     if (filters.employee_name?.trim()) {
       params = params.set('employee_name', filters.employee_name.trim());
     }

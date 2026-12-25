@@ -6,11 +6,13 @@ import {
   Input,
   OnChanges,
   Output,
+  signal,
   SimpleChanges,
   TemplateRef,
 } from '@angular/core';
 
-import { CommonModule } from '@angular/common';
+import { CommonModule, registerLocaleData } from '@angular/common';
+import localeEsMx from '@angular/common/locales/es-MX';
 
 import {
   MatTableDataSource,
@@ -44,6 +46,23 @@ import { RoleCode } from '../../../auth/interfaces/auth.interface';
 
 import { ActionPopover } from './components/action-popover/action-popover';
 
+// Registrar español de México sin cambiar el locale global del ERP.
+registerLocaleData(localeEsMx, 'es-MX');
+
+// Preferencia visual compartida por todas las instancias de DataTable.
+const SHOW_DISABLED_ACTIONS_KEY = 'mudecplay_table_show_disabled_actions';
+
+function readShowDisabledActions(): boolean {
+  try {
+    // Mantener el comportamiento actual hasta que el usuario elija ocultarlas.
+    return localStorage.getItem(SHOW_DISABLED_ACTIONS_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+const showDisabledActionsPreference = signal(readShowDisabledActions());
+
 @Component({
   selector: 'app-data-table',
 
@@ -72,6 +91,26 @@ export class DataTable<T>
 
   private readonly permissionsService =
     inject(PermissionsService);
+
+  readonly showDisabledActions = showDisabledActionsPreference.asReadonly();
+
+  toggleDisabledActions(event?: Event): void {
+    event?.stopPropagation();
+
+    const show = !this.showDisabledActions();
+    showDisabledActionsPreference.set(show);
+
+    try {
+      localStorage.setItem(SHOW_DISABLED_ACTIONS_KEY, String(show));
+    } catch {
+      // Si el navegador no permite guardar preferencias, mantener el cambio
+      // durante la sesión actual sin interrumpir el uso de la tabla.
+    }
+  }
+
+  shouldRenderAction(disabled: boolean): boolean {
+    return this.showDisabledActions() || !disabled;
+  }
 
   private readonly DEFAULT_DELETE_ROLES:
     RoleCode[] = [
@@ -176,6 +215,10 @@ export class DataTable<T>
   @Input()
   expandable =
     false;
+
+  /** Expansión inicial opcional de una fila visible. No selecciona ni emite acciones. */
+  @Input()
+  initialExpandedRowKey: DataTableRowKey | null = null;
 
   /**
    * Plantilla enviada desde
@@ -339,6 +382,15 @@ export class DataTable<T>
     ) {
       this.expandedRowKey =
         null;
+    } else if (
+      changes['initialExpandedRowKey'] &&
+      this.initialExpandedRowKey !== null &&
+      this.dataSource.data.some((row) =>
+        this.getRowKey(row) === this.initialExpandedRowKey && this.canExpandRow(row),
+      )
+    ) {
+      // Solo al suministrar la clave; los clics posteriores siguen controlando la expansión.
+      this.expandedRowKey = this.initialExpandedRowKey;
     }
   }
 

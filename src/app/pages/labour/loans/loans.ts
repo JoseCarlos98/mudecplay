@@ -3,7 +3,7 @@ import { consumePayrollIncident } from '../payroll/utils/payroll-incident-route'
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { finalize, Subscription, take } from 'rxjs';
@@ -63,6 +63,22 @@ function sanitizeCatalogs(input: unknown): Catalog[] {
   return [...items.values()];
 }
 
+function validDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function rangeError(control: AbstractControl): ValidationErrors | null {
+  const range = control.value as DateRangeValue | null;
+  if (!range) return null;
+  const { startDate, endDate } = range;
+  if ((startDate != null && !validDay(startDate)) || (endDate != null && !validDay(endDate))) {
+    return { matDatepickerParse: true };
+  }
+  return startDate && endDate && startDate > endDate ? { rangeOrder: true } : null;
+}
+
 @Component({
   selector: 'app-loans',
   standalone: true,
@@ -85,7 +101,19 @@ export class Loans implements OnInit {
   initialLoanError = '';
   readonly loadingTable = signal(false);
   readonly summary = signal<LoansSummary>({ ...EMPTY_SUMMARY });
-  readonly headerConfig: ModuleHeaderConfig = { showNew: true, newRoles: ['PRESTAMOS_EDITOR'] };
+  readonly headerConfig: ModuleHeaderConfig = {
+    help: {
+      title: '¿Cómo funciona este módulo?',
+      message: 'Consulta solicitudes, entregas y abonos. Los indicadores resumen todos los registros filtrados, no solo la página visible.',
+      items: [
+        'Una solicitud pendiente se activa al confirmar la entrega del dinero.',
+        'Saldo real: deuda pendiente. Reservado: descuentos de nómina aún por aplicar o conciliar.',
+        'Disponible: saldo real menos reservas, para abonos manuales de préstamos activos. Los abonos de nómina se corrigen desde Nómina.',
+      ],
+      kind: 'info',
+    },
+    showNew: true, newLabel: 'Nueva solicitud', newRoles: ['PRESTAMOS_EDITOR']
+  };
   readonly pageSizeOptions = [5, 10, 25, 50];
   readonly statusOptions: SelectCatalogOption[] = [
     { id: '', name: 'Todos' }, { id: 'pending', name: 'Pendiente' },
@@ -114,7 +142,7 @@ export class Loans implements OnInit {
     { key: 'employee_display', label: 'Empleado', sortable: true, sortKey: 'employee_name' },
     { key: 'requested_on', label: 'Solicitud', type: 'date', sortable: true, sortKey: 'requested_on' },
     { key: 'disbursed_on', label: 'Entregado', type: 'date', fallback: '—', sortable: true, sortKey: 'disbursed_on' },
-    { key: 'principal_amount_value', label: 'Principal', type: 'money', align: 'right', sortable: true, sortKey: 'principal_amount' },
+    { key: 'principal_amount_value', label: 'Importe solicitado', type: 'money', align: 'right', sortable: true, sortKey: 'principal_amount' },
     { key: 'remaining_balance_value', label: 'Saldo real', type: 'money', align: 'right', sortable: true, sortKey: 'remaining_balance' },
     { key: 'reserved_amount_value', label: 'Reservado', type: 'money', align: 'right', fallback: '—' },
     { key: 'available_balance_value', label: 'Disponible', type: 'money', align: 'right', fallback: '—' },
@@ -128,7 +156,7 @@ export class Loans implements OnInit {
     employees: this.fb.nonNullable.control<Catalog[]>([]),
     status: this.fb.control<LoanStatus | null>(null),
     // Un solo ControlValueAccessor de rango (mismo patrón que Gastos).
-    dateRange: this.fb.control<DateRangeValue | null>(null),
+    dateRange: this.fb.control<DateRangeValue | null>(null, rangeError),
   });
   filters: LoansUiFilters = {
     employees: [], status: null, requestedFrom: '', requestedTo: '', page: 1, limit: 5, sorts: [],
@@ -160,7 +188,9 @@ export class Loans implements OnInit {
   }
   get hasActiveFilters(): boolean {
     const v = this.formFilters.getRawValue();
-    return !!(v.employees?.length || v.status || v.dateRange?.startDate || v.dateRange?.endDate || this.sorts.length);
+    return !!(v.employees?.length || v.status || v.dateRange?.startDate || v.dateRange?.endDate ||
+      this.formFilters.controls.dateRange.invalid || this.sorts.length ||
+      this.filters.employees.length || this.filters.status || this.filters.requestedFrom || this.filters.requestedTo);
   }
   private backendFilters(): LoansFilters {
     return {
@@ -229,17 +259,15 @@ export class Loans implements OnInit {
     }
   }
   searchWithFilters(): void {
-    this.cancelInitialLoanLookup();
-    const v = this.formFilters.getRawValue();
-    // El datepicker entrega { startDate, endDate } como YYYY-MM-DD | null.
-    // NestJS mantiene sus campos existentes requested_from/requested_to.
-    const requestedFrom = v.dateRange?.startDate ?? '';
-    const requestedTo = v.dateRange?.endDate ?? '';
-    if (requestedFrom && requestedTo && requestedFrom > requestedTo) {
-      this.formFilters.controls.dateRange.setErrors({ dateRange: true });
-      this.formFilters.controls.dateRange.markAsTouched();
+    if (this.formFilters.invalid) {
+      this.formFilters.markAllAsTouched();
       return;
     }
+    this.cancelInitialLoanLookup();
+    const v = this.formFilters.getRawValue();
+    // El datepicker entrega YYYY-MM-DD | null; el contrato de NestJS no cambia.
+    const requestedFrom = v.dateRange?.startDate ?? '';
+    const requestedTo = v.dateRange?.endDate ?? '';
     this.filters = {
       employees: sanitizeCatalogs(v.employees), status: v.status ?? null,
       requestedFrom, requestedTo,
@@ -329,6 +357,9 @@ export class Loans implements OnInit {
     const page = Number(saved.page);
     const limit = Number(saved.limit);
     const status = saved.status;
+    const requestedFrom = validDay(saved.requestedFrom) ? saved.requestedFrom : '';
+    const requestedTo = validDay(saved.requestedTo) ? saved.requestedTo : '';
+    const reversedRange = !!(requestedFrom && requestedTo && requestedFrom > requestedTo);
     this.sorts = Array.isArray(saved.sorts)
       ? saved.sorts.filter((x) => x &&
         ['employee_name', 'requested_on', 'disbursed_on', 'principal_amount', 'remaining_balance',
@@ -339,8 +370,8 @@ export class Loans implements OnInit {
       employees: sanitizeCatalogs(saved.employees),
       status: status === 'pending' || status === 'active' || status === 'settled' || status === 'cancelled'
         ? status : null,
-      requestedFrom: typeof saved.requestedFrom === 'string' ? saved.requestedFrom : '',
-      requestedTo: typeof saved.requestedTo === 'string' ? saved.requestedTo : '',
+      requestedFrom: reversedRange ? '' : requestedFrom,
+      requestedTo: reversedRange ? '' : requestedTo,
       page: Number.isSafeInteger(page) && page > 0 ? page : 1,
       limit: this.pageSizeOptions.includes(limit) ? limit : 5,
       sorts: [...this.sorts],

@@ -29,6 +29,10 @@ export class ActionPopover implements OnDestroy {
   @Input() items: string[] = [];
   @Input() kind: ActionPopoverKind = 'warning';
 
+  /** Disparador informativo opcional junto a etiquetas o títulos.
+   * Los consumidores con popover-trigger conservan su propio disparador. */
+  @Input() infoTrigger = false;
+
   /**
    * Si en algún uso quieres desactivar totalmente el popover.
    */

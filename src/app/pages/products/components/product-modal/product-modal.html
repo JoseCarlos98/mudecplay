@@ -5,7 +5,7 @@
     (action)="closeModal()">
   </app-module-header>
 
-  <form [formGroup]="form" id="form" class="c-form">
+  <form [formGroup]="form" id="save-product-modal" class="c-form">
     <div class="c-content-form grid md:grid-cols-3 sm:grid-cols-1 gap-4">
 
       <!-- Nombre obligatorio -->
@@ -39,8 +39,10 @@
   </form>
 
   <app-btns-section
+    saveMode="action"
+    form="save-product-modal"
     type="save"
-    [saveDisabled]="!form.valid"
+    [saveDisabled]="saving() || !form.valid"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 </div>

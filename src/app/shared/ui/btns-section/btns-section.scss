@@ -59,6 +59,15 @@
       background-color: #b91c1c !important;
     }
   }
+  // Opt-in: acciones de advertencia reversibles, distintas del peligro definitivo.
+  .btn-warning {
+    background-color: #b45309 !important;
+    color: white !important;
+
+    &:hover:not(:disabled) {
+      background-color: #92400e !important;
+    }
+  }
 }
 
 .not-cursor-pointer {

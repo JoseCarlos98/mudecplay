@@ -5,14 +5,18 @@
 
                 <div class="ticket-upload-header__content">
                     <h1>Subir ticket</h1>
-                    <p>Selecciona el proyecto y sube la foto del comprobante.</p>
+                    @if (orderContext) {
+                        <p>Orden de compra: <strong>{{ orderContext.folio }}</strong>. Verifica el proyecto y sube el comprobante.</p>
+                    } @else {
+                        <p>Selecciona el proyecto y sube la foto del comprobante.</p>
+                    }
                 </div>
             </header>
 
             <form class="ticket-upload-form" [formGroup]="form" (submit)="$event.preventDefault()">
                 <section class="ticket-upload-section">
                     <app-autocomplete formControlName="project_id" label="Proyecto" placeholder="Buscar proyecto"
-                        [remote]="true" catalogType="project">
+                        [remote]="true" [requireSelection]="true" catalogType="project">
                     </app-autocomplete>
                 </section>
 
@@ -36,7 +40,7 @@
                         [class.ticket-upload-dropzone--filled]="!!selectedFile" (dragover)="onDragOver($event)"
                         (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
 
-                        <input type="file" accept="image/*" capture="environment" (change)="onFileSelected($event)" />
+                        <input type="file" accept="image/*" capture="environment" [disabled]="saving" (change)="onFileSelected($event)" />
 
                         @if (!filePreview) {
                         <div class="ticket-upload-dropzone__empty">
@@ -45,7 +49,7 @@
                             </span>
 
                             <strong>Toca para tomar o subir foto</strong>
-                            <p>Formatos permitidos: JPG, PNG o WEBP.</p>
+                            <p>JPG, PNG, WEBP o HEIC/HEIF. Máximo {{ maxFileSizeMb }} MB.</p>
                         </div>
                         } @else {
                         <div class="ticket-upload-preview">
@@ -63,7 +67,7 @@
 
                                 <em>
                                     <mat-icon>check_circle</mat-icon>
-                                    Archivo cargado
+                                    Archivo seleccionado
                                 </em>
                             </div>
                         </div>
@@ -71,24 +75,33 @@
                     </label>
 
                     @if (filePreview) {
-                    <button type="button" class="ticket-upload-remove" (click)="removeFile()">
+                    <button type="button" class="ticket-upload-remove" [disabled]="saving" (click)="removeFile()">
                         <mat-icon>delete</mat-icon>
                         <span>Quitar ticket</span>
                     </button>
                     }
                 </section>
 
-                <div class="ticket-upload-info">
-                    <mat-icon>info</mat-icon>
-
-                    <p>
-                        La foto quedará pendiente para revisión y conciliación con una orden de compra.
-                    </p>
-                </div>
+                @if (errorMessage) {
+                    <div class="ticket-upload-info" role="alert">
+                        <mat-icon>error_outline</mat-icon>
+                        <p>{{ errorMessage }}</p>
+                    </div>
+                } @else if (successMessage) {
+                    <div class="ticket-upload-info" role="status">
+                        <mat-icon>check_circle</mat-icon>
+                        <p>{{ successMessage }}</p>
+                    </div>
+                } @else {
+                    <div class="ticket-upload-info">
+                        <mat-icon>info</mat-icon>
+                        <p>Subir el ticket no lo vincula todavía a una orden ni registra un gasto. {{ returnTarget && canReconcileTickets ? 'Después podrás revisarlo para conciliar.' : 'Quedará disponible para revisión administrativa.' }}</p>
+                    </div>
+                }
 
                 <footer class="ticket-upload-actions">
-                    <app-btns-section type="save" cancelLabel="Cancelar"
-                        saveLabel="Subir foto" [saveDisabled]="!canSave"
+                    <app-btns-section type="save" [cancelLabel]="returnTarget ? 'Regresar' : 'Cancelar'"
+                        [saveLabel]="saving ? 'Subiendo...' : 'Subir ticket'" [saveDisabled]="!canSave"
                         [cancelDisabled]="saving" (action)="onBtnsSectionAction($event)">
                     </app-btns-section>
                 </footer>

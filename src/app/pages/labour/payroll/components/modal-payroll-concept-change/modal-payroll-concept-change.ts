@@ -16,7 +16,7 @@ import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { AuthService } from '../../../../../auth/services/auth.service';
 import { PayrollService } from '../../services/payroll.service';
 import { PayrollAddConceptCode, PayrollClosedConceptCandidate, PayrollPreviewConcept, PayrollPreviewEmployee } from '../../interfaces/payroll-interfaces';
-import { getPayrollCorrectionScope } from '../modal-payroll-correction/modal-payroll-correction';
+import { getPayrollCorrectionScope, type PayrollConceptActionDialogResult } from '../modal-payroll-correction/modal-payroll-correction';
 
 export interface PayrollConceptChangeData {
   runId: string;
@@ -43,10 +43,34 @@ export class ModalPayrollConceptChange implements OnInit {
   readonly data = inject<PayrollConceptChangeData>(MAT_DIALOG_DATA);
   private readonly service = inject(PayrollService);
   private readonly auth = inject(AuthService);
-  private readonly dialogRef = inject(MatDialogRef<ModalPayrollConceptChange>);
+  private readonly dialogRef = inject(MatDialogRef<ModalPayrollConceptChange, PayrollConceptActionDialogResult>);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
-  readonly headerConfig: ModuleHeaderConfig = { modal: true };
+  readonly headerConfig: ModuleHeaderConfig = this.data.mode === 'remove' ? {
+    modal: true,
+    help: {
+      title: 'Retiro de un concepto',
+      message: 'Retira un concepto de una nómina cerrada mediante una corrección administrativa.',
+      items: [
+        'Revisa si se cancela o revierte también el registro de origen.',
+        'La autorización original y el historial se conservan; no se generan pagos bancarios.',
+        'Comprueba el nuevo neto e indica el motivo antes de confirmar.',
+      ],
+      kind: 'info',
+    },
+  } : {
+    modal: true,
+    help: {
+      title: 'Incorporar un concepto',
+      message: 'Agrega a una nómina cerrada un registro de origen elegible para ese trabajador y período.',
+      items: [
+        'El tipo y el registro de origen determinan el alcance de la operación.',
+        'En los préstamos, captura un monto positivo dentro del máximo disponible.',
+        'Comprueba el resultado estimado, registra el motivo y confirma el impacto.',
+      ],
+      kind: 'info',
+    },
+  };
   readonly types = (Object.keys(LABELS) as PayrollAddConceptCode[]).map(code => ({ code, label: LABELS[code] }));
   candidates: PayrollClosedConceptCandidate[] = [];
   warnings: string[] = [];
@@ -62,6 +86,15 @@ export class ModalPayrollConceptChange implements OnInit {
   get code(): PayrollAddConceptCode | '' { return this.form.controls.code.value || ''; }
   get selectedKey(): string { return String(this.form.controls.selectedKey.value ?? ''); }
   get amount(): string { return this.isLoan ? String(this.form.controls.amount.value ?? '') : String(this.selected?.amount ?? ''); }
+  get loanAmountIssue(): string | null {
+    if (!this.isLoan || !this.selected || this.amount === '') return null;
+    const value = cents(this.amount);
+    const max = cents(this.selected.max_amount ?? '');
+    if (max === null) return 'No se pudo validar el máximo disponible.';
+    if (value === null || value <= 0) return 'Ingresa un importe mayor a $0.00 con hasta dos decimales.';
+    if (value > max) return 'El descuento supera el máximo disponible.';
+    return null;
+  }
   get reason(): string { return String(this.form.controls.reason.value ?? ''); }
   get confirmed(): boolean { return this.form.controls.confirmed.value === true; }
   loading = false;
@@ -108,7 +141,7 @@ export class ModalPayrollConceptChange implements OnInit {
           this.warnings = response.warnings;
           this.typeOptions = this.types.map(type => ({ id: type.code, name: `${type.label} (${this.count(type.code)})` }));
         },
-        error: () => { this.loadFailed = true; this.errorMessage = 'No fue posible consultar los registros disponibles. Cierra el formulario para actualizar el detalle.'; } });
+        error: () => { this.loadFailed = true; this.errorMessage = 'No fue posible consultar los registros disponibles. Cierra y vuelve a abrir el formulario para reintentar la consulta.'; } });
   }
   get projection(): { earnings: number; deductions: number; net: number } | null {
     const employee = this.data.employee;
@@ -136,7 +169,17 @@ export class ModalPayrollConceptChange implements OnInit {
     return 'Se modifica únicamente la nómina; no se cambia la asistencia de origen.';
   }
   onAction(action: string): void { if (action === 'save') this.save(); else if (action === 'cancel' || action === 'close') this.close(); }
-  close(): void { if (!this.saving) this.dialogRef.close(false); }
+  close(): void {
+    if (this.saving) return;
+    // La consulta de candidatos y los cambios sin guardar no modifican la nómina.
+    // Tras una escritura fallida, se consulta el estado vigente por seguridad.
+    this.dialogRef.close(this.writeFailed ? {
+      refreshRequired: true,
+      outcome: 'write_failed',
+      run_id: this.data.runId,
+      employee_id: this.data.employee.id,
+    } : false);
+  }
   save(): void {
     if (!this.canSave || typeof globalThis.crypto?.randomUUID !== 'function') { if (this.canSave) this.errorMessage = 'Usa HTTPS o localhost para generar la solicitud segura.'; return; }
     const common = { employee_id: this.data.employee.id, reason: this.reason.trim(), request_id: globalThis.crypto.randomUUID() };
@@ -151,7 +194,11 @@ export class ModalPayrollConceptChange implements OnInit {
     const priorDisable = this.dialogRef.disableClose;
     this.dialogRef.disableClose = true;
     request.pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.saving = false; this.dialogRef.disableClose = priorDisable; }))
-      .subscribe({ next: result => this.dialogRef.close(result), error: (error: HttpErrorResponse) => {
+      .subscribe({ next: result => this.dialogRef.close({
+        ...result,
+        refreshRequired: true,
+        outcome: 'saved',
+      }), error: (error: HttpErrorResponse) => {
         this.writeFailed = true;
         const detail = error.error?.message;
         this.errorMessage = (typeof detail === 'string' ? detail : 'No se pudo confirmar la operación.') + ' Cierra este formulario para consultar el estado actual antes de hacer otro cambio.';

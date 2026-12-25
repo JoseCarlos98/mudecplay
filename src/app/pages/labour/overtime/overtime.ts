@@ -18,7 +18,9 @@ import { ModuleHeader } from '../../../shared/ui/module-header/module-header';
 
 import { ModuleHeaderConfig } from '../../../shared/ui/module-header/interfaces/module-header-interface';
 
-import { InputDate } from '../../../shared/ui/input-date/input-date';
+import { PageTabsComponent, type PageTab } from '../../../shared/ui/page-tabs/page-tabs';
+import type { AbstractControl, ValidationErrors } from '@angular/forms';
+import { InputDate, type DateRangeValue } from '../../../shared/ui/input-date/input-date';
 
 import { InputSelect, SelectCatalogOption } from '../../../shared/ui/input-select/input-select';
 
@@ -76,9 +78,9 @@ import { OvertimeService } from './services/overtime.service';
 type OvertimeTab = 'overtime' | 'sunday';
 
 type OvertimeUiFilters = {
-  workDate: string;
+  workDate: DateRangeValue;
   employee: Catalog[];
-  area: number | null;
+  area: number[];
   project: Catalog[];
   status: LabourExtraStatus | null;
   page: number;
@@ -102,7 +104,44 @@ function catalogIds(items: Catalog[]): number[] {
   return sanitizeSelectedCatalogs(items).map((item) => Number(item.id));
 }
 
-const FILTERS_STORAGE_KEY = 'mp_labour_extra_filters_v2';
+const FILTERS_STORAGE_KEY = 'mp_labour_extra_filters_v3';
+const LEGACY_FILTERS_KEY = 'mp_labour_extra_filters_v2';
+
+function areaIds(value: unknown): number[] {
+  const values = Array.isArray(value) ? value : [value];
+  return [...new Set(values.filter(id => typeof id === 'number' ||
+    (typeof id === 'string' && /^\d+$/.test(id))).map(Number)
+    .filter(id => Number.isSafeInteger(id) && id > 0 && id <= 4294967295))];
+}
+
+function emptyRange(): DateRangeValue {
+  return { startDate: null, endDate: null };
+}
+
+function validDay(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function rangeError(control: AbstractControl): ValidationErrors | null {
+  const range = control.value as DateRangeValue | null;
+  if (!range) return null;
+  const { startDate, endDate } = range;
+  if ((startDate != null && !validDay(startDate)) || (endDate != null && !validDay(endDate))) {
+    return { matDatepickerParse: true };
+  }
+  return startDate && endDate && startDate > endDate ? { rangeOrder: true } : null;
+}
+
+function restoreRange(value: unknown): DateRangeValue {
+  if (validDay(value)) return { startDate: value, endDate: value };
+  if (!value || typeof value !== 'object') return emptyRange();
+  const { startDate = null, endDate = null } = value as Partial<DateRangeValue>;
+  if ((startDate !== null && !validDay(startDate)) || (endDate !== null && !validDay(endDate)) ||
+      (startDate && endDate && startDate > endDate)) return emptyRange();
+  return { startDate, endDate };
+}
 const EMPTY_SUMMARY: LabourExtraSummary = {
   pending_count: 0,
   authorized_count: 0,
@@ -156,6 +195,17 @@ interface TableResponse<T> {
 // ETAPA 3: consultas, altas, autorización, cancelación y reversión reales.
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'El resumen incluye todas las páginas que coinciden con los filtros de la pestaña activa.',
+    items: [
+      'Las horas, los domingos y el importe suman registros pendientes y autorizados. Se excluyen los cancelados.',
+      'Cada domingo se cuenta por registro, aunque varios empleados trabajen el mismo día.',
+      'Revertir una autorización es una acción distinta de cancelar un registro pendiente.',
+      'Al cambiar de pestaña se restablecen los filtros y el orden.',
+    ],
+    kind: 'info',
+  },
 
   showNew: true,
 
@@ -184,6 +234,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     ModuleHeader,
 
     InputDate,
+    PageTabsComponent,
 
     SearchMultiSelect,
 
@@ -230,20 +281,20 @@ export class Overtime implements OnInit {
   readonly savingAction = signal(false);
 
   filters: OvertimeUiFilters = {
-    workDate: '', employee: [], area: null, project: [],
+    workDate: emptyRange(), employee: [], area: [], project: [],
     status: null, page: 1, limit: 5, sorts: [],
   };
   sorts: LabourExtraSortItem[] = [];
 
   formFilters = this.fb.nonNullable.group({
-    workDate: [''],
+    workDate: this.fb.nonNullable.control<DateRangeValue>(emptyRange(), { validators: [rangeError] }),
     employee: this.fb.nonNullable.control<Catalog[]>([]),
-    area: this.fb.control<number | null>(null),
+    area: this.fb.nonNullable.control<Array<string | number>>([]),
     project: this.fb.nonNullable.control<Catalog[]>([]),
     status: this.fb.control<LabourExtraStatus | null>(null),
   });
 
-  areaOptions: SelectCatalogOption[] = [];
+  areaOptions: Catalog[] = [];
 
   readonly statusOptions: SelectCatalogOption[] = [
     { id: '', name: 'Todos' },
@@ -307,6 +358,7 @@ export class Overtime implements OnInit {
   ];
 
   private listSubscription?: Subscription;
+  private listVersion = 0;
   private readonly summary = signal<LabourExtraSummary>({ ...EMPTY_SUMMARY });
 
   overtimeTableData: TableResponse<OvertimeRow> = {
@@ -335,8 +387,8 @@ export class Overtime implements OnInit {
       this.activeTab.set(incident.tab);
       this.sorts = [];
       this.formFilters.patchValue({
-        workDate: incident.date, employee: [{ id: incident.employeeId, name: incident.employeeName }],
-        area: null, project: [], status: incident.status === 'pending' || incident.status === 'authorized' ? incident.status : null,
+        workDate: restoreRange(incident.date), employee: [{ id: incident.employeeId, name: incident.employeeName }],
+        area: [], project: [], status: incident.status === 'pending' || incident.status === 'authorized' ? incident.status : null,
       }, { emitEvent: false });
       this.setTableConfig();
       this.loadCatalogs();
@@ -351,7 +403,9 @@ export class Overtime implements OnInit {
   get hasActiveFilters(): boolean {
     const raw = this.formFilters.getRawValue();
     return !!(
-      raw.workDate || raw.employee.length || raw.area != null ||
+      raw.workDate?.startDate || raw.workDate?.endDate || raw.employee.length || raw.area.length ||
+      this.filters.workDate.startDate || this.filters.workDate.endDate || this.filters.area.length ||
+      this.filters.employee.length || this.filters.project.length || this.filters.status ||
       raw.project.length || raw.status || this.sorts.length
     );
   }
@@ -361,9 +415,10 @@ export class Overtime implements OnInit {
     return {
       page: this.filters.page,
       limit: this.filters.limit,
-      ...(this.filters.workDate ? { work_date: this.filters.workDate } : {}),
+      ...(this.filters.workDate.startDate ? { work_date_from: this.filters.workDate.startDate } : {}),
+      ...(this.filters.workDate.endDate ? { work_date_to: this.filters.workDate.endDate } : {}),
       ...(catalogIds(this.filters.employee).length ? { employee_ids: catalogIds(this.filters.employee) } : {}),
-      ...(this.filters.area != null ? { employee_area_id: this.filters.area } : {}),
+      ...(this.filters.area.length ? { employee_area_ids: this.filters.area } : {}),
       ...(catalogIds(this.filters.project).length ? { project_ids: catalogIds(this.filters.project) } : {}),
       ...(this.filters.status ? { status: this.filters.status } : {}),
       sorts: [...this.sorts],
@@ -372,6 +427,7 @@ export class Overtime implements OnInit {
 
   private loadRecords(): void {
     // Al cambiar pestañas/filtros no se permite que una respuesta vieja sobrescriba la nueva.
+    const version = ++this.listVersion;
     this.listSubscription?.unsubscribe();
     this.loadingTable.set(true);
 
@@ -382,7 +438,7 @@ export class Overtime implements OnInit {
 
     this.listSubscription = request.pipe(
       takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.loadingTable.set(false)),
+      finalize(() => { if (version === this.listVersion) this.loadingTable.set(false); }),
     ).subscribe({
       next: (response) => {
         const lastPage = Math.max(1, Math.ceil(response.meta.total / this.filters.limit));
@@ -481,7 +537,8 @@ export class Overtime implements OnInit {
   private restoreFiltersFromStorage(): void {
     const saved = this.storage.getItem<{ tab: OvertimeTab; filters: OvertimeUiFilters }>(
       FILTERS_STORAGE_KEY,
-    );
+    ) ?? this.storage.getItem<{ tab: OvertimeTab; filters: Omit<OvertimeUiFilters, 'workDate' | 'area'> &
+      { workDate: string; area: number | null } }>(LEGACY_FILTERS_KEY);
     if (!saved || !saved.filters) return;
     if (saved.tab === 'sunday' || saved.tab === 'overtime') this.activeTab.set(saved.tab);
     const previous = saved.filters;
@@ -495,10 +552,9 @@ export class Overtime implements OnInit {
           (x.direction === 'asc' || x.direction === 'desc'))
       : [];
     this.filters = {
-      workDate: typeof previous.workDate === 'string' ? previous.workDate : '',
+      workDate: restoreRange(previous.workDate),
       employee: sanitizeSelectedCatalogs(previous.employee),
-      area: Number.isSafeInteger(Number(previous.area)) && Number(previous.area) > 0
-        ? Number(previous.area) : null,
+      area: areaIds(previous.area),
       project: sanitizeSelectedCatalogs(previous.project),
       status: previous.status === 'pending' || previous.status === 'authorized' ||
         previous.status === 'cancelled' ? previous.status : null,
@@ -560,25 +616,41 @@ export class Overtime implements OnInit {
   }
 
   private searchWithFilters(): void {
+    if (this.formFilters.invalid) {
+      this.formFilters.markAllAsTouched();
+      return;
+    }
     const value = this.formFilters.getRawValue();
     this.filters = {
-      workDate: value.workDate, employee: sanitizeSelectedCatalogs(value.employee),
-      area: value.area, project: sanitizeSelectedCatalogs(value.project), status: value.status,
+      workDate: value.workDate ?? emptyRange(), employee: sanitizeSelectedCatalogs(value.employee),
+      area: areaIds(value.area), project: sanitizeSelectedCatalogs(value.project), status: value.status,
       page: 1, limit: this.filters.limit, sorts: [...this.sorts],
     };
     this.saveFiltersToStorage();
     this.loadRecords();
   }
 
+  readonly tabs: PageTab[] = [
+    { id: 'overtime', label: 'Horas extra', icon: 'more_time' },
+    { id: 'sunday', label: 'Domingo trabajado', icon: 'calendar_month' },
+  ];
+
+  onTabChange(tab: string): void {
+    if (this.savingAction() || this.loadingTable()) return;
+    if (tab === 'overtime' || tab === 'sunday') this.setActiveTab(tab);
+  }
+
   setActiveTab(tab: OvertimeTab): void {
     if (this.activeTab() === tab) return;
     this.activeTab.set(tab);
+    this.summary.set({ ...EMPTY_SUMMARY });
+    this.overtimeTableData = { data: [], meta: { total: 0 } };
     this.sorts = [];
     this.formFilters.reset({
-      workDate: '', employee: [], area: null, project: [], status: null,
+      workDate: emptyRange(), employee: [], area: [], project: [], status: null,
     });
     this.filters = {
-      workDate: '', employee: [], area: null, project: [],
+      workDate: emptyRange(), employee: [], area: [], project: [],
       status: null, page: 1, limit: this.filters.limit, sorts: [],
     };
     this.setTableConfig();
@@ -589,10 +661,10 @@ export class Overtime implements OnInit {
   clearFilters(): void {
     this.sorts = [];
     this.formFilters.reset({
-      workDate: '', employee: [], area: null, project: [], status: null,
+      workDate: emptyRange(), employee: [], area: [], project: [], status: null,
     });
     this.filters = {
-      workDate: '', employee: [], area: null, project: [],
+      workDate: emptyRange(), employee: [], area: [], project: [],
       status: null, page: 1, limit: this.filters.limit, sorts: [],
     };
     this.saveFiltersToStorage();

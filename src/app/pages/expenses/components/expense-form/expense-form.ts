@@ -1,5 +1,6 @@
+import { finalize } from 'rxjs';
 import { CommonModule, Location } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -17,7 +18,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatTooltipModule } from '@angular/material/tooltip';
+import { ActionPopover } from '../../../../shared/ui/data-table/components/action-popover/action-popover';
 
 import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
 import {
@@ -47,6 +48,25 @@ import * as entity from '../../interfaces/expense-interfaces';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: '¿Cómo se registra un gasto?',
+    message: 'Registra o consulta los productos y conceptos del gasto.',
+    items: [
+      'Los conceptos directos se asignan a un proyecto; si todavía no lo conoces, puedes asignarlo después.',
+      'Los conceptos de almacén generan existencias para asignarlas posteriormente.',
+      'Los pagos se gestionan desde Tesorería. Los campos bloqueados conservan la información registrada.',
+    ],
+    kind: 'info',
+  },
+};
+
+const LABOR_HEADER_CONFIG: ModuleHeaderConfig = {
+  formFull: true,
+  help: {
+    title: 'Consulta de mano de obra',
+    message: 'Este gasto se genera automáticamente. Consulta sus importes aquí y realiza las correcciones en el módulo de origen.',
+    kind: 'info',
+  },
 };
 
 @Component({
@@ -71,12 +91,14 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     MatInputModule,
     MatButtonModule,
     MatCheckboxModule,
-    MatTooltipModule,
+    ActionPopover,
   ],
   templateUrl: './expense-form.html',
   styleUrl: './expense-form.scss',
 })
 export class ExpenseForm implements OnInit {
+  readonly saving = signal(false);
+
   private readonly expenseService = inject(ExpenseService);
   private readonly catalogsService = inject(CatalogsService);
   private readonly dialogService = inject(DialogService);
@@ -87,7 +109,9 @@ export class ExpenseForm implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly headerConfig = HEADER_CONFIG;
+  get headerConfig(): ModuleHeaderConfig {
+    return this.isLaborAuto ? LABOR_HEADER_CONFIG : HEADER_CONFIG;
+  }
 
   measurementUnitsCatalog: Catalog[] = [];
 
@@ -161,6 +185,51 @@ export class ExpenseForm implements OnInit {
     return this.itemsFA.controls.some((ctrl) =>
       this.isWarehouseItem(ctrl),
     );
+  }
+
+  /** Ayuda de proveedor acorde al modo; no modifica su obligatoriedad ni bloqueo. */
+  get supplierHelpText(): string {
+    if (this.isTreasuryLockedExpense) {
+      return 'Puedes completar o corregir el proveedor seleccionando uno del catálogo. Los demás datos y pagos se conservan.';
+    }
+    if (this.isXmlImport) {
+      return 'El proveedor proviene del comprobante XML y está bloqueado.';
+    }
+    return 'Puedes registrar el gasto sin proveedor y asignarlo posteriormente.';
+  }
+
+  /** Cuenta la selección real y los conceptos directos a los que aplica la barra masiva. */
+  get bulkSelectionSummary(): { selected: number; direct: number } {
+    let selected = 0;
+    let direct = 0;
+
+    for (const ctrl of this.itemsFA.controls) {
+      if (!ctrl.get('selected')?.value) continue;
+      selected++;
+      if (!this.isWarehouseItem(ctrl)) direct++;
+    }
+
+    return { selected, direct };
+  }
+
+  /** Resumen de solo lectura. Aprovecha el importe ya calculado en cada control,
+   * incluso si está deshabilitado (almacén o XML), sin volver a sumar impuestos.
+   * En registros bloqueados utiliza el total guardado que devuelve el backend. */
+  get expenseTotalDisplay(): number {
+    if (
+      this.expenseId &&
+      (this.isLaborAuto || this.isWarehouseSafeExpense || this.isTreasuryLockedExpense)
+    ) {
+      const savedTotal = this.toNumberOrNull(this.formData?.total_amount);
+      if (savedTotal !== null) return savedTotal;
+    }
+
+    const total = this.itemsFA.controls.reduce(
+      (sum, ctrl) => sum + this.round2(this.toNumberOrNull(ctrl.get('amount')?.value) ?? 0),
+      0,
+    );
+
+    return this.round2(total);
   }
 
   get hasAnySelected(): boolean {
@@ -1265,6 +1334,7 @@ export class ExpenseForm implements OnInit {
    * Crea un gasto nuevo.
    */
   saveData(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -1272,7 +1342,8 @@ export class ExpenseForm implements OnInit {
 
     const payload = this.buildPayloadFromForm();
 
-    this.expenseService.create(payload).subscribe({
+    this.saving.set(true);
+    this.expenseService.create(payload).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (!response.success) return;
 
@@ -1292,6 +1363,7 @@ export class ExpenseForm implements OnInit {
    * Actualiza un gasto existente.
    */
   updateData(): void {
+    if (this.saving()) return;
     if (this.isLaborAuto) return;
     /*
      * Con pagos activos solamente se actualiza el proveedor.
@@ -1322,6 +1394,7 @@ export class ExpenseForm implements OnInit {
         return;
       }
 
+      this.saving.set(true);
       this.expenseService
         .update(
           this.expenseId,
@@ -1329,6 +1402,7 @@ export class ExpenseForm implements OnInit {
             supplier_id: supplierId,
           } as entity.UpdateExpenseSupplier,
         )
+        .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: (response) => {
             if (response.success) {
@@ -1357,11 +1431,13 @@ export class ExpenseForm implements OnInit {
       const payload =
         this.buildWarehouseSafePayloadFromForm();
 
+      this.saving.set(true);
       this.expenseService
         .updateWarehouseExpenseSafe(
           this.expenseId,
           payload,
         )
+        .pipe(finalize(() => this.saving.set(false)))
         .subscribe({
           next: (response) => {
             if (response.success) {
@@ -1380,11 +1456,13 @@ export class ExpenseForm implements OnInit {
 
     const payload = this.buildPayloadFromForm();
 
+    this.saving.set(true);
     this.expenseService
       .update(
         this.expenseId,
         payload,
       )
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: (response) => {
           if (response.success) {

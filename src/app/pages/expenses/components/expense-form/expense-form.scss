@@ -31,7 +31,7 @@
     border: 1px solid rgba(0, 0, 0, 0.12);
 
     white-space: nowrap;
-    cursor: text;
+    cursor: default;
   }
 }
 
@@ -70,6 +70,18 @@
   border-radius: 0.85rem;
   background: #f8fbfd;
   border: 1px solid rgba(15, 93, 130, 0.1);
+}
+
+/* Encabezado de la barra masiva: ocupa el ancho de la cuadrícula sin
+   modificar la distribución o habilitación de sus controles. */
+.bulk-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .bulk-check {
@@ -165,6 +177,12 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
+}
+
+.item-type__heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .item-type__label {
@@ -612,6 +630,10 @@
  * ==================================================== */
 .discount_amount {
   .xml-local-tax-info {
+    /* El popover de bloque toma el ancho de la fila original. */
+    min-width: 0;
+    max-width: 100%;
+    cursor: default;
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem 0.5rem;

@@ -19,7 +19,18 @@ import { AuthService } from '../../../../../auth/services/auth.service';
 import { EmployeeCompensationDto } from '../../interfaces/compensations-interfaces';
 import { CompensationsService } from '../../services/compensations.service';
 
-const HEADER_CONFIG: ModuleHeaderConfig = { modal: true };
+const HEADER_CONFIG: ModuleHeaderConfig = {
+  modal: true,
+  help: {
+    title: 'Aprobación de compensaciones',
+    message: 'Solo se pueden aprobar compensaciones pendientes.',
+    items: [
+      'La aprobación registra la fecha y el usuario que la realiza.',
+      'Una compensación aprobada no puede cancelarse desde este listado; requiere un ajuste auditado en Nómina.',
+    ],
+    kind: 'info',
+  },
+};
 
 @Component({
   selector: 'app-modal-compensation-approve',

@@ -13,6 +13,9 @@ export interface LabourExtraFilters {
   page: number;
   limit: number;
   work_date?: string;
+  work_date_from?: string;
+  work_date_to?: string;
+  employee_area_ids?: number[];
   employee_name?: string; // Compatibilidad con búsquedas existentes.
   employee_ids?: number[];
   employee_area_id?: number;

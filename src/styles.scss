@@ -1095,6 +1095,32 @@ body {
   gap: 15px;
 }
 
+/*
+ * Variante opt-in para páginas con tabla que deben conservar el alto
+ * útil de una ventana de 1080px: header (50px), padding vertical
+ * del contenido (30px) y margen superior (1px).
+ * En pantallas altas sigue creciendo; en ventanas bajas se desplaza
+ * el área de contenido, sin mover el header ni el sidebar.
+ */
+@media screen and (min-width: 876px) {
+  .content:has(.c-table-page.c-table-page--min-height) {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .c-table-page.c-table-page--min-height {
+    min-height: calc(1080px - 50px - 30px - 1px);
+    grid-template-rows: max-content minmax(360px, 1fr);
+  }
+
+  /* Al alcanzar el límite vertical de la tabla, permite seguir
+     desplazando el área de contenido con la rueda/touchpad. */
+  .c-table-page--min-height > .c-module-table > app-data-table .table-container .overflow-x-auto,
+  .c-table-page--min-height > .c-module-table > app-data-table .table-container .table-scroll {
+    overscroll-behavior-y: auto;
+  }
+}
+
 /* La card de filtros SIEMPRE mide por contenido */
 .c-table-page > .card-content {
   align-self: start;
@@ -1139,35 +1165,6 @@ body {
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-}
-
-.c-table-page > .c-module-table > .mat-mdc-paginator {
-  position: static !important;
-  right: auto !important;
-  bottom: auto !important;
-
-  width: 100%;
-  min-width: 0;
-  margin: 0 !important;
-
-  background: #ffffff;
-  border-radius: 0 0 15px 15px !important;
-  border-top: 1px solid rgba(35, 31, 32, 0.08);
-}
-
-.c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-container {
-  min-height: 50px !important;
-  padding: 0 12px !important;
-}
-
-.c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-range-actions {
-  gap: 6px !important;
-}
-
-.c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-range-label {
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* =========================================================
@@ -1233,38 +1230,6 @@ body {
   .c-table-page > .c-module-table > app-data-table {
     height: auto;
     min-height: 260px;
-  }
-
-  .c-table-page > .c-module-table > .mat-mdc-paginator {
-    min-height: 50px;
-  }
-
-  .c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-container {
-    min-height: 50px !important;
-    padding: 0 8px !important;
-    justify-content: space-between !important;
-    flex-wrap: nowrap !important;
-    overflow: hidden;
-  }
-
-  .c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-page-size {
-    margin-right: 4px;
-  }
-
-  .c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-range-actions {
-    min-width: 0;
-    gap: 4px !important;
-  }
-
-  .c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-paginator-range-label {
-    margin: 0 4px !important;
-    font-size: 12px;
-  }
-
-  .c-table-page > .c-module-table > .mat-mdc-paginator .mat-mdc-icon-button {
-    width: 34px !important;
-    height: 34px !important;
-    padding: 0 !important;
   }
 }
 
@@ -2083,6 +2048,268 @@ body {
 }
 
 /* =========================================================
+ * GLOBAL: MODAL DE CONSULTA / DETALLE CON TABLA (opt-in)
+ *
+ * Base: .c-modal.c-modal--table-layout.c-modal--table-detail
+ *   <app-module-header ...>  // help opcional del encabezado
+ *   <div class="c-modal-table">
+ *     .c-modal-table__context                 (folio, tipo, etc.; opcional)
+ *     .c-modal-table__summary--metrics        (reutiliza los summary-item)
+ *     .c-modal-table__content                (app-data-table)
+ *     .c-modal-table__details                (details opcionales; extensible)
+ *     <mat-paginator>                         (opcional)
+ *   </div>
+ *
+ * .c-modal-table__content--wrap-first es opcional: permite
+ * conceptos largos en la primera columna sin ensanchar toda la tabla.
+ * .c-modal-table__summary--details reutiliza el resumen para desgloses.
+ *
+ * No sustituye a .c-modal-table--wide/--compact: los consumidores
+ * anteriores mantienen sus estilos. No contiene reglas de negocio
+ * de Gastos; cada componente define columnas, métricas y secciones.
+ * ========================================================= */
+
+.c-modal--table-detail {
+  /* Descuenta espacio para la superficie de MatDialog y su margen.
+     El encabezado queda fijo y solo se desplaza el cuerpo del modal. */
+  max-height: calc(100vh - 64px);
+  max-height: calc(100dvh - 64px);
+}
+
+.c-modal--table-detail > app-module-header .c-module-header {
+  position: relative;
+  padding-right: 36px;
+  margin-bottom: 12px;
+}
+
+.c-modal--table-detail > .c-modal-table {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 0 2px 2px;
+  overscroll-behavior-y: contain;
+}
+
+.c-modal--table-detail > .c-modal-table > * {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+/* Contexto compacto: solo lo que identifica el registro. */
+.c-modal--table-detail .c-modal-table__context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.c-modal--table-detail .c-modal-table__context-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px 9px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.c-modal--table-detail .c-modal-table__context-item .c-modal-table__summary-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Indicadores principales, antes de la tabla: el grid se adapta
+   al número de métricas definido por el componente consumidor. */
+.c-modal--table-detail .c-modal-table__summary--metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  align-items: stretch;
+  padding: 0;
+  gap: 9px;
+  border: 0;
+  background: transparent;
+}
+
+.c-modal--table-detail .c-modal-table__summary--metrics > .c-modal-table__summary-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+
+.c-modal--table-detail .c-modal-table__summary--metrics > .c-modal-table__summary-item--soft {
+  background: #f0f9ff;
+  border-color: #d7efff;
+}
+
+.c-modal--table-detail .c-modal-table__summary--metrics .c-modal-table__summary-label {
+  white-space: normal;
+  line-height: 1.3;
+}
+
+.c-modal--table-detail .c-modal-table__summary--metrics .c-modal-table__summary-value {
+  font-size: 16px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Tabla sin altura mínima artificial: una fila no ocupa espacio de más.
+   Mantiene un scroll interno acotado para muchas filas/columnas. */
+.c-modal--table-detail .c-modal-table__content {
+  width: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.c-modal--table-detail .c-modal-table__content > app-data-table {
+  height: auto;
+  min-height: 0;
+}
+
+.c-modal--table-detail .c-modal-table__content .table-container {
+  display: block;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+/* El mismo contenedor de desplazamiento de DataTable conserva
+   su encabezado sticky y el acceso a todas las columnas. */
+.c-modal--table-detail .c-modal-table__content .table-container .overflow-x-auto,
+.c-modal--table-detail .c-modal-table__content .table-container .table-scroll {
+  max-height: min(52dvh, 430px);
+  overflow: auto;
+  overscroll-behavior-y: auto;
+}
+
+.c-modal--table-detail .c-modal-table__content .table-container table {
+  width: 100% !important;
+  min-width: 100%;
+}
+
+/* Variante de columna textual: aplicar solo si la primera columna
+   contiene nombres, conceptos o descripciones que pueden envolver. */
+.c-modal--table-detail .c-modal-table__content--wrap-first td:first-child {
+  min-width: 160px;
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.c-modal--table-detail .c-modal-table__content--wrap-first td:first-child > span {
+  display: block;
+  max-width: 320px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+/* Secciones de consulta ampliables: impuestos, desglose u otros detalles.
+   El consumidor decide el contenido; el diseño y los espacios son comunes. */
+.c-modal--table-detail .c-modal-table__details {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 9px 12px;
+}
+
+.c-modal--table-detail .c-modal-table__details-heading {
+  cursor: pointer;
+  color: var(--color-primary-strong);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.c-modal--table-detail .c-modal-table__details-totals {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-left: 8px;
+  color: #4b5563;
+  font-size: 12px;
+}
+
+.c-modal--table-detail .c-modal-table__summary--details {
+  margin-top: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.c-modal--table-detail .c-modal-table__summary--details .c-modal-table__summary-item {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.c-modal--table-detail .c-modal-table__summary--details .c-modal-table__summary-label,
+.c-modal--table-detail .c-modal-table__summary--details .c-modal-table__summary-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* En ventanas angostas las métricas se adaptan naturalmente; el
+   paginador puede envolver sus controles en vez de recortarlos. */
+@media screen and (max-width: 560px) {
+  .c-modal--table-detail > .c-modal-table {
+    gap: 9px;
+  }
+
+  .c-modal--table-detail .c-modal-table__summary--metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+    gap: 7px;
+  }
+
+  .c-modal--table-detail .c-modal-table__summary--metrics > .c-modal-table__summary-item {
+    min-height: 56px;
+    padding: 8px 10px;
+  }
+
+  .c-modal--table-detail .c-modal-table__summary--metrics .c-modal-table__summary-value {
+    font-size: 14px;
+  }
+
+  .c-modal--table-detail .c-modal-table__details-totals {
+    display: flex;
+    margin: 3px 0 0;
+  }
+
+  .c-modal--table-detail .c-modal-table__content .table-container .overflow-x-auto,
+  .c-modal--table-detail .c-modal-table__content .table-container .table-scroll {
+    max-height: min(42dvh, 320px);
+  }
+
+  .c-modal--table-detail .c-modal-table .mat-mdc-paginator-container {
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+    gap: 4px;
+    overflow: visible;
+  }
+
+  /* El grupo de controles tambien puede envolver en anchos extremos. */
+  .c-modal--table-detail .c-modal-table .mat-mdc-paginator-range-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+}
+
+/* =========================================================
  * GLOBAL: ESTADO / ENCABEZADO INFORMATIVO DE FORMULARIO
  * Genérico para XML, mano de obra, importaciones, estados, etc.
  * ========================================================= */
@@ -2636,3 +2863,619 @@ body {
 ::-webkit-scrollbar {
     width: 6px;
   }
+
+/* =========================================================
+ * GLOBAL: AYUDA CONTEXTUAL EN FORMULARIOS (opt-in)
+ *
+ * c-context-help-icon: icono pequeño junto a etiquetas o títulos.
+ * Utilizar con el disparador [infoTrigger]="true" de ActionPopover.
+ * Este componente controla el botón, el foco y la ayuda informativa.
+ * Cursor de flecha normal en las ayudas; no modifica botones de acción.
+ * ========================================================= */
+mat-icon.c-context-help-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  font-size: 16px;
+  line-height: 16px;
+  vertical-align: middle;
+  color: var(--color-primary-strong);
+  cursor: default;
+}
+
+mat-icon.c-context-help-icon:focus-visible {
+  outline: 2px solid var(--color-primary-strong);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+/* =========================================================
+ * GLOBAL: PIE DE FORMULARIO CON RESUMEN OPCIONAL (opt-in)
+ *
+ * c-form-footer: agrupa el resumen y app-btns-section; los
+ * controles conservan sus acciones, estados y form asociado.
+ * c-form-footer__summary: superficie compacta de solo lectura.
+ * c-form-footer__count: número de elementos del formulario.
+ * c-form-footer__total, __label, __value: importe destacado.
+ * Se adapta por flex-wrap sin fijar alto ni bloquear desplazamiento.
+ * ========================================================= */
+.c-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.c-form-footer > app-btns-section {
+  margin-inline-start: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.c-form-footer__summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.c-form-footer__count {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* El total admite cantidades largas y no obliga al footer a desbordarse. */
+.c-form-footer__total {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.c-form-footer__label {
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.c-form-footer__value {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 800;
+  color: #111827;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+
+/* =========================================================
+ * GLOBAL: MODAL DE ACCIÓN CONTEXTUAL SOBRE UN REGISTRO (opt-in)
+ * Reutiliza c-modal, c-modal-summary, c-modal-help, c-form-status
+ * y app-btns-section. No altera los modales existentes.
+ * ========================================================= */
+.c-modal--record-action {
+  position: relative;
+  max-height: min(88dvh, calc(100dvh - 48px));
+
+  > app-module-header .c-module-header > div:first-child {
+    min-width: 0;
+    padding-inline-end: 36px;
+
+    h2 {
+      line-height: 1.2 !important;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .c-modal-record-action__body {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 2px 2px 0;
+  }
+
+  .c-modal-summary--record {
+    margin: 0;
+    min-width: 0;
+    padding: 12px;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .c-modal-record-action__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    min-width: 0;
+  }
+
+  .c-modal-record-action__identity {
+    display: flex;
+    flex: 1 1 230px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .c-modal-record-action__icon {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: rgba(30, 134, 177, 0.10);
+    color: var(--color-primary-strong);
+
+    mat-icon {
+      width: 19px;
+      height: 19px;
+      font-size: 19px;
+      line-height: 19px;
+    }
+  }
+
+  .c-modal-record-action__folio,
+  .c-modal-record-action__amount,
+  .c-modal-record-action__field {
+    display: grid;
+    gap: 3px;
+    align-content: start;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .c-modal-record-action__folio > strong,
+  .c-modal-record-action__folio .c-modal-record-action__tags > strong {
+    color: var(--color-secundary);
+    font-size: 0.98rem;
+    font-weight: 700;
+  }
+
+  .c-modal-record-action__label {
+    color: #64748b;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .c-modal-record-action__amount {
+    text-align: end;
+    flex: 0 1 auto;
+    max-width: 100%;
+
+    strong {
+      color: var(--color-secundary);
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+  }
+
+  .c-modal-record-action__tags {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 7px;
+    min-width: 0;
+
+    > span {
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  .c-form-status__tag {
+    text-transform: none;
+    letter-spacing: normal;
+    padding: 3px 8px;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .c-modal-record-action__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    gap: 10px 16px;
+    padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .c-modal-record-action__field {
+    font-size: 0.85rem;
+
+    > strong {
+      font-weight: 600;
+      line-height: 1.35;
+    }
+  }
+
+  .c-modal-record-action__field--full {
+    grid-column: 1 / -1;
+  }
+
+  .c-modal-record-action__project-compare {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 8px;
+
+    > mat-icon {
+      color: #64748b;
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+    }
+  }
+
+  .c-modal-record-action__project-target > strong {
+    color: var(--color-primary-strong);
+  }
+
+  .c-modal-help {
+    margin: 0;
+    flex: 0 0 auto;
+    overflow-wrap: anywhere;
+  }
+
+  .c-modal-record-action__form {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+
+    > * {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    > app-autocomplete,
+    > app-input-field {
+      display: block;
+      flex: 1 1 max(145px, calc((100% - 36px) / 4));
+      min-width: min(145px, 100%);
+      width: auto;
+      max-width: 100%;
+    }
+
+    > .c-modal-record-action__error {
+      flex: 0 0 100%;
+    }
+
+    .c-input,
+    .c-input-field,
+    .c-autocomplete,
+    .mat-mdc-form-field {
+      width: 100% !important;
+      min-width: 0;
+      max-width: 100%;
+      margin-bottom: 0 !important;
+    }
+
+    .mat-mdc-form-field-infix {
+      min-width: 0;
+      width: auto;
+    }
+
+    .c-input-field {
+      height: auto !important;
+    }
+
+    app-autocomplete:has(.field-error) {
+      padding-bottom: 16px;
+    }
+  }
+
+  .c-modal-record-action__form--empty {
+    display: none;
+  }
+
+  .c-modal-record-action__error {
+    margin: 0;
+    color: #b42318;
+    font-size: 0.8rem;
+  }
+
+  > app-btns-section {
+    padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+    margin-top: 10px;
+
+    .c-modal-actions {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+  }
+}
+
+@media screen and (max-width: 500px) {
+  .c-modal--record-action {
+    .c-modal-record-action__heading {
+      align-items: flex-start;
+    }
+
+    .c-modal-record-action__identity {
+      flex-basis: 100%;
+    }
+
+    .c-modal-record-action__amount {
+      text-align: start;
+      padding-inline-start: 40px;
+    }
+
+    .c-modal-record-action__fields {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .c-modal-record-action__project-compare {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 6px;
+
+      > mat-icon {
+        transform: rotate(90deg);
+      }
+    }
+  }
+}
+
+/* Asistencia diaria: opt-in al mismo alto útil mínimo de las tablas (1080px).
+   El área del módulo puede desplazarse si la ventana es más baja. */
+@media screen and (min-width: 876px) {
+  .content:has(.c-daily-page.c-daily-page--min-height) {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+}
+
+/* Controles globales existentes, dimensionados solamente en Asistencia diaria.
+   Angular Material tiene un ancho base de 200px!important. */
+.c-daily-page--min-height {
+  app-input-field,
+  app-input-date {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .c-input,
+  .c-input-field,
+  .c-input-date,
+  .mat-mdc-form-field {
+    width: 100% !important;
+    min-width: 0;
+    max-width: 100%;
+    margin-bottom: 0 !important;
+  }
+
+  .mat-mdc-form-field-infix {
+    min-width: 0;
+    width: auto;
+  }
+
+  .daily-date-filter .btns-action-filters {
+    margin: 0 !important;
+    justify-content: flex-start;
+  }
+}
+
+
+// Resúmenes de listado. Esta variante añade la fila entre los filtros y la tabla.
+// Uso: .c-summary-grid > .c-summary-card.c-summary-card--success
+// Hijos: mat-icon.c-summary-card__icon y .c-summary-card__content con __label y __value.
+// Para seis indicadores añadir .c-summary-grid--six. Las clases son optativas.
+.c-table-page.c-table-page--summary {
+  grid-template-rows: max-content max-content minmax(360px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+}
+
+.c-table-page > .c-module-table.c-module-table--tabs {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  > app-page-tabs { display: block; min-width: 0; padding: 4px 15px 0; }
+}
+
+.c-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  &--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+.c-summary-card {
+  --summary-tone: #096b98;
+  --summary-tint: #e8f5fc;
+  &--info    { --summary-tone: #096b98; --summary-tint: #e8f5fc; }
+  &--success { --summary-tone: #127451; --summary-tint: #eaf8ef; }
+  &--warning { --summary-tone: #a45a08; --summary-tint: #fff5e3; }
+  &--purple  { --summary-tone: #5453b4; --summary-tint: #efefff; }
+  &--danger  { --summary-tone: #b82935; --summary-tint: #fff0f1; }
+  &--teal    { --summary-tone: #087580; --summary-tint: #e6f6f7; }
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 78px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  position: relative;
+  background: #fff;
+  border: 1px solid #e4ecf0;
+  border-radius: 13px;
+  box-shadow: 0 2px 5px rgb(22 65 84 / 5%);
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 14px auto 14px 0;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--summary-tone);
+  }
+  .c-summary-card__icon {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    font-size: 19px;
+    color: var(--summary-tone);
+    background: var(--summary-tint);
+    border-radius: 10px;
+  }
+  &__content { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+  &__label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    color: #475569;
+    font-size: .8rem;
+    line-height: 1.3;
+    font-weight: 600;
+    small { font-size: .71rem; font-weight: 400; color: #59687a; }
+  }
+  &__value {
+    color: var(--summary-tone);
+    font-size: clamp(1.1rem, 1.3vw, 1.42rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+}
+@media (max-width: 1450px) {
+  .c-summary-grid--six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .c-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+}
+@media (max-width: 875px) {
+  .c-table-page > .c-module-table.c-module-table--tabs {
+    grid-template-rows: auto minmax(280px, auto) auto;
+    > app-page-tabs { padding-inline: 12px; }
+  }
+  .c-summary-card { padding: 10px 12px; gap: 8px; min-height: 68px; }
+}
+@media (max-width: 540px) {
+  .c-summary-card {
+    .c-summary-card__icon { display: none; }
+    &__value { font-size: 1rem; }
+  }
+}
+@media (max-width: 350px) {
+  .c-summary-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+// Captura de registros con resultado calculado opcional.
+// .c-modal.c-modal--entry > form.c-modal-entry__body > .c-modal-entry__row
+// Una fila acepta de uno a cuatro controles y reparte el ancho sobrante.
+.c-modal.c-modal--entry {
+  max-height: min(88dvh, calc(100dvh - 48px));
+
+  > app-module-header .c-module-header > div:first-child {
+    min-width: 0;
+    padding-inline-end: 36px;
+    h2 { line-height: 1.2 !important; overflow-wrap: anywhere; }
+  }
+
+  .c-modal-entry__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    min-height: 0;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow-y: auto;
+    gap: 14px;
+    padding: 2px 3px 4px;
+    margin: 0;
+    container: modal-entry / inline-size;
+  }
+
+  .c-modal-entry__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: flex-start;
+    min-width: 0;
+
+    > * {
+      display: block;
+      min-width: 0;
+      flex: 1 1 max(176px, calc((100% - 48px) / 4));
+      overflow-wrap: anywhere;
+    }
+    .c-input, .c-input-field, .c-input-date, .c-autocomplete, .mat-mdc-form-field {
+      width: 100% !important;
+      min-width: 0;
+      max-width: 100%;
+      height: auto !important;
+      margin-bottom: 0 !important;
+    }
+    .mat-mdc-form-field-infix { min-width: 0; width: auto; }
+    .mat-mdc-form-field { height: 30px !important; }
+    app-autocomplete:has(.field-error) { padding-bottom: 16px; }
+  }
+
+  .c-modal-entry__row > .c-modal-entry__result {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 10px;
+    padding: 6px 12px;
+    box-sizing: border-box;
+    border-radius: 10px;
+    border: 1px solid #d4e7ee;
+    background: #f3f9fc;
+    color: var(--color-primary-strong);
+    mat-icon { flex: 0 0 auto; }
+    span, strong { display: block; }
+    span { font-size: .77rem; color: #506579; }
+    strong { color: #182637; font-size: 1rem; font-variant-numeric: tabular-nums; }
+  }
+
+  .c-modal-entry__error { margin: 0; color: #b42318; font-size: .82rem; }
+  .c-modal-help { margin: 0; }
+  > app-btns-section {
+    border-top: 1px solid #e5e7eb;
+    padding-top: 10px;
+    margin-top: 10px;
+    .c-modal-actions { flex-wrap: wrap; gap: 8px; }
+  }
+
+  @container modal-entry (max-width: 367px) {
+    .c-modal-entry__row > * { flex-basis: 100%; }
+  }
+}

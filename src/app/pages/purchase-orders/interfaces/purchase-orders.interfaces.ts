@@ -307,6 +307,8 @@ export interface PurchaseOrderResponseDto {
   // Campos solo cuando venga detalle / flow-detail
   // =========================================================
 
+  /** Conteo del listado, excluye tickets descartados. Opcional por compatibilidad. */
+  active_ticket_photos_count?: number;
   ticket_photos_count?: number;
   expense_links_count?: number;
 
@@ -373,6 +375,8 @@ export interface AvailableForReconciliationResponse {
 }
 
 export interface PurchaseOrderFilters {
+  /** Identidad exacta, utilizada únicamente por conciliación. */
+  purchase_order_id?: number | null;
   page: number;
   limit: number;
 
@@ -396,6 +400,7 @@ export interface PurchaseOrderFilters {
   is_extra_work?: boolean | null;
 
   project_id?: number | null;
+  project_ids?: number[];
 
   ticket_filter?:
   | 'all'
@@ -651,6 +656,7 @@ export interface FiltersTicketPhotos {
   page: number;
   limit: number;
   project_id?: number | null;
+  project_ids?: number[];
 }
 
 export interface PendingTicketPhotosPaginatedResponse {

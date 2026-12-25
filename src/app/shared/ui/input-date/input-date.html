@@ -15,12 +15,13 @@
       >
         <input
           matInput
+          #singleInput
           [matDatepicker]="pickerSingle"
           [placeholder]="placeholder"
           [disabled]="disabled"
           [value]="singleDate"
           [max]="effectiveMaxDate"
-          (dateChange)="onSingleDateChange($event.value)"
+          (dateChange)="onSingleDateChange($event.value, singleInput.value)"
           (blur)="markAsTouched()"
         />
 
@@ -30,7 +31,7 @@
             matSuffix
             mat-icon-button
             (mousedown)="$event.preventDefault()"
-            (click)="clearSingle()"
+            (click)="clearSingle(singleInput)"
           >
             <mat-icon class="color-third">close</mat-icon>
           </button>
@@ -69,19 +70,21 @@
         >
           <input
             matStartDate
+            #startInput
             [placeholder]="startPlaceholder"
             [disabled]="disabled"
             [value]="startDate"
-            (dateChange)="onRangeDateChange('start', $event.value)"
+            (dateChange)="onRangeDateChange('start', $event.value, startInput.value)"
             (blur)="markAsTouched()"
           />
 
           <input
             matEndDate
+            #endInput
             [placeholder]="endPlaceholder"
             [disabled]="disabled"
             [value]="endDate"
-            (dateChange)="onRangeDateChange('end', $event.value)"
+            (dateChange)="onRangeDateChange('end', $event.value, endInput.value)"
             (blur)="markAsTouched()"
           />
         </mat-date-range-input>
@@ -93,7 +96,7 @@
             mat-icon-button
             aria-label="Limpiar rango"
             (mousedown)="$event.preventDefault()"
-            (click)="clearRange(pickerRange)"
+            (click)="clearRange(pickerRange, startInput, endInput)"
           >
             <mat-icon class="color-third">close</mat-icon>
           </button>

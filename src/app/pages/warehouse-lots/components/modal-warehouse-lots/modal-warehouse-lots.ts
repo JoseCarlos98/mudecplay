@@ -1,4 +1,5 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { finalize } from 'rxjs';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
   FormBuilder,
@@ -52,6 +53,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './modal-warehouse-lots.scss',
 })
 export class ModalWarehouseLots implements OnInit {
+  readonly saving = signal(false);
+
   readonly data = inject<entity.WarehouseLotResponseDto>(MAT_DIALOG_DATA);
 
   private readonly warehouseService = inject(WarehouseService);
@@ -107,6 +110,7 @@ export class ModalWarehouseLots implements OnInit {
   }
 
   saveData(): void {
+    if (this.saving()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -142,7 +146,8 @@ export class ModalWarehouseLots implements OnInit {
       notes: raw.notes?.trim() || null,
     };
 
-    this.warehouseService.assignWarehouseLot(this.data.id, payload).subscribe({
+    this.saving.set(true);
+    this.warehouseService.assignWarehouseLot(this.data.id, payload).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: (response) => {
         if (response.success) this.closeModal(true);
       },

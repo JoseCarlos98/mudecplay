@@ -15,6 +15,15 @@ import { todayInMexicoCity } from '../employees/interfaces/employee-vacation-pre
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { InputDate } from '../../../shared/ui/input-date/input-date';
+import type { DateRangeValue } from '../../../shared/ui/input-date/input-date';
+import { SearchMultiSelect } from '../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
+import { PageTabsComponent } from '../../../shared/ui/page-tabs/page-tabs';
+import type { PageTab } from '../../../shared/ui/page-tabs/page-tabs';
+import type { Catalog } from '../../../shared/interfaces/general-interfaces';
+import {
+  arrivalDayRange, arrivalStatusForGroup, normalizeArrivalEmployees,
+  normalizeArrivalIds, restoreArrivalFilters, validateArrivalDateRange,
+} from './interfaces/attendance-tardiness-filter.helper';
 
 import { ModuleHeaderConfig } from '../../../shared/ui/module-header/interfaces/module-header-interface';
 
@@ -37,8 +46,6 @@ import { ModuleHeader } from '../../../shared/ui/module-header/module-header';
 import { DataTable } from '../../../shared/ui/data-table/data-table';
 
 import { BtnsSection } from '../../../shared/ui/btns-section/btns-section';
-
-import { InputField } from '../../../shared/ui/input-field/input-field';
 
 import {
 
@@ -77,9 +84,20 @@ import {
   EditTardinessModalResult,
 } from './components/modal-edit-tardiness/modal-edit-tardiness';
 
-const ATTENDANCE_TARDINESS_FILTERS_KEY = 'mp_attendance_tardiness_filters_v1';
+const ATTENDANCE_TARDINESS_FILTERS_KEY = 'mp_attendance_tardiness_filters_v2';
+const LEGACY_ARRIVAL_FILTERS_KEY = 'mp_attendance_tardiness_filters_v1';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funcionan las llegadas y retardos?',
+    message: 'Consulta llegadas por jornada dentro del rango y los filtros seleccionados.',
+    items: [
+      'Los contadores muestran jornadas, no empleados únicos. Respetan fecha, empleados y áreas, independientemente del estatus seleccionado.',
+      'Pendientes muestra jornadas sin llegada registrada. Confirmados incluye las llegadas registradas y los descansos programados.',
+      'El retardo se calcula con el horario de entrada vigente de la jornada y su tolerancia. Editar solamente el retardo no cambia la hora de llegada.',
+    ],
+    kind: 'info',
+  },
 
   showNew: false,
 
@@ -254,7 +272,9 @@ const STATUS_OPTIONS: SelectCatalogOption[] = [
 
     InputDate,
 
-    InputField,
+    SearchMultiSelect,
+
+    PageTabsComponent,
 
     InputSelect,
 
@@ -283,7 +303,6 @@ export class AttendanceTardiness implements OnInit {
   private readonly router = inject(Router);
 
   private readonly route = inject(ActivatedRoute);
-  private incidentEmployee: { id: number; name: string } | null = null;
 
   readonly headerConfig = HEADER_CONFIG;
 
@@ -294,12 +313,26 @@ export class AttendanceTardiness implements OnInit {
   readonly arrivalGroup = signal<entity.ArrivalGroup>('pending');
   readonly arrivalCounts = signal<entity.ArrivalCounts>({ pending: 0, confirmed: 0 });
   private tableRequest?: Subscription;
+  private tableRevision = 0;
+
+  readonly arrivalTabs = computed<PageTab[]>(() => [
+    { id: 'pending', icon: 'schedule', label: 'Pendientes', count: this.arrivalCounts().pending },
+    { id: 'confirmed', icon: 'how_to_reg', label: 'Confirmados', count: this.arrivalCounts().confirmed },
+  ]);
 
   readonly statusOptions = computed(() => STATUS_OPTIONS.filter(option =>
     this.arrivalGroup() === 'pending' ? option.id === 'pending' : option.id !== 'pending')); 
 
+  onArrivalTabChange(tab: string): void {
+    if (tab === 'pending' || tab === 'confirmed') this.setArrivalGroup(tab);
+  }
+
   setArrivalGroup(group: entity.ArrivalGroup): void {
-    if (group === this.arrivalGroup()) return;
+    if (group === this.arrivalGroup() || this.busy()) return;
+    if (this.formFilters.invalid) {
+      this.formFilters.markAllAsTouched();
+      return;
+    }
     this.arrivalGroup.set(group);
     this.attendanceTableData = { data: [], meta: { total: 0, page: 1, limit: this.filters.limit } };
     this.formFilters.controls.status.setValue(null, { emitEvent: false });
@@ -313,40 +346,34 @@ export class AttendanceTardiness implements OnInit {
   readonly savingArrival = signal(false);
   readonly savingTardiness = signal(false);
 
-  areaOptions: SelectCatalogOption[] = [];
+  readonly busy = computed(() => this.loadingTable() || this.loadingArrivalSchedule() ||
+    this.savingArrival() || this.savingTardiness());
+
+  areaOptions: Catalog[] = [];
 
   sorts: entity.AttendanceTardinessSortItem[] = [];
 
   filters: entity.AttendanceTardinessUiFilters = {
-
-    workDate: this.getTodayApiDate(),
-
-    employeeName: '',
-
-    employeeAreaId: null,
-
+    dateRange: arrivalDayRange(this.getTodayApiDate()),
+    employees: [],
+    areas: [],
     status: null,
-
     page: 1,
-
     limit: 5,
-
     sorts: [],
-
   };
 
-  attendanceTableData!: entity.AttendanceTardinessPage<entity.AttendanceTardinessRow>;
+  attendanceTableData: entity.AttendanceTardinessPage<entity.AttendanceTardinessRow> = {
+    data: [], meta: { total: 0, page: 1, limit: 5 },
+  };
 
   formFilters = this.fb.group({
-
-    workDate: this.fb.control<string | null>(this.getTodayApiDate()),
-
-    employeeName: this.fb.control<string>(''),
-
-    employeeAreaId: this.fb.control<number | null>(null),
-
+    dateRange: this.fb.nonNullable.control<DateRangeValue>(
+      arrivalDayRange(this.getTodayApiDate()), { validators: [validateArrivalDateRange] },
+    ),
+    employees: this.fb.nonNullable.control<Catalog[]>([]),
+    areas: this.fb.nonNullable.control<Array<number | string>>([]),
     status: this.fb.control<entity.AttendanceArrivalStatus | null>(null),
-
   });
 
   private canMarkArrival(row: entity.AttendanceTardinessRow): boolean {
@@ -496,9 +523,13 @@ export class AttendanceTardiness implements OnInit {
     const incident = consumePayrollIncident(this.route, this.router);
     if (incident?.date) {
       this.arrivalGroup.set('confirmed');
-      this.incidentEmployee = { id: incident.employeeId, name: incident.employeeName };
       this.sorts = [];
-      this.formFilters.patchValue({ workDate: incident.date, employeeName: incident.employeeName, employeeAreaId: null, status: 'tardy' }, { emitEvent: false });
+      this.formFilters.patchValue({
+        dateRange: arrivalDayRange(incident.date),
+        employees: [{ id: incident.employeeId, name: incident.employeeName }],
+        areas: [],
+        status: 'tardy',
+      }, { emitEvent: false });
       this.searchWithFilters();
       return;
     }
@@ -511,37 +542,21 @@ export class AttendanceTardiness implements OnInit {
   }
 
   private buildBackendFiltersFromUi(
-
     ui: entity.AttendanceTardinessUiFilters,
-
   ): entity.AttendanceTardinessFilters {
-
     return {
-
       page: ui.page,
-
       limit: ui.limit,
-
-      work_date: ui.workDate ?? null,
-
-      employee_name: this.incidentEmployee ? null : ui.employeeName?.trim() || null,
-      employee_id: this.incidentEmployee?.id ?? null,
-
-      employee_area_id: ui.employeeAreaId ?? null,
-
-      // En llegadas y retardos solo deben aparecer jornadas presentes.
-
+      work_date_from: ui.dateRange.startDate,
+      work_date_to: ui.dateRange.endDate,
+      employee_ids: normalizeArrivalIds(ui.employees.map(employee => employee.id)),
+      employee_area_ids: normalizeArrivalIds(ui.areas),
+      // Sólo jornadas presentes y el alcance original de llegadas.
       status: 'present',
-
-      // pending | on_time | tardy
-
       arrival_group: this.arrivalGroup(),
-      arrival_status: ui.status ?? null,
-
-      sorts: [...(ui.sorts ?? [])],
-
+      arrival_status: ui.status,
+      sorts: [...ui.sorts],
     };
-
   }
 
   private mapRow(
@@ -583,35 +598,30 @@ export class AttendanceTardiness implements OnInit {
   }
 
   searchWithFilters(): void {
-
+    if (this.savingArrival() || this.savingTardiness() || this.loadingArrivalSchedule()) return;
+    if (this.formFilters.invalid) {
+      this.formFilters.markAllAsTouched();
+      return;
+    }
     const value = this.formFilters.getRawValue();
-    if (this.incidentEmployee && value.employeeName !== this.incidentEmployee.name) this.incidentEmployee = null;
-
-    const uiState: entity.AttendanceTardinessUiFilters = {
-
-      workDate: value.workDate ?? this.getTodayApiDate(),
-
-      employeeName: value.employeeName ?? '',
-      employeeId: this.incidentEmployee?.id ?? null,
-
-      employeeAreaId: value.employeeAreaId ?? null,
-
-      status: value.status ?? null,
-
+    // Mantener la consulta de hoy como valor por defecto; soportar extremos parciales.
+    const range = value.dateRange?.startDate || value.dateRange?.endDate
+      ? { ...value.dateRange }
+      : arrivalDayRange(this.getTodayApiDate());
+    if (!value.dateRange?.startDate && !value.dateRange?.endDate) {
+      this.formFilters.controls.dateRange.setValue(range, { emitEvent: false });
+    }
+    this.filters = {
+      dateRange: range,
+      employees: normalizeArrivalEmployees(value.employees),
+      areas: normalizeArrivalIds(value.areas),
+      status: arrivalStatusForGroup(value.status, this.arrivalGroup()),
       page: 1,
-
       limit: this.filters.limit,
-
       sorts: [...this.sorts],
-
     };
-
-    this.filters = uiState;
-
-    this.saveFiltersToStorage(uiState);
-
+    this.saveFiltersToStorage(this.filters);
     this.loadAttendanceTardiness();
-
   }
 
   onSortChange(event: DataTableSortEvent): void {
@@ -635,17 +645,21 @@ export class AttendanceTardiness implements OnInit {
   }
 
   loadAttendanceTardiness(): void {
+    const revision = ++this.tableRevision;
     this.tableRequest?.unsubscribe();
     const backendFilters = this.buildBackendFiltersFromUi(this.filters);
     this.loadingTable.set(true);
     this.tableRequest = this.attendanceTardinessService.getAttendances(backendFilters)
       .pipe(
         takeUntilDestroyed(this.arrivalDestroyRef),
-        finalize(() => this.loadingTable.set(false)),
+        finalize(() => {
+          if (revision === this.tableRevision) this.loadingTable.set(false);
+        }),
       )
       .subscribe({
         next: (response) => {
-          if (response.meta.arrival_counts) this.arrivalCounts.set(response.meta.arrival_counts);
+          if (revision !== this.tableRevision) return;
+          this.arrivalCounts.set(response.meta.arrival_counts ?? { pending: 0, confirmed: 0 });
           const lastPage = Math.max(1, Math.ceil(response.meta.total / this.filters.limit));
           // La última confirmación puede dejar vacía la página que estaba abierta.
           if (this.filters.page > lastPage) {
@@ -657,35 +671,21 @@ export class AttendanceTardiness implements OnInit {
           this.attendanceTableData = { ...response, data: (response.data ?? []).map(row => this.mapRow(row)) };
         },
         error: (err) => {
+          if (revision !== this.tableRevision) return;
+          this.attendanceTableData = { data: [], meta: { total: 0, page: this.filters.page, limit: this.filters.limit } };
+          this.arrivalCounts.set({ pending: 0, confirmed: 0 });
           console.error('Error al cargar llegadas y retardos:', err);
         },
       });
   }
 
   private loadEmployeeAreasCatalog(): void {
-
-    this.attendanceTardinessService.getEmployeeAreasCatalog().subscribe({
-
-      next: (rows) => {
-
-        this.areaOptions = (rows ?? []).map((row) => ({
-
-          id: row.id,
-
-          name: row.name,
-
-        }));
-
-      },
-
-      error: (err) => {
-
-        console.error('Error al cargar catálogo de áreas:', err);
-
-      },
-
-    });
-
+    this.attendanceTardinessService.getEmployeeAreasCatalog()
+      .pipe(takeUntilDestroyed(this.arrivalDestroyRef))
+      .subscribe({
+        next: rows => { this.areaOptions = rows ?? []; },
+        error: err => console.error('Error al cargar catálogo de áreas:', err),
+      });
   }
 
   onPageChange(event: PageEvent): void {
@@ -926,206 +926,51 @@ export class AttendanceTardiness implements OnInit {
   }
 
   get hasActiveFilters(): boolean {
-
     const form = this.formFilters.getRawValue();
-
-    const hasEmployeeName = !!form.employeeName?.trim();
-
-    const hasArea =
-
-      form.employeeAreaId !== null && form.employeeAreaId !== undefined;
-
-    const hasStatus = !!form.status;
-
-    const hasSort = this.sorts.length > 0;
-
-    return hasEmployeeName || hasArea || hasStatus || hasSort;
-
+    const today = this.getTodayApiDate();
+    const differentDate = (range: DateRangeValue) =>
+      range?.startDate !== today || range?.endDate !== today;
+    return !!(differentDate(form.dateRange) || differentDate(this.filters.dateRange) ||
+      form.employees.length || form.areas.length || form.status || this.sorts.length ||
+      this.filters.employees.length || this.filters.areas.length || this.filters.status ||
+      this.arrivalGroup() !== 'pending');
   }
 
   clearAllAndSearch(): void {
-
+    if (this.savingArrival() || this.savingTardiness() || this.loadingArrivalSchedule()) return;
     this.arrivalGroup.set('pending');
-
-    const today = this.getTodayApiDate();
-
-    this.formFilters.reset(
-
-      {
-
-        workDate: today,
-
-        employeeName: '',
-
-        employeeAreaId: null,
-
-        status: null,
-
-      },
-
-      { emitEvent: false },
-
-    );
-
     this.sorts = [];
-
-    this.filters = {
-
-      workDate: today,
-
-      employeeName: '',
-
-      employeeAreaId: null,
-
+    this.formFilters.reset({
+      dateRange: arrivalDayRange(this.getTodayApiDate()),
+      employees: [],
+      areas: [],
       status: null,
-
-      page: 1,
-
-      limit: this.filters.limit,
-
-      sorts: [],
-
-    };
-
-    this.incidentEmployee = null;
-    this.storage.removeItem(ATTENDANCE_TARDINESS_FILTERS_KEY);
-
-    this.saveFiltersToStorage(this.filters);
-
-    this.loadAttendanceTardiness();
-
+    }, { emitEvent: false });
+    this.searchWithFilters();
   }
 
   private restoreFiltersFromStorage(): void {
-
-    const today = this.getTodayApiDate();
-
-    const saved = this.storage.getItem<entity.AttendanceTardinessUiFilters>(
-
-      ATTENDANCE_TARDINESS_FILTERS_KEY,
-
-    );
-
-    if (!saved) {
-
-      this.sorts = [];
-
-      this.formFilters.patchValue(
-
-        {
-
-          workDate: today,
-
-          employeeName: '',
-
-          employeeAreaId: null,
-
-          status: null,
-
-        },
-
-        { emitEvent: false },
-
-      );
-
-      this.filters = {
-
-        workDate: today,
-
-        employeeName: '',
-
-        employeeAreaId: null,
-
-        status: null,
-
-        page: 1,
-
-        limit: this.filters.limit,
-
-        sorts: [],
-
-      };
-
-      this.saveFiltersToStorage(this.filters);
-
-      this.loadAttendanceTardiness();
-
-      return;
-
-    }
-
-    this.sorts = [...(saved.sorts ?? [])];
-    const savedId = saved.employeeId;
-    this.incidentEmployee = typeof savedId === 'number' && Number.isSafeInteger(savedId) && savedId > 0 && saved.employeeName?.trim()
-      ? { id: savedId, name: saved.employeeName } : null;
-
-    this.formFilters.patchValue(
-
-      {
-
-        workDate: saved.workDate ?? today,
-
-        employeeName: saved.employeeName ?? '',
-
-        employeeAreaId: saved.employeeAreaId ?? null,
-
-        status: saved.status === 'pending' ? 'pending' : null,
-
-      },
-
-      { emitEvent: false },
-
-    );
-
-    this.filters = {
-
-      ...saved,
-      status: saved.status === 'pending' ? 'pending' : null,
-      page: 1,
-
-      workDate: saved.workDate ?? today,
-
-      sorts: [...this.sorts],
-
-    };
-
+    const saved = this.storage.getItem<unknown>(ATTENDANCE_TARDINESS_FILTERS_KEY)
+      ?? this.storage.getItem<unknown>(LEGACY_ARRIVAL_FILTERS_KEY);
+    const { group, filters } = restoreArrivalFilters(saved, this.getTodayApiDate());
+    this.arrivalGroup.set(group);
+    this.sorts = [...filters.sorts];
+    this.filters = filters;
+    this.formFilters.patchValue({
+      dateRange: filters.dateRange,
+      employees: filters.employees,
+      areas: filters.areas,
+      status: filters.status,
+    }, { emitEvent: false });
+    this.saveFiltersToStorage(filters);
     this.loadAttendanceTardiness();
-
   }
 
-  private saveFiltersToStorage(
-
-    state?: entity.AttendanceTardinessUiFilters,
-
-  ): void {
-
-    if (!state) {
-
-      const value = this.formFilters.getRawValue();
-
-      state = {
-
-        workDate: value.workDate ?? this.getTodayApiDate(),
-
-        employeeName: value.employeeName ?? '',
-        employeeId: this.incidentEmployee?.id ?? null,
-
-        employeeAreaId: value.employeeAreaId ?? null,
-
-        status: value.status ?? null,
-
-        page: this.filters.page,
-
-        limit: this.filters.limit,
-
-        sorts: [...this.sorts],
-
-      };
-
-    }
-
-    this.storage.setItem(ATTENDANCE_TARDINESS_FILTERS_KEY, state);
-
+  private saveFiltersToStorage(state: entity.AttendanceTardinessUiFilters): void {
+    this.storage.setItem(ATTENDANCE_TARDINESS_FILTERS_KEY, {
+      ...state,
+      arrivalGroup: this.arrivalGroup(),
+    });
   }
 
 }

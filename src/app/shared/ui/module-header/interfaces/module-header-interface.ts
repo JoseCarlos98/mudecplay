@@ -1,4 +1,5 @@
 import { RoleCode } from '../../../../auth/interfaces/auth.interface';
+import type { DataTableActionPopover } from '../../data-table/interfaces/table-interfaces';
 
 export type ModuleHeaderAction =
   | 'new'
@@ -28,13 +29,22 @@ export interface ModuleHeaderConfig {
   modal?: boolean;
   formFull?: boolean;
 
+  /** Regreso contextual opcional, sin cambiar la tipografía normal del módulo. */
+  showBack?: boolean;
+  backLabel?: string;
+
   showNew?: boolean;
+  /** Etiqueta opcional para precisar qué se crea; por defecto "Nuevo". */
+  newLabel?: string;
   showUploadXml?: boolean;
   showDownload?: boolean;
 
   newRoles?: RoleCode[];
   uploadXmlRoles?: RoleCode[];
   downloadRoles?: RoleCode[];
+
+  /** Ayuda contextual opcional: se muestra junto al título sin agregar acciones. */
+  help?: DataTableActionPopover;
 
   /** Botón de carga genérico, sin alterar showUploadXml. */
   uploadButton?: ModuleHeaderUploadButton;

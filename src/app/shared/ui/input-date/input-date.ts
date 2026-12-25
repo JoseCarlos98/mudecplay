@@ -2,10 +2,22 @@ import { CommonModule } from '@angular/common';
 import {
   Component,
   Input,
-  Optional,
-  Self,
+  Injector,
+  OnChanges,
+  SimpleChanges,
+  forwardRef,
+  inject,
 } from '@angular/core';
-import { ControlValueAccessor, NgControl, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  ControlValueAccessor,
+  NG_VALIDATORS,
+  NG_VALUE_ACCESSOR,
+  NgControl,
+  ValidationErrors,
+  Validator,
+  Validators,
+} from '@angular/forms';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatDatepickerModule, MatDateRangePicker } from '@angular/material/datepicker';
@@ -31,10 +43,22 @@ export interface DateRangeValue {
     MatIconModule,
     MatButtonModule,
   ],
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => InputDate),
+      multi: true,
+    },
+    {
+      provide: NG_VALIDATORS,
+      useExisting: forwardRef(() => InputDate),
+      multi: true,
+    },
+  ],
   templateUrl: './input-date.html',
   styleUrls: ['./input-date.scss'],
 })
-export class InputDate implements ControlValueAccessor {
+export class InputDate implements ControlValueAccessor, Validator, OnChanges {
   @Input() label: string = '';
   @Input() mode: DateInputMode = 'single';
 
@@ -59,35 +83,110 @@ export class InputDate implements ControlValueAccessor {
   endDate: Date | null = null;
 
   private touched = false;
-
   private onChange: (value: any) => void = () => {};
   private onTouched: () => void = () => {};
+  private onValidatorChange: () => void = () => {};
+  private readonly injector = inject(Injector);
 
-  constructor(@Optional() @Self() private ngControl: NgControl) {
-    if (this.ngControl) {
-      this.ngControl.valueAccessor = this;
+  private invalidSingleInput = false;
+  private invalidStartInput = false;
+  private invalidEndInput = false;
+
+  // Resolver NgControl de forma diferida evita una dependencia circular
+  // con los providers de ControlValueAccessor y Validator.
+  private get ngControl(): NgControl | null {
+    return this.injector.get(NgControl, null, { self: true });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['maxDate'] || changes['allowFutureDates'] || changes['mode']) {
+      this.onValidatorChange();
     }
   }
 
-  private parseDate(value: Date | string | null | undefined): Date | null {
-    if (!value) return null;
+  registerOnValidatorChange(fn: () => void): void {
+    this.onValidatorChange = fn;
+  }
 
-    if (value instanceof Date) return value;
+  private hasValue(value: unknown): boolean {
+    return value !== null && value !== undefined && value !== '';
+  }
 
-    if (typeof value === 'string') {
-      if (value.length === 10 && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-        const [y, m, d] = value.split('-').map(Number);
-        if (!y || !m || !d) return null;
+  private createCalendarDate(year: number, month: number, day: number): Date | null {
+    if (year < 1 || month < 1 || month > 12 || day < 1 || day > 31) return null;
 
-        const parsed = new Date(y, m - 1, d);
-        return isNaN(parsed.getTime()) ? null : parsed;
-      }
+    // setFullYear evita la interpretación especial de los años 1–99.
+    const parsed = new Date(0);
+    parsed.setHours(0, 0, 0, 0);
+    parsed.setFullYear(year, month - 1, day);
+    return parsed.getFullYear() === year &&
+      parsed.getMonth() === month - 1 &&
+      parsed.getDate() === day ? parsed : null;
+  }
 
-      const parsed = new Date(value);
-      return isNaN(parsed.getTime()) ? null : parsed;
+  private parseDate(value: unknown): Date | null {
+    if (!this.hasValue(value)) return null;
+
+    if (value instanceof Date) {
+      return isNaN(value.getTime()) ? null : value;
+    }
+
+    if (typeof value !== 'string') return null;
+    const text = value.trim();
+
+    // Fechas de negocio: interpretar el día en hora local, sin desplazamiento
+    // por UTC y sin aceptar fechas que Date normalizaría al mes siguiente.
+    const isoDate = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+    if (isoDate) {
+      return this.createCalendarDate(Number(isoDate[1]), Number(isoDate[2]), Number(isoDate[3]));
+    }
+
+    const displayDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+    if (displayDate) {
+      return this.createCalendarDate(Number(displayDate[3]), Number(displayDate[2]), Number(displayDate[1]));
+    }
+
+    // Conservar la compatibilidad con fechas ISO que incluyen hora.
+    const isoPrefix = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(text);
+    if (isoPrefix && !this.createCalendarDate(Number(isoPrefix[1]), Number(isoPrefix[2]), Number(isoPrefix[3]))) {
+      return null;
+    }
+
+    const parsed = new Date(text);
+    return isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  private validateDate(value: unknown): ValidationErrors | null {
+    if (!this.hasValue(value)) return null;
+    const date = this.normalizeDate(this.parseDate(value));
+    if (!date) return { matDatepickerParse: true };
+
+    const max = this.normalizeDate(this.effectiveMaxDate);
+    if (max && date.getTime() > max.getTime()) {
+      return { matDatepickerMax: true };
     }
 
     return null;
+  }
+
+  validate(control: AbstractControl): ValidationErrors | null {
+    if (this.mode === 'single') {
+      if (this.invalidSingleInput) return { matDatepickerParse: true };
+      return this.validateDate(control.value);
+    }
+
+    if (this.invalidStartInput || this.invalidEndInput) {
+      return { matDatepickerParse: true };
+    }
+
+    const value = control.value as DateRangeValue | null | undefined;
+    if (!this.hasValue(value)) return null;
+    if (typeof value !== 'object' || value instanceof Date || Array.isArray(value)) {
+      return { matDatepickerParse: true };
+    }
+
+    // No exigir ambos extremos: los filtros actuales admiten rangos parciales.
+    return this.validateDate(value?.startDate) ?? this.validateDate(value?.endDate);
   }
 
   get effectiveMaxDate(): Date | null {
@@ -105,7 +204,7 @@ export class InputDate implements ControlValueAccessor {
   }
 
   private normalizeDate(date: Date | null): Date | null {
-    if (!date) return null;
+    if (!date || isNaN(date.getTime())) return null;
 
     const normalized = new Date(date);
     normalized.setHours(0, 0, 0, 0);
@@ -133,7 +232,12 @@ export class InputDate implements ControlValueAccessor {
   }
 
   private writeSingle(value: any): void {
-    this.singleDate = this.applyMaxDate(this.parseDate(value));
+    const date = this.parseDate(value);
+    this.invalidSingleInput = this.hasValue(value) && !date;
+
+    // Mostrar el valor real del modelo. writeValue nunca debe recortarlo
+    // ni notificar un cambio al formulario.
+    this.singleDate = this.normalizeDate(date);
   }
 
   private writeRange(value: any): void {
@@ -142,11 +246,15 @@ export class InputDate implements ControlValueAccessor {
     if (!v) {
       this.startDate = null;
       this.endDate = null;
+      this.invalidStartInput = false;
+      this.invalidEndInput = false;
       return;
     }
 
-    this.startDate = this.applyMaxDate(this.parseDate(v.startDate ?? null));
-    this.endDate = this.applyMaxDate(this.parseDate(v.endDate ?? null));
+    this.startDate = this.normalizeDate(this.parseDate(v.startDate));
+    this.endDate = this.normalizeDate(this.parseDate(v.endDate));
+    this.invalidStartInput = this.hasValue(v.startDate) && !this.startDate;
+    this.invalidEndInput = this.hasValue(v.endDate) && !this.endDate;
   }
 
   registerOnChange(fn: any): void {
@@ -171,7 +279,11 @@ export class InputDate implements ControlValueAccessor {
   get hasError(): boolean {
     if (!this.ngControl) return this.showError;
     const c = this.ngControl.control;
-    return !!c && c.invalid && (c.touched || c.dirty);
+    return !!c && c.invalid && (
+      c.touched || c.dirty ||
+      !!c.errors?.['matDatepickerParse'] ||
+      !!c.errors?.['matDatepickerMax']
+    );
   }
 
   get firstErrorMessage(): string {
@@ -180,10 +292,14 @@ export class InputDate implements ControlValueAccessor {
 
     if (!errors) return '';
 
-    if (errors['required']) return this.requiredMessage;
     if (errors['matDatepickerParse']) return 'Formato de fecha inválido';
+    if (errors['required']) return this.requiredMessage;
     if (errors['matDatepickerMin']) return 'La fecha es demasiado pequeña';
-    if (errors['matDatepickerMax']) return 'No puedes seleccionar una fecha futura';
+    if (errors['matDatepickerMax']) {
+      return this.maxDate
+        ? 'La fecha supera el límite permitido'
+        : 'No puedes seleccionar una fecha futura';
+    }
 
     return this.errorMessage;
   }
@@ -196,30 +312,57 @@ export class InputDate implements ControlValueAccessor {
   }
 
   get hasSingleValue(): boolean {
-    return !!this.singleDate;
+    return !!this.singleDate || this.invalidSingleInput;
   }
 
   get hasRangeValue(): boolean {
-    return !!this.startDate || !!this.endDate;
+    return !!this.startDate || !!this.endDate || this.invalidStartInput || this.invalidEndInput;
   }
 
-  onSingleDateChange(date: Date | null): void {
-    this.singleDate = this.applyMaxDate(date);
+  private readInputDate(date: Date | null, rawText?: string): { date: Date | null; invalid: boolean } {
+    const text = rawText?.trim() ?? '';
+    const parsedByAdapter = this.parseDate(date);
+
+    if (text) {
+      // El adaptador nativo puede normalizar una fecha escrita a mano.
+      // Validar el texto de los formatos usados en el ERP antes de emitir.
+      const isCalendarText =
+        /^\d{4}-\d{1,2}-\d{1,2}$/.test(text) ||
+        /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(text);
+
+      const parsed = isCalendarText ? this.parseDate(text) : parsedByAdapter;
+      return { date: parsed, invalid: !parsed };
+    }
+
+    return { date: parsedByAdapter, invalid: this.hasValue(date) && !parsedByAdapter };
+  }
+
+  onSingleDateChange(date: Date | null, rawText?: string): void {
+    const value = this.readInputDate(date, rawText);
+    this.invalidSingleInput = value.invalid;
+
+    // Conservar el comportamiento actual del límite al seleccionar
+    // una fecha nueva desde el calendario.
+    this.singleDate = this.applyMaxDate(value.date);
     this.onChange(toApiDate(this.singleDate));
   }
 
-  clearSingle(): void {
+  clearSingle(input?: HTMLInputElement): void {
     this.singleDate = null;
+    this.invalidSingleInput = false;
+    if (input) input.value = '';
     this.onChange(null);
   }
 
-  onRangeDateChange(kind: 'start' | 'end', date: Date | null): void {
-    const safeDate = this.applyMaxDate(date);
-
+  onRangeDateChange(kind: 'start' | 'end', date: Date | null, rawText?: string): void {
+    const input = this.readInputDate(date, rawText);
+    const safeDate = this.applyMaxDate(input.date);
     if (kind === 'start') {
       this.startDate = safeDate;
+      this.invalidStartInput = input.invalid;
     } else {
       this.endDate = safeDate;
+      this.invalidEndInput = input.invalid;
     }
 
     const value: DateRangeValue = {
@@ -230,15 +373,18 @@ export class InputDate implements ControlValueAccessor {
     this.onChange(value);
   }
 
-  clearRange(picker: MatDateRangePicker<Date>): void {
+  clearRange(picker: MatDateRangePicker<Date>, startInput?: HTMLInputElement, endInput?: HTMLInputElement): void {
     this.startDate = null;
     this.endDate = null;
+    this.invalidStartInput = false;
+    this.invalidEndInput = false;
+    if (startInput) startInput.value = '';
+    if (endInput) endInput.value = '';
 
     const empty: DateRangeValue = {
       startDate: null,
       endDate: null,
     };
-
     this.onChange(empty);
   }
 }

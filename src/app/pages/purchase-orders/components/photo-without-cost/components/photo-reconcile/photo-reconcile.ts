@@ -1,5 +1,6 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatNativeDateModule } from '@angular/material/core';
@@ -35,23 +36,27 @@ import { InputSelect } from '../../../../../../shared/ui/input-select/input-sele
 
 import { PurchaseOrdersService } from '../../../../services/purchase-orders.service';
 import { ModalSeePhoto } from '../modal-see-photo/modal-see-photo';
+import { PermissionsService } from '../../../../../../auth/services/permissions.service';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, TicketReturnTarget, readTicketNavigationState, ticketErrorMessage, normalizeTicketProjects, validTicketId } from '../../../../helpers/ticket-navigation';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: 'Conciliar ticket',
+    message: 'Relaciona un comprobante pendiente con una O.C. autorizada. La conciliación no crea un gasto ni realiza un pago.',
+  },
 };
 
 type TicketFilter = 'all' | 'with_photo' | 'without_photo';
 
 type ReconcilePurchaseOrderFilters = PurchaseOrderFilters & {
-  date_from?: string | null;
-  date_to?: string | null;
   ticket_filter?: TicketFilter;
 };
 
 const TICKET_FILTER_OPTIONS: Catalog[] = [
   { id: 'all', name: 'Todos' },
-  { id: 'with_photo', name: 'Con foto' },
-  { id: 'without_photo', name: 'Sin foto' },
+  { id: 'with_photo', name: 'Con ticket' },
+  { id: 'without_photo', name: 'Sin ticket' },
 ];
 
 type ReconcileOrderRow = PurchaseOrderResponseDto & {
@@ -74,6 +79,10 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
     selectedResolver: (row: ReconcileOrderRow) => !!row.selected,
     selectTooltip: (row: ReconcileOrderRow) =>
       row.selected ? 'O.C. seleccionada' : 'Seleccionar O.C.',
+  },
+  {
+    key: 'folio',
+    label: 'Folio O.C.',
   },
   {
     key: 'project_name',
@@ -140,8 +149,18 @@ export class PhotoReconcile implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly purchaseOrdersService = inject(PurchaseOrdersService);
   private readonly fb = inject(FormBuilder);
+  private readonly permissions = inject(PermissionsService);
+  private readonly location = inject(Location);
+  private readonly destroyRef = inject(DestroyRef);
+  orderContext: TicketOrderContext | null = null;
+  returnTarget: TicketReturnTarget = 'tickets-list';
+  readonly loadingPhotoDetail = signal(false);
+  readonly ordersError = signal('');
+  readonly saveError = signal('');
+  readonly photoDetailError = signal('');
+  private requestSequence = 0;
 
-  readonly pageTitle = 'Conciliar foto con O.C.';
+  readonly pageTitle = 'Conciliar ticket con O.C.';
   readonly headerConfig = HEADER_CONFIG;
   readonly columnsConfig = COLUMNS_CONFIG;
   readonly displayedColumns = DISPLAYED_COLUMNS;
@@ -171,8 +190,8 @@ export class PhotoReconcile implements OnInit {
     destination_type: null,
     will_have_invoice: null,
     project_id: null,
-    date_from: null,
-    date_to: null,
+    startDate: null,
+    endDate: null,
     ticket_filter: 'without_photo',
   };
 
@@ -196,18 +215,18 @@ export class PhotoReconcile implements OnInit {
 
     if (!this.photoId) {
       this.errorMessage = 'No se encontró el identificador de la foto.';
+      this.photoDetailError.set(this.errorMessage);
       return;
     }
 
-    const statePhoto = this.getPhotoFromNavigationState();
-
-    if (statePhoto?.id) {
-      this.setPhotoData(statePhoto);
-      this.loadPhotoUrl();
-      this.loadAvailableOrders();
-      return;
+    const state = readTicketNavigationState(
+      this.router.getCurrentNavigation()?.extras.state ?? this.location.getState(),
+    );
+    if (this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+      this.orderContext = state.ticketOrderContext ?? null;
     }
-
+    this.returnTarget = state.ticketReturnTarget ?? 'tickets-list';
+    // Consultar el ticket vigente y su estado real; el estado de navegación no lo valida.
     this.loadTicketPhotoDetail();
   }
 
@@ -236,13 +255,21 @@ export class PhotoReconcile implements OnInit {
   }
 
   get canReconcile(): boolean {
-    return !!this.photoId && !!this.selectedOrder?.id && !this.saving();
+    return this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR') &&
+      !!this.photoId && this.data?.id === this.photoId && this.data?.status === 'pending' &&
+      !!this.selectedOrder?.id && this.orders.some(order => order.id === this.selectedOrder?.id) && (!this.orderContext || this.selectedOrder.id === this.orderContext.orderId) &&
+      !this.loadingPhotoDetail() && !this.loadingOrders() && !this.ordersError() && !this.saving();
+  }
+
+  get projectWillChange(): boolean {
+    const targetProject = validTicketId(this.selectedOrder?.project?.id);
+    return !!targetProject && validTicketId(this.data?.project_id) !== targetProject;
   }
 
   get hasActiveFilters(): boolean {
     const value = this.formFilters.getRawValue();
 
-    const selectedProjectId = this.resolveSelectedProjectId(value.projects ?? []);
+    const selectedProjectIds = normalizeTicketProjects(value.projects).map(project => Number(project.id));
     const initialProjectId = this.data?.project_id
       ? Number(this.data.project_id)
       : null;
@@ -253,7 +280,9 @@ export class PhotoReconcile implements OnInit {
     );
 
     const hasSearch = !!value.search?.trim();
-    const hasProjectChanged = selectedProjectId !== initialProjectId;
+    const hasProjectChanged = initialProjectId === null
+      ? selectedProjectIds.length > 0
+      : selectedProjectIds.length !== 1 || selectedProjectIds[0] !== initialProjectId;
     const hasTicketFilter = value.ticket_filter !== 'all';
 
     return hasDates || hasSearch || hasProjectChanged || hasTicketFilter;
@@ -261,65 +290,46 @@ export class PhotoReconcile implements OnInit {
 
   private getPhotoIdFromRoute(): number | null {
     const rawPhotoId = this.route.snapshot.paramMap.get('photoId');
-    const photoId = Number(rawPhotoId);
-
-    return Number.isFinite(photoId) && photoId > 0 ? photoId : null;
+    return validTicketId(rawPhotoId);
   }
 
-  private getPhotoFromNavigationState(): PendingTicketPhotoRow | null {
-    const state = history.state as { photo?: PendingTicketPhotoRow };
-
-    if (!state?.photo?.id) return null;
-
-    return state.photo;
-  }
-
-  private buildFallbackPhoto(photoId: number): PendingTicketPhotoRow {
-    return {
-      id: photoId,
-      preview_url: null,
-      file_name: 'Foto del ticket',
-      project_name: 'Sin proyecto',
-      uploaded_by_name: 'Sin dato',
-      status: 'pending',
-      status_label: 'Pendiente',
-      project_id: null,
-      created_at: '',
-      created_at_date: '',
-      public_url: null,
-    };
-  }
-
-  private loadTicketPhotoDetail(): void {
+  loadTicketPhotoDetail(): void {
     if (!this.photoId) {
       this.errorMessage = 'No se encontró el identificador de la foto.';
       return;
     }
 
-    this.loadingPhoto.set(true);
+    if (this.loadingPhotoDetail() || this.saving()) return;
+    ++this.requestSequence;
+    this.loadingOrders.set(false);
+    this.ordersTableData = { data: [], total: 0, page: 1, limit: this.filters.limit, totalPages: 0 };
+    this.photoUrl = null;
+    this.loadingPhotoDetail.set(true);
+    this.photoDetailError.set('');
+    this.data = null;
+    this.selectedOrder = null;
     this.errorMessage = null;
 
     this.purchaseOrdersService
       .getTicketPhotoById(this.photoId)
-      .pipe(finalize(() => this.loadingPhoto.set(false)))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingPhotoDetail.set(false)))
       .subscribe({
         next: (photo) => {
           const mappedPhoto = this.mapTicketPhotoToRow(photo);
 
           this.setPhotoData(mappedPhoto);
           this.loadPhotoUrl();
-          this.loadAvailableOrders();
+          if (mappedPhoto.status === 'pending' && mappedPhoto.id === this.photoId) {
+            this.loadAvailableOrders();
+          } else {
+            this.photoDetailError.set('Este ticket ya no está pendiente de conciliación.');
+          }
         },
         error: (err) => {
           console.error('Error al cargar detalle de la foto:', err);
 
-          this.data = this.buildFallbackPhoto(this.photoId!);
-          this.errorMessage =
-            err?.error?.message ||
-            'No se pudo cargar la información de la foto.';
-
-          this.loadPhotoUrl();
-          this.loadAvailableOrders();
+          this.photoDetailError.set(ticketErrorMessage(err, 'No se pudo consultar el ticket. Intenta nuevamente.'));
+          this.errorMessage = 'No se pudo consultar la información del ticket.';
         },
       });
   }
@@ -330,6 +340,7 @@ export class PhotoReconcile implements OnInit {
     this.formFilters.patchValue(
       {
         projects: this.getInitialProjects(),
+        ticket_filter: this.orderContext ? 'all' : 'without_photo',
       },
       { emitEvent: false },
     );
@@ -348,7 +359,7 @@ export class PhotoReconcile implements OnInit {
       photo.url ??
       null;
 
-    const status = photo.status ?? 'pending';
+    const status = photo.status ?? 'unknown';
 
     return {
       id: Number(photo.id ?? 0),
@@ -382,8 +393,9 @@ export class PhotoReconcile implements OnInit {
         return 'Descartada';
 
       case 'pending':
-      default:
         return 'Pendiente';
+      default:
+        return 'Sin dato';
     }
   }
 
@@ -418,7 +430,7 @@ export class PhotoReconcile implements OnInit {
 
     this.purchaseOrdersService
       .getTicketPhotoViewUrl(this.photoId)
-      .pipe(finalize(() => this.loadingPhoto.set(false)))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingPhoto.set(false)))
       .subscribe({
         next: (response) => {
           this.photoUrl = response.url;
@@ -451,31 +463,43 @@ export class PhotoReconcile implements OnInit {
   }
 
 loadAvailableOrders(): void {
-  if (this.loadingOrders()) {
-    return;
-  }
-
+  if (this.saving() || this.data?.status !== 'pending' || !this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR')) return;
+  const sequence = ++this.requestSequence;
   this.loadingOrders.set(true);
+  this.ordersError.set('');
+  this.saveError.set('');
 
   this.purchaseOrdersService
-    .getAvailableForReconciliation(this.filters)
+    .getAvailableForReconciliation({ ...this.filters })
     .pipe(
-      finalize(() => this.loadingOrders.set(false)),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { if (sequence === this.requestSequence) this.loadingOrders.set(false); }),
     )
     .subscribe({
       next: (response) => {
+        if (sequence !== this.requestSequence) return;
+        const available = (response.data ?? []).filter(order => !this.orderContext || order.id === this.orderContext.orderId);
         this.ordersTableData = {
-          data: (response.data ?? []).map((order) =>
-            this.mapPurchaseOrderRow(order),
-          ),
-          total: response.total,
+          data: available.map(order => this.mapPurchaseOrderRow(order)),
+          total: this.orderContext ? available.length : response.total,
           page: response.page,
           limit: response.limit,
           totalPages: response.totalPages,
         };
+        if (this.orderContext) {
+          // Únicamente preseleccionar la identidad exacta devuelta como elegible por el servidor.
+          const row = this.orders.find(order => order.id === this.orderContext?.orderId);
+          this.selectedOrder = null;
+          if (row) this.selectOrder(row);
+        } else if (!this.orders.some(order => order.id === this.selectedOrder?.id)) {
+          this.selectedOrder = null;
+        }
       },
 
       error: (error) => {
+        if (sequence !== this.requestSequence) return;
+        this.selectedOrder = null;
+        this.ordersError.set(ticketErrorMessage(error, 'No se pudieron consultar las O.C. disponibles.'));
         console.error(
           'Error al cargar O.C. disponibles:',
           error,
@@ -511,6 +535,7 @@ loadAvailableOrders(): void {
   }
 
   searchWithFilters(): void {
+    if (this.saving()) return;
     this.filters = this.buildFiltersFromForm(1, this.filters.limit);
 
     this.selectedOrder = null;
@@ -518,6 +543,7 @@ loadAvailableOrders(): void {
   }
 
   clearAllAndSearch(): void {
+    if (this.saving()) return;
     this.formFilters.reset(
       {
         dateRange: null,
@@ -539,15 +565,22 @@ loadAvailableOrders(): void {
     limit: number,
   ): ReconcilePurchaseOrderFilters {
     const value = this.formFilters.getRawValue();
-
+    if (this.orderContext) {
+      return { ...this.filters, page: 1, limit,
+        purchase_order_id: this.orderContext.orderId,
+        search: '', project_id: null, project_ids: [], startDate: null, endDate: null, ticket_filter: 'all',
+      };
+    }
     return {
       ...this.filters,
+      purchase_order_id: null,
       page,
       limit,
       search: value.search?.trim() || '',
-      project_id: this.resolveSelectedProjectId(value.projects ?? []),
-      date_from: value.dateRange?.startDate ?? null,
-      date_to: value.dateRange?.endDate ?? null,
+      project_id: null,
+      project_ids: normalizeTicketProjects(value.projects).map(project => Number(project.id)),
+      startDate: value.dateRange?.startDate ?? null,
+      endDate: value.dateRange?.endDate ?? null,
       ticket_filter: value.ticket_filter ?? 'all',
     };
   }
@@ -561,16 +594,6 @@ loadAvailableOrders(): void {
         name: this.data?.project_name || 'Proyecto de la foto',
       },
     ];
-  }
-
-  private resolveSelectedProjectId(projects: Catalog[]): number | null {
-    const project = projects?.[0];
-
-    if (!project?.id) return null;
-
-    const projectId = Number(project.id);
-
-    return Number.isFinite(projectId) && projectId > 0 ? projectId : null;
   }
 
   onHeaderAction(action: string): void {
@@ -610,6 +633,8 @@ loadAvailableOrders(): void {
   }
 
   onPageChange(event: PageEvent): void {
+    if (this.saving()) return;
+    this.selectedOrder = null;
     this.filters = this.buildFiltersFromForm(
       event.pageIndex + 1,
       event.pageSize,
@@ -630,6 +655,9 @@ loadAvailableOrders(): void {
   }
 
   private selectOrder(row: ReconcileOrderRow): void {
+    if (!row?.id || this.saving() ||
+        (this.orderContext && row.id !== this.orderContext.orderId) ||
+        !this.orders.some(order => order.id === row.id)) return;
     const selectedRow: ReconcileOrderRow = {
       ...row,
       selected: true,
@@ -652,24 +680,57 @@ loadAvailableOrders(): void {
     }
 
     this.saving.set(true);
+    this.saveError.set('');
+    const orderId = this.selectedOrder.id;
 
     this.purchaseOrdersService
       .reconcileTicketPhoto(this.photoId, {
-        purchase_order_id: this.selectedOrder.id,
+        purchase_order_id: orderId,
         notes: null,
       })
-      .pipe(finalize(() => this.saving.set(false)))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false)))
       .subscribe({
-        next: () => {
-          this.goBackToPhotos();
+        next: (response) => {
+          if (!response.success) {
+            this.saveError.set(response.message || 'No se pudo confirmar la conciliación.');
+            return;
+          }
+          if (this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+            // La siguiente acción vive en el detalle (XML/manual, directo/almacén).
+            void this.router.navigate(['/ordenes-compra/detalle', orderId], {
+              replaceUrl: true,
+              state: this.orderContext ? { purchaseOrderDetailWithoutHistory: true }
+                : { ticketReturnTarget: this.returnTarget },
+            });
+          } else {
+            this.navigateToTickets(false);
+          }
         },
         error: (err) => {
           console.error('Error al conciliar foto:', err);
+          this.saveError.set(ticketErrorMessage(err, 'No se pudo conciliar el ticket. Revisa la orden e intenta nuevamente.'));
         },
       });
   }
 
   goBackToPhotos(): void {
-    this.router.navigateByUrl('/ordenes-compra/fotos-sin-gasto');
+    if (this.saving()) return;
+    if (this.orderContext && this.returnTarget === 'order-detail' && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+      void this.router.navigate(['/ordenes-compra/detalle', this.orderContext.orderId], {
+        replaceUrl: true, state: { purchaseOrderDetailWithoutHistory: true },
+      });
+      return;
+    }
+    this.navigateToTickets(true);
+  }
+
+  private navigateToTickets(keepContext: boolean): void {
+    if (this.returnTarget === 'tickets-tab' && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+      void this.router.navigate(['/ordenes-compra'], { queryParams: { tab: 'tickets' }, replaceUrl: true });
+      return;
+    }
+    void this.router.navigate(['/ordenes-compra/fotos-sin-gasto'], {
+      replaceUrl: true, state: { ticketOrderContext: keepContext ? this.orderContext : null },
+    });
   }
 }

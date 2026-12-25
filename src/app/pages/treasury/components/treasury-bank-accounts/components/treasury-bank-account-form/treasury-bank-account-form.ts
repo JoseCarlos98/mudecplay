@@ -229,6 +229,7 @@ private lockIdentityControls(): void {
   // =========================================================
 
   saveData(): void {
+    if (this.isSaving || this.isLoading) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;

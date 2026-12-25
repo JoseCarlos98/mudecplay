@@ -45,6 +45,8 @@ import {
   ModuleFooterAction,
 } from '../../../../shared/ui/btns-section/btns-section';
 
+import { ActionPopover } from '../../../../shared/ui/data-table/components/action-popover/action-popover';
+
 import {
   InputField,
 } from '../../../../shared/ui/input-field/input-field';
@@ -86,6 +88,11 @@ import {
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   formFull: true,
+  help: {
+    title: 'Órdenes de compra',
+    message: 'Las órdenes nuevas quedan pendientes de autorización. En edición, los campos disponibles dependen del estado de la O.C.',
+    kind: 'info',
+  },
 };
 
 
@@ -102,6 +109,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     InputField,
     InputSelect,
     Autocomplete,
+    ActionPopover,
 
     // Material
     MatIconModule,
@@ -220,7 +228,7 @@ export class PurchaseOrderForm
           'true',
 
         name:
-          'Sí',
+          'Con factura',
       },
 
       {
@@ -228,7 +236,7 @@ export class PurchaseOrderForm
           'false',
 
         name:
-          'No',
+          'Sin factura',
       },
     ];
 

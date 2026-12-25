@@ -714,6 +714,10 @@ export class TreasuryAccountsPayableService {
     let params = new HttpParams();
 
     if (filters) {
+      if (filters.purchase_order_id !== null && filters.purchase_order_id !== undefined) {
+        params = params.set('purchase_order_id', String(filters.purchase_order_id));
+      }
+
       params = params.set(
         'page',
         String(filters.page),

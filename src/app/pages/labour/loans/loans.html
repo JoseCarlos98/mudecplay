@@ -1,109 +1,102 @@
-<div class="loans-page">
-  <section class="card-content shadow-md loans-filter-card">
+<div class="c-table-page c-table-page--min-height c-table-page--summary loans-page">
+  <section class="card-content shadow-md">
     <app-module-header title="Préstamos" [config]="headerConfig" (action)="onHeaderAction($event)"></app-module-header>
-    <form [formGroup]="formFilters" (ngSubmit)="searchWithFilters()">
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 loans-filters">
-        <app-autocomplete-multiple
-          formControlName="employees" label="Empleados" placeholder="Buscar empleados"
-          searchPlaceholder="Escribe un nombre" [remote]="true" [requireSearch]="true"
-          catalogType="employee" valueMode="objects">
-        </app-autocomplete-multiple>
+    <form [formGroup]="formFilters" class="loans-filter-form" (ngSubmit)="searchWithFilters()">
+      <div class="c-filters loans-filters">
         <app-input-date
           formControlName="dateRange"
           label="Rango de solicitud"
           mode="range"
-          [showClear]="true">
+          [showClear]="true"
+          errorMessage="La fecha final debe ser igual o posterior a la inicial.">
         </app-input-date>
+        <app-autocomplete-multiple
+          formControlName="employees" label="Empleados" placeholder="Todos"
+          searchPlaceholder="Buscar empleados" [remote]="true" [requireSearch]="true"
+          catalogType="employee" valueMode="objects">
+        </app-autocomplete-multiple>
         <app-input-select formControlName="status" label="Estatus" [options]="statusOptions"></app-input-select>
-        <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters" (action)="onBtnsSectionAction($event)"></app-btns-section>
+        <app-btns-section type="search" [hasActiveFilters]="hasActiveFilters"
+          [searchDisabled]="loadingTable() || formFilters.invalid"
+          (action)="onBtnsSectionAction($event)"></app-btns-section>
       </div>
-      @if (formFilters.controls.dateRange.hasError('dateRange')) {
-        <p class="loans-error">La fecha final debe ser igual o posterior a la inicial.</p>
-      }
     </form>
     @if (initialLoanError) { <p class="loans-error" role="alert">{{ initialLoanError }}</p> }
   </section>
 
-  <!-- INDICADORES: MISMO ESTILO VISUAL DE HORAS EXTRA -->
-  <section class="loans-summary-grid" aria-label="Resumen de préstamos">
-    <div class="loans-summary-card loans-summary-card--warning">
-      <div class="loans-summary-card__icon"><mat-icon>schedule</mat-icon></div>
-      <div class="loans-summary-card__content">
-        <span class="loans-summary-card__label">Pendientes</span>
-        <strong class="loans-summary-card__value">{{ summary().pending_count }}</strong>
+  <section class="c-summary-grid c-summary-grid--six" aria-label="Resumen de los préstamos filtrados"
+    [attr.aria-busy]="loadingTable()">
+    <div class="c-summary-card c-summary-card--warning">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">schedule</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Pendientes</span>
+        <strong class="c-summary-card__value">{{ summary().pending_count }}</strong>
       </div>
     </div>
 
-    <div class="loans-summary-card loans-summary-card--info">
-      <div class="loans-summary-card__icon"><mat-icon>account_balance_wallet</mat-icon></div>
-      <div class="loans-summary-card__content">
-        <span class="loans-summary-card__label">Activos</span>
-        <strong class="loans-summary-card__value">{{ summary().active_count }}</strong>
+    <div class="c-summary-card c-summary-card--info">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">account_balance_wallet</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Activos</span>
+        <strong class="c-summary-card__value">{{ summary().active_count }}</strong>
       </div>
     </div>
 
-    <div class="loans-summary-card loans-summary-card--success">
-      <div class="loans-summary-card__icon"><mat-icon>verified</mat-icon></div>
-      <div class="loans-summary-card__content">
-        <span class="loans-summary-card__label">Liquidados</span>
-        <strong class="loans-summary-card__value">{{ summary().settled_count }}</strong>
+    <div class="c-summary-card c-summary-card--success">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">verified</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Liquidados</span>
+        <strong class="c-summary-card__value">{{ summary().settled_count }}</strong>
       </div>
     </div>
 
-    <div class="loans-summary-card loans-summary-card--danger">
-      <div class="loans-summary-card__icon"><mat-icon>cancel</mat-icon></div>
-      <div class="loans-summary-card__content">
-        <span class="loans-summary-card__label">Cancelados</span>
-        <strong class="loans-summary-card__value">{{ summary().cancelled_count }}</strong>
+    <div class="c-summary-card c-summary-card--danger">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">cancel</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Cancelados</span>
+        <strong class="c-summary-card__value">{{ summary().cancelled_count }}</strong>
       </div>
     </div>
 
-    <div class="loans-summary-card loans-summary-card--purple">
-      <div class="loans-summary-card__icon"><mat-icon>payments</mat-icon></div>
-      <div class="loans-summary-card__content">
-        <span class="loans-summary-card__label">Capital entregado</span>
-        <strong class="loans-summary-card__value">{{ summary().disbursed_principal_total | currency:'$ ':'symbol':'1.2-2' }}</strong>
+    <div class="c-summary-card c-summary-card--purple">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">payments</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Capital entregado</span>
+        <strong class="c-summary-card__value">{{ summary().disbursed_principal_total | currency:'$':'symbol':'1.2-2' }}</strong>
       </div>
     </div>
 
-    <div class="loans-summary-card loans-summary-card--teal">
-      <div class="loans-summary-card__icon"><mat-icon>request_quote</mat-icon></div>
-      <div class="loans-summary-card__content">
-        <span class="loans-summary-card__label">Saldo real pendiente</span>
-        <strong class="loans-summary-card__value">{{ summary().remaining_balance_total | currency:'$ ':'symbol':'1.2-2' }}</strong>
-      </div>
-    </div>
-  </section>
-
-  <!-- PANEL: tabla sin encabezado extra; DataTable usa sus propios estilos. -->
-  <section class="card-content loans-board">
-    <div class="loans-table-layout">
-      <div class="loans-table-scroll">
-        <div class="c-module-table">
-          <app-data-table
-            [data]="tableData.data"
-            [columnsConfig]="columnsConfig"
-            [displayedColumns]="displayedColumns"
-            [extraActions]="actions"
-            [actionPermissions]="permissions"
-            [sorts]="sorts"
-            (sortChange)="onSortChange($event)"
-            (action)="onTableAction($event)">
-          </app-data-table>
-        </div>
-      </div>
-
-      <div class="loans-paginator-bar">
-        <mat-paginator
-          [length]="tableData.meta.total"
-          [pageSize]="filters.limit"
-          [pageIndex]="filters.page - 1"
-          [pageSizeOptions]="pageSizeOptions"
-          (page)="onPageChange($event)"
-          showFirstLastButtons>
-        </mat-paginator>
+    <div class="c-summary-card c-summary-card--teal">
+      <mat-icon class="c-summary-card__icon" aria-hidden="true">request_quote</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Saldo real pendiente</span>
+        <strong class="c-summary-card__value">{{ summary().remaining_balance_total | currency:'$':'symbol':'1.2-2' }}</strong>
       </div>
     </div>
   </section>
-  <app-loading-overlay [visible]="loadingTable()" [fullscreen]="true" text="Cargando préstamos..."></app-loading-overlay>
+
+  <section class="c-module-table" [attr.aria-busy]="loadingTable()">
+    <app-data-table
+      [data]="tableData.data"
+      [columnsConfig]="columnsConfig"
+      [displayedColumns]="displayedColumns"
+      [extraActions]="actions"
+      [actionPermissions]="permissions"
+      [sorts]="sorts"
+      (sortChange)="onSortChange($event)"
+      (action)="onTableAction($event)">
+    </app-data-table>
+
+    <mat-paginator
+      [length]="tableData.meta.total"
+      [pageSize]="filters.limit"
+      [pageIndex]="filters.page - 1"
+      [pageSizeOptions]="pageSizeOptions"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
+  </section>
 </div>
+
+<app-loading-overlay [visible]="loadingTable()" [fullscreen]="true" text="Cargando préstamos...">
+</app-loading-overlay>

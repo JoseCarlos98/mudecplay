@@ -5,7 +5,7 @@
     (action)="closeModal()">
   </app-module-header>
 
-  <form [formGroup]="form" (ngSubmit)="data?.id ? updateData() : saveData()" id="form" class="c-form">
+  <form [formGroup]="form" (ngSubmit)="data?.id ? updateData() : saveData()" id="save-supplier-modal" class="c-form">
     <div class="c-content-form grid md:grid-cols-3 sm:grid-cols-1">
 
       <!-- Identidad -->
@@ -98,8 +98,10 @@
   </form>
 
   <app-btns-section
+    saveMode="submit"
+    form="save-supplier-modal"
     type="save"
     (action)="onBtnsSectionAction($event)"
-    [saveDisabled]="!form.valid">
+    [saveDisabled]="saving() || !form.valid">
   </app-btns-section>
 </div>

@@ -1,5 +1,6 @@
-import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, Location } from '@angular/common';
+import { Component, DestroyRef, OnInit, TemplateRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
@@ -18,16 +19,17 @@ import {
   DataTableActionEvent,
   DataTableExtraAction,
 } from '../../../../shared/ui/data-table/interfaces/table-interfaces';
-import { Autocomplete } from '../../../../shared/ui/autocomplete/autocomplete';
+import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
 import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
-import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 
 // Servicios
 import { LocalStorageService } from '../../../../shared/services/local-storage.service';
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { PurchaseOrdersService } from '../../services/purchase-orders.service';
 import { AuthService } from '../../../../auth/services/auth.service';
+import { PermissionsService } from '../../../../auth/services/permissions.service';
+import { ORDER_DETAIL_ROLES, TicketOrderContext, readTicketNavigationState, normalizeTicketProjects, validTicketId, canReadPendingTickets } from '../../helpers/ticket-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -47,6 +49,12 @@ const ADMIN_GENERAL_ROLE = 'ADMIN_GENERAL';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   showNew: true,
+  newLabel: 'Subir ticket',
+  newRoles: ['ORDENES_COMPRA_TICKETS_SUBIDOR'],
+  help: {
+    title: 'Tickets por conciliar',
+    message: 'Aquí aparecen los comprobantes pendientes de relacionar con una orden de compra autorizada.',
+  },
 };
 
 const COLUMNS_CONFIG: ColumnsConfig[] = [
@@ -123,10 +131,9 @@ function resolvePhotoStatusVariant(
     // UI
     ModuleHeader,
     DataTable,
-    Autocomplete,
+    SearchMultiSelect,
     BtnsSection,
     LoadingOverlay,
-    SearchMultiSelect,
 
     // Angular Material
     MatIconModule,
@@ -145,11 +152,36 @@ export class PhotoWithoutCost implements OnInit {
   private readonly router = inject(Router);
   private readonly dialogService = inject(DialogService);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly location = inject(Location);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly embedded = input(false);
+  readonly sharedHeader = input<TemplateRef<unknown> | null>(null);
+  orderContext: TicketOrderContext | null = null;
+  readonly loadError = signal(false);
+  private requestSequence = 0;
 
   // ==========================
   //  CONFIG UI
   // ==========================
-  readonly headerConfig = HEADER_CONFIG;
+  get headerConfig(): ModuleHeaderConfig {
+    return this.orderContext ? {
+      ...HEADER_CONFIG, showBack: this.permissions.hasAnyRole(ORDER_DETAIL_ROLES),
+      backLabel: 'Volver al detalle de la O.C.',
+    } : HEADER_CONFIG;
+  }
+
+  get canUploadTickets(): boolean {
+    return this.permissions.hasRole('ORDENES_COMPRA_TICKETS_SUBIDOR');
+  }
+  get canOperateTickets(): boolean {
+    return this.permissions.hasRole('ORDENES_COMPRA_FOTOS_SIN_GASTO_EDITOR');
+  }
+  get canReadTickets(): boolean {
+    return this.canOperateTickets ||
+      (this.embedded() && canReadPendingTickets(role => this.permissions.hasRole(role)));
+  }
   readonly columnsConfig = COLUMNS_CONFIG;
   readonly displayedColumns = DISPLAYED_COLUMNS;
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -174,8 +206,8 @@ export class PhotoWithoutCost implements OnInit {
     {
       type: 'reconcilePhoto',
       icon: 'fact_check',
-      tooltip: () => 'Conciliar con O.C.',
-      visible: () => true,
+      tooltip: () => this.orderContext ? 'Conciliar con ' + this.orderContext.folio : 'Conciliar con O.C.',
+      visible: () => this.canOperateTickets,
       disabled: (row) => row.status !== 'pending',
     },
     {
@@ -193,8 +225,9 @@ export class PhotoWithoutCost implements OnInit {
   filters: entity.FiltersTicketPhotos = {
     page: 1,
     limit: 5,
-    project_id: null,
+    project_ids: [],
   };
+  private appliedProjects: Catalog[] = [];
 
   photoTicketsTableData: PendingTicketPhotosTableData = {
     data: [],
@@ -205,13 +238,45 @@ export class PhotoWithoutCost implements OnInit {
   };
 
   formFilters = this.fb.group({
-    project: this.fb.control<Catalog | number | string | null>(null),
+    projects: this.fb.nonNullable.control<Catalog[]>([]),
   });
 
   // ==========================
   //  CICLO DE VIDA
   // ==========================
   ngOnInit(): void {
+    if (!this.canReadTickets) return;
+    if (!this.embedded() && this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) {
+      const state = readTicketNavigationState(this.router.getCurrentNavigation()?.extras.state ?? this.location.getState());
+      this.orderContext = state.ticketOrderContext ?? null;
+    }
+    if (this.orderContext) {
+      this.formFilters.patchValue({
+        projects: this.orderContext.project ? [this.orderContext.project] : [],
+      }, { emitEvent: false });
+      this.filters = this.buildBackendFiltersFromUi();
+      this.loadPhotos();
+    } else {
+      this.restoreFiltersFromStorage();
+    }
+  }
+
+  returnToOrder(): void {
+    if (!this.orderContext || !this.permissions.hasAnyRole(ORDER_DETAIL_ROLES)) return;
+    void this.router.navigate(['/ordenes-compra/detalle', this.orderContext.orderId], {
+      replaceUrl: true, state: { purchaseOrderDetailWithoutHistory: true },
+    });
+  }
+
+  leaveOrderContext(): void {
+    this.orderContext = null;
+    // La salida contextual no modifica los filtros ordinarios guardados.
+    this.formFilters.reset({ projects: [] }, { emitEvent: false });
+    this.appliedProjects = [];
+    this.filters = { page: 1, limit: 5, project_ids: [] };
+    this.location.replaceState(this.router.url, '', {
+      ...(this.location.getState() as object), ticketOrderContext: null, ticketReturnTarget: undefined,
+    });
     this.restoreFiltersFromStorage();
   }
 
@@ -221,7 +286,8 @@ export class PhotoWithoutCost implements OnInit {
   get hasActiveFilters(): boolean {
     const value = this.formFilters.getRawValue();
 
-    return !!this.getCatalogId(value.project ?? null);
+    return normalizeTicketProjects(value.projects).length > 0 ||
+      this.appliedProjects.length > 0;
   }
 
   get photos(): entity.PendingTicketPhotoRow[] {
@@ -240,12 +306,11 @@ export class PhotoWithoutCost implements OnInit {
   //  HELPER: UI → FILTROS BACKEND
   // ==========================
   private buildBackendFiltersFromUi(): entity.FiltersTicketPhotos {
-    const value = this.formFilters.getRawValue();
-
+    this.appliedProjects = normalizeTicketProjects(this.formFilters.getRawValue().projects);
     return {
       page: 1,
       limit: this.filters.limit,
-      project_id: this.getCatalogId(value.project ?? null),
+      project_ids: this.appliedProjects.map(project => Number(project.id)),
     };
   }
 
@@ -262,18 +327,19 @@ export class PhotoWithoutCost implements OnInit {
   clearAllAndSearch(): void {
     this.formFilters.reset(
       {
-        project: null,
+        projects: [],
       },
       { emitEvent: false },
     );
 
+    this.appliedProjects = [];
     this.filters = {
       page: 1,
       limit: this.filters.limit,
-      project_id: null,
+      project_ids: [],
     };
 
-    this.storage.removeItem(PHOTO_WITHOUT_COST_FILTERS_KEY);
+    if (!this.orderContext) this.storage.removeItem(PHOTO_WITHOUT_COST_FILTERS_KEY);
     this.loadPhotos();
   }
 
@@ -281,15 +347,26 @@ export class PhotoWithoutCost implements OnInit {
   //  DATA
   // ==========================
   loadPhotos(): void {
-    if (this.loadingTable()) return;
-
+    if (!this.canReadTickets) return;
+    const sequence = ++this.requestSequence;
     this.loadingTable.set(true);
+    this.loadError.set(false);
 
     this.purchaseOrdersService
-      .getPendingTicketPhotos(this.filters)
-      .pipe(finalize(() => this.loadingTable.set(false)))
+      .getPendingTicketPhotos({ ...this.filters })
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+        if (sequence === this.requestSequence) this.loadingTable.set(false);
+      }))
       .subscribe({
         next: (response) => {
+          if (sequence !== this.requestSequence) return;
+          const lastPage = Math.max(response.totalPages || 0, 1);
+          if (this.filters.page > lastPage) {
+            this.filters.page = lastPage;
+            this.saveFiltersToStorage();
+            this.loadPhotos();
+            return;
+          }
           this.photoTicketsTableData = {
             ...response,
             data: (response.data ?? []).map((photo) =>
@@ -298,6 +375,8 @@ export class PhotoWithoutCost implements OnInit {
           };
         },
         error: (err) => {
+          if (sequence !== this.requestSequence) return;
+          this.loadError.set(true);
           console.error('Error al cargar fotos pendientes:', err);
 
           this.photoTicketsTableData = {
@@ -381,7 +460,14 @@ export class PhotoWithoutCost implements OnInit {
   onHeaderAction(action: string): void {
     switch (action) {
       case 'new':
-        this.router.navigateByUrl('/ordenes-compra/subir-ticket-gasto');
+        if (!this.canUploadTickets) return;
+        void this.router.navigate(['/ordenes-compra/subir-ticket-gasto'], {
+          state: { ticketOrderContext: this.orderContext,
+            ticketReturnTarget: this.embedded() ? 'tickets-tab' : 'tickets-list' },
+        });
+        break;
+      case 'back':
+        this.returnToOrder();
         break;
 
       default:
@@ -411,6 +497,8 @@ export class PhotoWithoutCost implements OnInit {
   //  ACCIONES TABLA
   // ==========================
   onTableAction(event: PhotoWithoutCostAction): void {
+    if (!this.canReadTickets) return;
+    if (event.type !== 'viewPhoto' && !this.canOperateTickets) return;
     switch (event.type) {
       case 'viewPhoto':
         this.viewPhoto(event.row);
@@ -453,15 +541,16 @@ export class PhotoWithoutCost implements OnInit {
   }
 
   private reconcilePhoto(row: entity.PendingTicketPhotoRow): void {
-    if (!row?.id) return;
+    if (!row?.id || row.status !== 'pending' || !this.canOperateTickets) return;
 
-    this.router.navigateByUrl(
-      `/ordenes-compra/fotos-sin-gasto/${row.id}/conciliar`,
-    );
+    void this.router.navigate(['/ordenes-compra/fotos-sin-gasto', row.id, 'conciliar'], {
+      state: { ticketOrderContext: this.orderContext,
+        ticketReturnTarget: this.embedded() ? 'tickets-tab' : 'tickets-list' },
+    });
   }
 
   private deletePhoto(row: entity.PendingTicketPhotoRow): void {
-    if (!row?.id || !this.isAdminGeneral) return;
+    if (!row?.id || row.status !== 'pending' || !this.isAdminGeneral) return;
 
     this.dialogService
       .confirm({
@@ -506,7 +595,10 @@ export class PhotoWithoutCost implements OnInit {
   //  LOCAL STORAGE
   // ==========================
   private restoreFiltersFromStorage(): void {
-    const saved = this.storage.getItem<entity.FiltersTicketPhotos>(
+    const saved = this.storage.getItem<entity.FiltersTicketPhotos & {
+      projects?: Catalog[];
+      project?: Catalog | null;
+    }>(
       PHOTO_WITHOUT_COST_FILTERS_KEY,
     );
 
@@ -515,34 +607,31 @@ export class PhotoWithoutCost implements OnInit {
       return;
     }
 
+    // Compatibilidad con el filtro singular guardado antes de OC-03.1.
+    const savedIds = Array.isArray(saved.project_ids)
+      ? saved.project_ids : saved.project_id ? [saved.project_id] : [];
+    const savedCatalog = normalizeTicketProjects(Array.isArray(saved.projects)
+      ? saved.projects : saved.project ? [saved.project] : []);
+    this.appliedProjects = normalizeTicketProjects(savedIds).map(project =>
+      savedCatalog.find(item => item.id === project.id) ?? project);
     this.filters = {
-      page: saved.page ?? 1,
-      limit: saved.limit ?? this.filters.limit,
-      project_id: saved.project_id ?? null,
+      page: validTicketId(saved.page) ?? 1,
+      limit: PAGE_SIZE_OPTIONS.includes(saved.limit) ? saved.limit : this.filters.limit,
+      project_ids: this.appliedProjects.map(project => Number(project.id)),
     };
 
-    /**
-     * Nota:
-     * El autocomplete remoto normalmente necesita el objeto Catalog completo
-     * para mostrar el nombre. Por eso aquí solo restauramos el filtro backend.
-     * Si más adelante queremos restaurar visualmente el nombre del proyecto,
-     * usamos un endpoint getProjectById o guardamos también project_name.
-     */
-    this.formFilters.patchValue(
-      {
-        project: this.filters.project_id ?? null,
-      },
-      { emitEvent: false },
-    );
+    this.formFilters.patchValue({ projects: [...this.appliedProjects] }, { emitEvent: false });
 
     this.loadPhotos();
   }
 
   private saveFiltersToStorage(): void {
+    if (this.orderContext) return;
     this.storage.setItem(PHOTO_WITHOUT_COST_FILTERS_KEY, {
+      projects: this.appliedProjects,
       page: this.filters.page,
       limit: this.filters.limit,
-      project_id: this.filters.project_id ?? null,
+      project_ids: this.filters.project_ids ?? [],
     });
   }
 
@@ -626,22 +715,4 @@ export class PhotoWithoutCost implements OnInit {
     }
   }
 
-  private getCatalogId(value: Catalog | number | string | null): number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
-    if (typeof value === 'number') {
-      return Number.isFinite(value) ? value : null;
-    }
-
-    if (typeof value === 'string') {
-      const parsed = Number(value);
-      return Number.isFinite(parsed) ? parsed : null;
-    }
-
-    const parsed = Number(value.id);
-
-    return Number.isFinite(parsed) ? parsed : null;
-  }
 }

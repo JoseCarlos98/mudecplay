@@ -112,6 +112,15 @@ const DISPLAYED_COLUMNS: string[] = [
 ];
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  help: {
+    title: '¿Cómo funciona este módulo?',
+    message: 'Mantén los datos de clientes que se relacionan con los proyectos.',
+    items: [
+      'El nombre y, si se captura, el correo no pueden duplicarse entre clientes activos.',
+      'Los días de crédito y la condición de factura se registran por cliente.',
+    ],
+    kind: 'info',
+  },
   showNew: true,
   // newRoles: ['ADMIN_GENERAL'],
 };

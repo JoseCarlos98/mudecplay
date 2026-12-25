@@ -8,7 +8,7 @@
   <form
     [formGroup]="form"
     (ngSubmit)="data?.id ? updateData() : saveData()"
-    id="form"
+    id="save-client-modal"
     class="c-form">
 
     <div class="c-content-form grid md:grid-cols-3 sm:grid-cols-1">
@@ -96,8 +96,9 @@
   </form>
 
   <app-btns-section
-    form="form"
+    saveMode="submit"
+    form="save-client-modal"
     (action)="onBtnsSectionAction($event)"
-    [saveDisabled]="form.invalid">
+    [saveDisabled]="saving() || form.invalid">
   </app-btns-section>
 </div>

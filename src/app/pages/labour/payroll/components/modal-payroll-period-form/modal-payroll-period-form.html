@@ -1,85 +1,56 @@
-<div class="c-modal payroll-period-modal">
+<div class="c-modal c-modal--entry payroll-period-modal" [attr.aria-busy]="saving">
   <app-module-header
     title="Nuevo período de nómina"
     [config]="headerConfig"
     (action)="onHeaderAction($event)">
   </app-module-header>
 
-  <div class="payroll-period-modal__body">
-    <section class="payroll-period-modal__identity">
-      <mat-icon>date_range</mat-icon>
-      <div>
-        <span>Período semanal</span>
-        <strong>Registro nuevo</strong>
-      </div>
-      <span class="payroll-period-modal__status">Abierto</span>
-    </section>
+  <form id="payroll-period-form" class="c-modal-entry__body"
+    [formGroup]="form" (ngSubmit)="save()">
 
-    <div class="c-form-alert c-form-alert--info payroll-period-modal__notice" role="note">
-      <mat-icon class="c-form-alert__icon">info</mat-icon>
-      <div class="c-form-alert__content">
-        <strong>Esta operación no calcula ni paga la nómina.</strong>
-        <p>El período se registrará como abierto. El cálculo, revisión, aprobación y cierre se gestionan por separado.</p>
-      </div>
+    <div class="c-modal-entry__row">
+      <app-input-date
+        formControlName="week_start"
+        label="Inicio de semana (domingo)"
+        mode="single"
+        [showClear]="false"
+        [errorMessage]="form.controls.week_start.hasError('notSunday')
+          ? 'El inicio del período debe ser domingo.' : 'Selecciona una fecha válida.'">
+      </app-input-date>
     </div>
 
-    <form
-      id="payroll-period-form"
-      class="c-form payroll-period-modal__form"
-      [formGroup]="form"
-      (ngSubmit)="save()">
-      <section class="c-form-section">
-        <div class="c-form-section__header">
-          <div>
-            <h3 class="c-form-section__title">Datos del período</h3>
-            <p class="c-form-section__desc">Selecciona el domingo con el que inicia la semana salarial.</p>
+    @if (calendar; as dates) {
+      <section class="c-modal-summary payroll-calendar" aria-label="Vista previa del calendario">
+        <h3 class="payroll-calendar__title">Calendario del período</h3>
+        <div class="payroll-calendar__grid">
+          <div class="c-modal-summary__item">
+            <span>Semana salarial</span>
+            <strong>{{ dates.week_start | date:'dd/MM/yyyy' }} – {{ dates.week_end | date:'dd/MM/yyyy' }}</strong>
+          </div>
+          <div class="c-modal-summary__item">
+            <span>Corte de horas extra</span>
+            <strong>{{ dates.overtime_start | date:'dd/MM/yyyy' }} – {{ dates.overtime_end | date:'dd/MM/yyyy' }}</strong>
+          </div>
+          <div class="c-modal-summary__item">
+            <span>Fecha de pago</span>
+            <strong>{{ dates.pay_date | date:'dd/MM/yyyy' }}</strong>
           </div>
         </div>
-
-        <div class="payroll-period-modal__date-field">
-          <app-input-date
-            formControlName="week_start"
-            label="Inicio de semana (domingo)"
-            mode="single"
-            [showClear]="false">
-          </app-input-date>
-          @if (form.controls.week_start.touched && form.controls.week_start.hasError('notSunday')) {
-            <small class="payroll-period-modal__error">El inicio del período debe ser domingo.</small>
-          }
-          @if (form.controls.week_start.touched && form.controls.week_start.hasError('invalidDate')) {
-            <small class="payroll-period-modal__error">Selecciona una fecha válida.</small>
-          }
-        </div>
+        <small>Vista previa; las fechas definitivas se calculan al crear el período.</small>
       </section>
+    }
 
-      @if (calendar; as dates) {
-        <section class="payroll-period-modal__preview">
-          <h3 class="payroll-period-modal__preview-title">Vista previa del calendario</h3>
-          <div class="payroll-period-modal__preview-grid">
-            <div><span>Inicio de semana</span><strong>{{ dates.week_start }}</strong></div>
-            <div><span>Fin de semana</span><strong>{{ dates.week_end }}</strong></div>
-            <div><span>Inicio corte de extras</span><strong>{{ dates.overtime_start }}</strong></div>
-            <div><span>Fin corte de extras</span><strong>{{ dates.overtime_end }}</strong></div>
-            <div><span>Fecha de pago</span><strong>{{ dates.pay_date }}</strong></div>
-          </div>
-          <small class="payroll-period-modal__help">
-            Fechas informativas. NestJS calculará y guardará los valores definitivos.
-          </small>
-        </section>
-      }
-    </form>
-  </div>
+    <div class="c-modal-help c-modal-help--info" role="note">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span>El período se creará <strong>abierto</strong>. Esta operación no calcula ni paga la nómina.</span>
+    </div>
+  </form>
 
-  <div class="payroll-period-modal__footer">
-    <app-btns-section
-      type="save"
-      cancelLabel="Cancelar"
-      saveLabel="Crear período"
-      [cancelDisabled]="saving"
-      [saveDisabled]="!canSave"
-      (action)="onFooterAction($event)">
-    </app-btns-section>
-  </div>
+  <app-btns-section type="save" saveMode="submit" form="payroll-period-form"
+    [saveLabel]="saving ? 'Creando…' : 'Crear período'"
+    [cancelDisabled]="saving" [saveDisabled]="!canSave"
+    (action)="onFooterAction($event)">
+  </app-btns-section>
 
   <app-loading-overlay
     [visible]="saving"

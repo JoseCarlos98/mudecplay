@@ -32,7 +32,7 @@
       aria-haspopup="menu"
       (click)="toggleUserMenu()">
       <span class="header-user-trigger__text">
-        Hola, {{ userShortName }}
+        Hola, {{ userShortName() }}
       </span>
 
       <mat-icon class="header-user-trigger__icon">
@@ -44,21 +44,21 @@
       <section class="header-user-menu" role="menu">
         <div class="header-user-menu__top">
           <div class="header-user-menu__initials">
-            {{ userInitials }}
+            {{ userInitials() }}
           </div>
 
           <div class="header-user-menu__identity">
-            <h3>{{ userName }}</h3>
-            <p>{{ userEmail }}</p>
+            <h3>{{ userName() }}</h3>
+            <p>{{ userEmail() }}</p>
           </div>
         </div>
 
         <div class="header-user-menu__roles">
           <span class="header-user-menu__label">Roles</span>
 
-          @if (userRoleLabels.length > 0) {
+          @if (userRoleLabels().length > 0) {
             <div class="header-user-menu__role-list">
-              @for (role of userRoleLabels; track role) {
+              @for (role of userRoleLabels(); track role) {
                 <span class="header-user-menu__role-chip">
                   {{ role }}
                 </span>

@@ -5,6 +5,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
@@ -13,6 +14,7 @@ import { Autocomplete } from '../../../../../shared/ui/autocomplete/autocomplete
 import { BtnsSection } from '../../../../../shared/ui/btns-section/btns-section';
 import { DialogService } from '../../../../../shared/services/dialog.service';
 import { Catalog } from '../../../../../shared/interfaces/general-interfaces';
+import { CatalogsService } from '../../../../../shared/services/catalogs.service';
 import { AuthService } from '../../../../../auth/services/auth.service';
 import { PayrollService } from '../../services/payroll.service';
 import { PayrollAuthorizerDto } from '../../interfaces/payroll-interfaces';
@@ -20,7 +22,7 @@ import { PayrollAuthorizerDto } from '../../interfaces/payroll-interfaces';
 @Component({
   selector: 'app-modal-payroll-authorizers',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatIconModule,
+  imports: [CommonModule, ReactiveFormsModule, MatButtonModule, MatIconModule, MatTooltipModule,
     ModuleHeader, Autocomplete, BtnsSection],
   templateUrl: './modal-payroll-authorizers.html',
   styleUrl: './modal-payroll-authorizers.scss',
@@ -32,7 +34,24 @@ export class ModalPayrollAuthorizers implements OnInit {
   private readonly dialogs = inject(DialogService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
-  readonly headerConfig: ModuleHeaderConfig = { modal: true };
+  private readonly catalogs = inject(CatalogsService);
+  // Consultar el mismo catálogo sin caché local: sus candidatos cambian
+  // al agregar o quitar empleados en este mismo modal.
+  readonly searchAuthorizerCandidates = (term: string) =>
+    this.catalogs.payrollAuthorizerCandidatesCatalog(term);
+  readonly headerConfig: ModuleHeaderConfig = {
+    modal: true,
+    help: {
+      title: 'Catálogo de autorizadores',
+      message: 'Solo Administración general puede agregar o quitar autorizadores.',
+      items: [
+        'Selecciona empleados que todavía no estén en el catálogo.',
+        'El usuario que registra la autorización se identifica por separado del empleado autorizador.',
+        'Quitar un empleado lo retira de las próximas selecciones del catálogo.',
+      ],
+      kind: 'info',
+    },
+  };
   readonly form = this.fb.group({
     employee_id: this.fb.control<Catalog | number | string | null>(null, Validators.required),
   });

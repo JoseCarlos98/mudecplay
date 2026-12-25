@@ -1,4 +1,4 @@
-<div class="c-table-page">
+<div class="c-table-page c-table-page--min-height">
 
   <div class="card-content shadow-md">
 
@@ -53,10 +53,9 @@
   <div class="c-module-table">
 
     <app-data-table [data]="expensesTableData.data" [columnsConfig]="columnsConfig"
-      [displayedColumns]="displayedColumns" [extraActions]="extraActions" [canDelete]="canDeleteRow"
-      [deleteTooltip]="deleteTooltip" [canEdit]="canEditRow" [editTooltip]="editTooltip" [sorts]="sorts" [actionPermissions]="{
-    editRoles: ['GASTOS_EDITOR']
-  }" (sortChange)="onSortChange($event)" (action)="onTableAction($event)">
+      [displayedColumns]="displayedColumns" [extraActions]="extraActions" [sorts]="sorts"
+      [actionPermissions]="{ showEdit: false, showDelete: false }"
+      (sortChange)="onSortChange($event)" (action)="onTableAction($event)">
     </app-data-table>
 
     <mat-paginator [length]="expensesTableData.meta.total" [pageSize]="filters.limit" [pageIndex]="filters.page - 1"

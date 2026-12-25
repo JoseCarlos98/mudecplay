@@ -1,69 +1,10 @@
-.authorizer-summary {
-  margin-bottom: 1rem;
-  padding: 0.9rem 1rem;
-
-  display: flex;
-  gap: 0.8rem;
-  align-items: flex-start;
-
-  border-radius: 0.85rem;
-  border: 1px solid rgba(17, 100, 163, 0.18);
-  background: #f4fbff;
-}
-
-.authorizer-summary__icon {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  border-radius: 999px;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  background: #e5f3ff;
-  color: #1164a3;
-
-  mat-icon {
-    width: 19px;
-    height: 19px;
-    font-size: 19px;
-  }
-}
-
-.authorizer-summary__content {
-  min-width: 0;
-
-  h3 {
-    margin: 0 0 0.35rem;
-    color: #111827;
-    font-size: 0.98rem;
-    font-weight: 800;
-  }
-
-  p {
-    margin: 0.15rem 0;
-    color: #64748b;
-    font-size: 0.84rem;
-    line-height: 1.35;
-  }
-
-  strong {
-    color: #334155;
-    font-weight: 800;
-  }
-}
-
-.field-helper {
-  display: inline-flex;
-  margin-top: 20px;
-  color: #6b7280;
-  font-size: 0.78rem;
-}
+// Tarjetas de autorizadores según el patrón de Órdenes de compra;
+// estructura del modal, formulario y footer compartidos.
+:host { display: block; min-width: 0; }
 
 .authorizers-list {
-  margin-top: 0.6rem;
-  margin-bottom: 1.2rem;
+  margin: 0;
+  min-width: 0;
   padding: 0.85rem;
 
   border-radius: 0.85rem;
@@ -182,9 +123,7 @@
     font-size: 0.9rem;
     font-weight: 800;
 
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   p {
@@ -209,10 +148,6 @@
 .authorizer-item__remove {
   color: #b91c1c;
 
-  mat-icon {
-    margin-bottom: 10px;
-  }
-
   &:disabled {
     color: #cbd5e1;
   }
@@ -224,7 +159,4 @@
     gap: 0.55rem;
   }
 
-  .authorizer-summary {
-    padding: 0.8rem;
-  }
 }
