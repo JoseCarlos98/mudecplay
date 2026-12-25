@@ -1,44 +1,171 @@
-<div class="c-modal concept-change">
-  <app-module-header [title]="removing ? 'Retirar concepto' : 'Agregar concepto'" [config]="headerConfig" (action)="onAction($event)"></app-module-header>
-  <form [formGroup]="form" class="concept-change__body c-form" (submit)="$event.preventDefault()">
-    <section class="concept-change__identity"><mat-icon>lock</mat-icon><div><small>Nómina #{{ data.runId }} · Cerrada</small><strong>{{ data.employee.name }}</strong></div></section>
-    @if (!allowed) { <p role="alert">No tienes permiso o el concepto no puede retirarse.</p> }
-    @else if (!loading && !loadFailed) {
-      @if (removing) {
-        <section class="concept-change__identity"><div><small>Concepto a retirar</small><strong>{{ label(concept?.code || '') }} · {{ concept?.amount | currency:'MXN':'symbol':'1.2-2' }}</strong><p>{{ concept?.description }}</p></div></section>
-      } @else {
-        @if (warnings.length) { <div class="c-form-alert c-form-alert--warning"><mat-icon>warning_amber</mat-icon><div>@for (warning of warnings; track $index) { <p>{{ warning }}</p> }</div></div> }
-        @if (!candidates.length) { <p>No hay registros de origen elegibles para agregar. Registra y autoriza el concepto en su módulo de origen cuando corresponda.</p> }
-        <app-input-select formControlName="code" label="Tipo de concepto" [options]="typeOptions"></app-input-select>
-        @if (code) {
-          @if (!filtered.length) {
-            <p class="concept-change__empty" role="status">No hay registros elegibles de {{ label(code) }} para este trabajador y período. Revisa el módulo de origen.</p>
-          } @else {
-            <app-input-select formControlName="selectedKey" label="Registro de origen" [options]="candidateOptions"></app-input-select>
+<div class="c-modal c-modal--record-action payroll-concept-action" [attr.aria-busy]="loading || saving">
+  <app-module-header [title]="removing ? 'Retirar concepto' : 'Agregar concepto'"
+    [config]="headerConfig" (action)="onAction($event)"></app-module-header>
+
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record" aria-label="Datos de la nómina cerrada">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <span class="c-modal-record-action__icon"><mat-icon aria-hidden="true">lock</mat-icon></span>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Nómina #{{ data.runId }}</span>
+            <div class="c-modal-record-action__tags">
+              <strong>{{ data.employee.name }}</strong>
+              <span class="c-form-status--success"><span class="c-form-status__tag">Cerrada</span></span>
+            </div>
+          </div>
+        </div>
+        @if (removing && concept; as current) {
+          <div class="c-modal-record-action__amount">
+            <span class="c-modal-record-action__label">Importe a retirar (MXN)</span>
+            <strong>{{ current.amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+          </div>
+        }
+      </div>
+      @if (removing && concept; as current) {
+        <div class="c-modal-record-action__fields">
+          <div class="c-modal-summary__item c-modal-record-action__field c-modal-record-action__field--full">
+            <span class="c-modal-record-action__label">Concepto a retirar</span>
+            <div class="payroll-concept-action__context-line">
+              <strong>{{ label(current.code) }}</strong>
+              <span [ngClass]="current.direction === 'earning' ? 'c-form-status--success' : 'c-form-status--warning'">
+                <span class="c-form-status__tag">{{ current.direction === 'earning' ? 'Ingreso' : 'Descuento' }}</span>
+              </span>
+            </div>
+            @if (current.description) { <p class="payroll-concept-action__description">{{ current.description }}</p> }
+          </div>
+        </div>
+      }
+    </section>
+
+    @if (!allowed) {
+      <div class="c-modal-help c-modal-help--danger" role="alert">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">error_outline</mat-icon>
+        <div class="c-modal-help__content">No tienes permiso o el concepto no puede retirarse.</div>
+      </div>
+    } @else if (loading) {
+      <div class="c-modal-help c-modal-help--info" role="status">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">hourglass_top</mat-icon>
+        <div class="c-modal-help__content">Consultando conceptos disponibles...</div>
+      </div>
+    } @else if (!loadFailed) {
+      <form id="payroll-concept-change-form" class="c-form c-modal-record-action__form payroll-concept-action__form"
+        [formGroup]="form" (ngSubmit)="save()">
+        @if (!removing) {
+          @if (warnings.length) {
+            <div class="c-modal-help c-modal-help--warning" role="note">
+              <mat-icon class="c-modal-help__icon" aria-hidden="true">warning_amber</mat-icon>
+              <div class="c-modal-help__content">
+                @for (warning of warnings; track $index) { <p>{{ warning }}</p> }
+              </div>
+            </div>
+          }
+          @if (!candidates.length) {
+            <div class="c-modal-help c-modal-help--info" role="note">
+              <mat-icon class="c-modal-help__icon" aria-hidden="true">info_outline</mat-icon>
+              <div class="c-modal-help__content">No hay registros de origen elegibles. Registra y autoriza el concepto en su módulo cuando corresponda.</div>
+            </div>
+          }
+          <div class="payroll-concept-action__selection">
+            <app-input-select formControlName="code" label="Tipo de concepto" [options]="typeOptions"></app-input-select>
+            @if (code && filtered.length) {
+              <app-input-select formControlName="selectedKey" label="Registro de origen" [options]="candidateOptions"></app-input-select>
+            }
+          </div>
+          @if (code && !filtered.length) {
+            <p class="payroll-concept-action__hint" role="status">No hay registros elegibles de {{ label(code) }} para este trabajador y período. Revisa el módulo de origen.</p>
           }
           @if (selected; as item) {
-            <p class="concept-change__description">{{ item.description }} @if (item.source_record_id) { · Origen #{{ item.source_record_id }} }</p>
+            <section class="c-modal-summary c-modal-summary--record" aria-label="Registro de origen">
+              <div class="c-modal-record-action__heading">
+                <div class="c-modal-record-action__folio">
+                  <span class="c-modal-record-action__label">Registro de origen @if (item.source_record_id) { · #{{ item.source_record_id }} }</span>
+                  <strong>{{ item.description }}</strong>
+                  @if (item.source_date) { <span class="c-modal-record-action__label">{{ item.source_date | date:'dd/MM/yyyy':'UTC' }}</span> }
+                </div>
+                <div class="c-modal-record-action__amount">
+                  <span class="c-modal-record-action__label">{{ isLoan ? 'Máximo disponible (MXN)' : 'Importe de origen (MXN)' }}</span>
+                  <strong>{{ (isLoan ? item.max_amount : item.amount) | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </div>
+              </div>
+            </section>
             @if (isLoan) {
-              <app-input-field formControlName="amount" label="Importe del descuento (MXN)" type="money" prefix="$" [decimals]="2"></app-input-field>
-              <small>Máximo disponible: {{ item.max_amount | currency:'MXN':'symbol':'1.2-2' }}</small>
-            } @else {
-              <section class="concept-change__identity"><div><small>Importe del registro de origen</small><strong>{{ item.amount | currency:'MXN':'symbol':'1.2-2' }}</strong></div></section>
+              <div class="payroll-concept-action__field">
+                <app-input-field formControlName="amount" label="Importe del descuento (MXN)" type="money"
+                  prefix="$" [decimals]="2"></app-input-field>
+                @if (loanAmountIssue; as issue) { <p class="payroll-concept-action__error" role="status">{{ issue }}</p> }
+              </div>
             }
           }
         }
-      }
-      @if (removing || selected) {
-        <div class="c-form-alert c-form-alert--warning" role="note"><mat-icon>warning_amber</mat-icon><div><strong>{{ removing ? 'Retiro administrativo' : 'Incorporación administrativa' }}</strong><p>{{ impact }}</p><p>La autorización original y el historial se conservan. No se generan pagos bancarios. Verifica cualquier pago externo.</p></div></div>
-        <app-input-field formControlName="reason" label="Motivo obligatorio" type="text" placeholder="Explica el motivo de esta operación." [maxLength]="500"></app-input-field>
-        <small>{{ reason.length }}/500</small>
-        @if (projection; as totals) {
-          <section class="concept-change__metrics"><div><small>Ingresos</small><strong>{{ totals.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Descuentos</small><strong>{{ totals.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Neto anterior</small><strong>{{ data.employee.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div><div><small>Neto estimado</small><strong>{{ totals.net | currency:'MXN':'symbol':'1.2-2' }}</strong></div></section>
-        } @else { <p role="status">Verifica el importe, el límite disponible y que el neto no resulte negativo.</p> }
-        <mat-checkbox formControlName="confirmed" color="primary">Confirmo el alcance y el impacto de esta operación.</mat-checkbox>
-      }
+
+        @if (removing || selected) {
+          <div class="c-modal-help" [ngClass]="removing ? 'c-modal-help--danger' : 'c-modal-help--warning'" role="note">
+            <mat-icon class="c-modal-help__icon" aria-hidden="true">warning_amber</mat-icon>
+            <div class="c-modal-help__content">
+              <strong>{{ removing ? 'Retiro administrativo' : 'Incorporación administrativa' }}</strong>
+              <p>{{ impact }}</p>
+              <p>La autorización original y el historial se conservan. No se generan pagos bancarios; verifica cualquier pago externo.</p>
+            </div>
+          </div>
+
+          <div class="payroll-concept-action__field">
+            <app-input-field formControlName="reason" label="Motivo obligatorio" type="text"
+              placeholder="Explica el motivo de esta operación." errorMessage="Escribe un motivo válido."
+              [maxLength]="500"></app-input-field>
+            <div class="payroll-concept-action__reason-hint">
+              <small class="payroll-concept-action__hint">Se guardará en el historial de auditoría.</small>
+              <small class="payroll-concept-action__hint">{{ reason.length }}/500</small>
+            </div>
+          </div>
+
+          @if (projection; as totals) {
+            <section class="payroll-concept-action__result" aria-live="polite">
+              <h3>Resultado estimado (MXN)</h3>
+              <div class="c-modal-table__summary payroll-concept-action__metrics">
+                <div class="c-modal-table__summary-item">
+                  <span class="c-modal-table__summary-label">Ingresos</span>
+                  <strong class="c-modal-table__summary-value">{{ totals.earnings | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </div>
+                <div class="c-modal-table__summary-item">
+                  <span class="c-modal-table__summary-label">Descuentos</span>
+                  <strong class="c-modal-table__summary-value">{{ totals.deductions | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </div>
+                <div class="c-modal-table__summary-item">
+                  <span class="c-modal-table__summary-label">Neto anterior</span>
+                  <strong class="c-modal-table__summary-value">{{ data.employee.net | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </div>
+                <div class="c-modal-table__summary-item c-modal-table__summary-item--soft">
+                  <span class="c-modal-table__summary-label">Neto estimado</span>
+                  <strong class="c-modal-table__summary-value">{{ totals.net | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </div>
+              </div>
+
+            </section>
+          } @else {
+            <p class="payroll-concept-action__hint" role="status">Verifica el importe, el límite disponible y que el neto no resulte negativo.</p>
+          }
+          <div class="payroll-concept-action__confirmation">
+            <mat-checkbox formControlName="confirmed" color="primary">Confirmo el alcance y el impacto de esta operación.</mat-checkbox>
+          </div>
+        }
+      </form>
     }
-    @if (errorMessage) { <p class="concept-change__error" role="alert">{{ errorMessage }}</p> }
-  </form>
-  <div class="concept-change__footer"><app-btns-section type="save" cancelLabel="Volver" [saveLabel]="removing ? 'Confirmar retiro' : 'Agregar concepto'" [cancelDisabled]="saving" [saveDisabled]="!canSave" (action)="onAction($event)"></app-btns-section></div>
-  <app-loading-overlay [visible]="loading || saving" [fullscreen]="false" [text]="saving ? 'Registrando operación...' : 'Consultando conceptos disponibles...'"></app-loading-overlay>
+
+    @if (errorMessage) {
+      <div class="c-modal-help c-modal-help--danger" role="alert">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">error_outline</mat-icon>
+        <div class="c-modal-help__content">{{ errorMessage }}</div>
+      </div>
+    }
+  </div>
+
+  <app-btns-section type="save" saveMode="submit" form="payroll-concept-change-form" cancelLabel="Volver"
+    [saveLabel]="saving ? 'Registrando…' : removing ? 'Confirmar retiro' : 'Agregar concepto'"
+    [saveVariant]="removing ? 'danger' : 'primary'" [cancelDisabled]="saving" [saveDisabled]="!canSave"
+    (action)="onAction($event)">
+  </app-btns-section>
+  @if (saving) {
+    <app-loading-overlay [visible]="saving" [fullscreen]="false" text="Registrando operación..."></app-loading-overlay>
+  }
 </div>

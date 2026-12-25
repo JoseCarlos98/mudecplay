@@ -41,6 +41,7 @@ import { DialogService } from '../../../../../shared/services/dialog.service';
 import {
   ModalPayrollCorrection,
   PayrollCorrectionDialogData,
+  type PayrollConceptActionDialogResult,
   getPayrollCorrectionScope,
 } from '../modal-payroll-correction/modal-payroll-correction';
 
@@ -152,7 +153,7 @@ export class ModalPayrollPreview implements OnInit {
     this.load();
   }
 
-  private load(employeeId?: number, requestedRunId?: string): void {
+  private load(employeeId?: number, requestedRunId?: string, returnScrollTop?: number): void {
     if (this.loading) return;
     this.loading = true;
     this.loadFailed = false;
@@ -185,6 +186,9 @@ export class ModalPayrollPreview implements OnInit {
             net_value: Number(employee.net ?? 0),
           }));
           this.selected = this.employees.find(employee => employee.id === employeeId) ?? null;
+          if (returnScrollTop !== undefined && this.selected) {
+            this.restoreEmployeeContext(this.selected.id, returnScrollTop);
+          }
           if (this.loanPanelOpen) {
             if (this.selected && this.canManageDraftLoans) {
               this.fetchDraftLoans(String(preview!.run.id), this.selected.id);
@@ -389,19 +393,59 @@ export class ModalPayrollPreview implements OnInit {
       });
   }
 
-  get canCorrectClosedRun(): boolean {
-    return !this.loading && !this.loadFailed && !this.correctionOpen && !this.historyOpen &&
-      this.auth.hasRole('ADMIN_GENERAL') &&
+  // La estructura del detalle permanece visible debajo del modal secundario.
+  // Los métodos de acción conservan los bloqueos de concurrencia y permisos.
+  get showClosedRunActions(): boolean {
+    return !this.loadFailed && this.auth.hasRole('ADMIN_GENERAL') &&
       this.preview?.run.status === 'closed' && this.period.status === 'closed';
   }
 
-  canCorrectConcept(concept: PayrollPreviewConcept): boolean {
-    if (!this.canCorrectClosedRun) return false;
+  get canCorrectClosedRun(): boolean {
+    return this.showClosedRunActions && !this.loading && !this.correctionOpen && !this.historyOpen;
+  }
+
+  isCorrectableConcept(concept: PayrollPreviewConcept): boolean {
     return getPayrollCorrectionScope(concept) !== null;
   }
 
+  canCorrectConcept(concept: PayrollPreviewConcept): boolean {
+    return this.canCorrectClosedRun && this.isCorrectableConcept(concept);
+  }
+
+  isRemovableConcept(concept: PayrollPreviewConcept): boolean {
+    return this.isCorrectableConcept(concept) && concept.code !== 'WEEK_BASE' && !concept.is_removed && Number(concept.amount) > 0;
+  }
+
   canRemoveConcept(concept: PayrollPreviewConcept): boolean {
-    return this.canCorrectConcept(concept) && concept.code !== 'WEEK_BASE' && !concept.is_removed && Number(concept.amount) > 0;
+    return this.canCorrectClosedRun && this.isRemovableConcept(concept);
+  }
+
+  private restoreEmployeeContext(employeeId: number, returnScrollTop?: number): void {
+    afterNextRender(() => {
+      if (this.selected?.id !== employeeId) return;
+      const body = this.previewBody?.nativeElement;
+      const section = this.employeeConcepts?.nativeElement;
+      section?.focus({ preventScroll: true });
+      if (body && returnScrollTop !== undefined) {
+        body.scrollTo({ top: Math.max(0, returnScrollTop), behavior: 'auto' });
+      }
+    }, { injector: this.injector });
+  }
+
+  private onConceptActionClosed(
+    result: PayrollConceptActionDialogResult | undefined,
+    employeeId: number,
+    runId: string,
+    returnScrollTop?: number,
+  ): void {
+    this.correctionOpen = false;
+    if (result && result.refreshRequired === true) {
+      // Guardado confirmado o escritura con resultado incierto: leer los importes vigentes.
+      this.load(employeeId, runId, returnScrollTop);
+      return;
+    }
+    // Volver/X sin guardar: conservar los datos, empleado y posición sin otra consulta.
+    this.restoreEmployeeContext(employeeId, returnScrollTop);
   }
 
   openAddConcept(): void { this.openConceptChange(); }
@@ -414,10 +458,14 @@ export class ModalPayrollPreview implements OnInit {
     if (!employee || !run || !this.canCorrectClosedRun ||
         (concept && !employee.concepts.some(line => line.line_key === concept.line_key))) return;
     const data: PayrollConceptChangeData = { runId: String(run.id), employee, mode: concept ? 'remove' : 'add', concept };
+    const returnScrollTop = this.previewBody?.nativeElement.scrollTop;
     this.correctionOpen = true;
-    this.dialogs.open(ModalPayrollConceptChange, data, 'medium').afterClosed()
+    this.dialogs.open(ModalPayrollConceptChange, data, 'small', {
+      width: '720px', maxWidth: '94vw', maxHeight: 'calc(100dvh - 32px)', autoFocus: 'dialog',
+    }).afterClosed()
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => { this.correctionOpen = false; this.load(employee.id, String(run.id)); });
+      .subscribe((result: PayrollConceptActionDialogResult | undefined) =>
+        this.onConceptActionClosed(result, employee.id, String(run.id), returnScrollTop));
   }
 
   openCorrection(concept: PayrollPreviewConcept): void {
@@ -429,21 +477,24 @@ export class ModalPayrollPreview implements OnInit {
     const data: PayrollCorrectionDialogData = {
       runId: String(run.id), employee, concept,
     };
+    const returnScrollTop = this.previewBody?.nativeElement.scrollTop;
     this.correctionOpen = true;
-    this.dialogs.open(ModalPayrollCorrection, data, 'small').afterClosed()
+    this.dialogs.open(ModalPayrollCorrection, data, 'small', {
+      width: '720px', maxWidth: '94vw', maxHeight: 'calc(100dvh - 32px)', autoFocus: 'dialog',
+    }).afterClosed()
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
-        this.correctionOpen = false;
-        // Refrescar incluso si se cancela: una respuesta HTTP perdida pudo guardar la corrección.
-        this.load(employee.id, String(run.id));
-      });
+      .subscribe((result: PayrollConceptActionDialogResult | undefined) =>
+        this.onConceptActionClosed(result, employee.id, String(run.id), returnScrollTop));
+  }
+
+  get showCorrectionHistory(): boolean {
+    return !this.loadFailed && this.preview?.run.status === 'closed' &&
+      this.period.status === 'closed' &&
+      (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
   }
 
   get canViewCorrectionHistory(): boolean {
-    return !this.loading && !this.loadFailed && !this.correctionOpen &&
-      !this.historyOpen && this.preview?.run.status === 'closed' &&
-      this.period.status === 'closed' &&
-      (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
+    return this.showCorrectionHistory && !this.loading && !this.correctionOpen && !this.historyOpen;
   }
 
   openCorrectionHistory(): void {

@@ -69,9 +69,9 @@
         </div>
         @if (reportError) { <p role="alert" class="payroll-preview-modal__loan-error">{{ reportError }}</p> }
       }
-      @if (canViewCorrectionHistory) {
+      @if (showCorrectionHistory) {
         <div class="flex justify-end">
-          <button type="button" class="btn-outline" (click)="openCorrectionHistory()">
+          <button type="button" class="btn-outline" [disabled]="!canViewCorrectionHistory" (click)="openCorrectionHistory()">
             <mat-icon>history</mat-icon>
             Historial de correcciones
           </button>
@@ -128,7 +128,7 @@
       </section>
 
       @if (selected; as worker) {
-        <section #employeeConcepts class="payroll-preview-modal__concepts">
+        <section #employeeConcepts class="payroll-preview-modal__concepts" tabindex="-1" [attr.aria-label]="'Detalle de ' + worker.employee_name">
           <div class="payroll-preview-modal__worker-header">
             <div>
               <h3>{{ worker.employee_name }}</h3>
@@ -216,9 +216,9 @@
               </section>
             }
           }
-          @if (canCorrectClosedRun) {
+          @if (showClosedRunActions) {
             <div class="flex justify-end">
-              <button type="button" class="btn-primary" (click)="openAddConcept()"><mat-icon>add</mat-icon> Agregar concepto</button>
+              <button type="button" class="btn-primary" [disabled]="!canCorrectClosedRun" (click)="openAddConcept()"><mat-icon>add</mat-icon> Agregar concepto</button>
             </div>
             <p>Las correcciones administrativas requieren un motivo y quedan registradas en el historial. Las horas extra y domingos trabajados actualizan el gasto y costo del proyecto; las compensaciones actualizan su registro de origen sin afectar proyectos; los préstamos actualizan el abono y su saldo. Los demás conceptos habilitados solo modifican la nómina.</p>
           }
@@ -229,8 +229,8 @@
             <table>
               <thead>
                 <tr>
-                  <th>Concepto</th><th>Descripción</th><th>Tipo</th><th>Importe</th>
-                  @if (canCorrectClosedRun) { <th>Acciones</th> }
+                  <th>Concepto</th><th>Descripción</th><th class="payroll-preview-modal__concept-type">Tipo</th><th>Importe</th>
+                  @if (showClosedRunActions) { <th class="payroll-preview-modal__concept-actions">Acciones</th> }
                 </tr>
               </thead>
               <tbody>
@@ -238,25 +238,25 @@
                   <tr>
                     <td>{{ conceptLabel(concept) }} @if (concept.is_removed) { <small class="payroll-preview-modal__removed">Retirado</small> }</td>
                     <td>{{ concept.description || '—' }}</td>
-                    <td>{{ directionLabel(concept.direction) }}</td>
+                    <td class="payroll-preview-modal__concept-type">{{ directionLabel(concept.direction) }}</td>
                     <td class="payroll-preview-modal__amount">{{ concept.amount | currency:'MXN':'symbol':'1.2-2' }}</td>
-                    @if (canCorrectClosedRun) {
-                      <td>
-                        @if (canCorrectConcept(concept)) {
+                    @if (showClosedRunActions) {
+                      <td class="payroll-preview-modal__concept-actions">
+                        @if (isCorrectableConcept(concept)) {
                           <button mat-icon-button type="button" color="primary"
-                            matTooltip="Corregir concepto" aria-label="Corregir concepto"
+                            matTooltip="Corregir concepto" aria-label="Corregir concepto" [disabled]="!canCorrectClosedRun"
                             (click)="openCorrection(concept)">
                             <mat-icon>edit</mat-icon>
                           </button>
                         } @else if (!concept.is_removed) { <span [title]="concept.code === 'LOAN_PLANNED_DEDUCTION' ? 'Descuento sin vínculo de abono confirmado; requiere conciliación' : 'Requiere validaciones adicionales'">—</span> }
-                        @if (canRemoveConcept(concept)) {
-                          <button mat-icon-button type="button" matTooltip="Retirar concepto" aria-label="Retirar concepto" (click)="openRemoveConcept(concept)"><mat-icon>remove_circle_outline</mat-icon></button>
+                        @if (isRemovableConcept(concept)) {
+                          <button mat-icon-button type="button" matTooltip="Retirar concepto" aria-label="Retirar concepto" [disabled]="!canCorrectClosedRun" (click)="openRemoveConcept(concept)"><mat-icon>remove_circle_outline</mat-icon></button>
                         }
                       </td>
                     }
                   </tr>
                 } @empty {
-                  <tr><td [attr.colspan]="canCorrectClosedRun ? 5 : 4">Sin conceptos.</td></tr>
+                  <tr><td [attr.colspan]="showClosedRunActions ? 5 : 4">Sin conceptos.</td></tr>
                 }
               </tbody>
             </table>

@@ -94,3 +94,10 @@
   .payroll-preview-modal__concepts, .payroll-preview-modal__loan-panel { padding: 9px; }
   .payroll-preview-modal__toolbar { justify-content: flex-start; }
 }
+
+// El tipo y las acciones son datos cortos: nunca dividir "Descuento" ni los iconos.
+.payroll-preview-modal__concept-scroll {
+  .payroll-preview-modal__concept-type,
+  .payroll-preview-modal__concept-actions { white-space: nowrap; overflow-wrap: normal; }
+  .payroll-preview-modal__concept-actions { text-align: center; }
+}
