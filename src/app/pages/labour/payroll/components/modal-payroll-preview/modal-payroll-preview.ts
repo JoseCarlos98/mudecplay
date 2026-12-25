@@ -93,6 +93,9 @@ export class ModalPayrollPreview implements OnInit {
 
   @ViewChild('previewBody', { read: ElementRef })
   private previewBody?: ElementRef<HTMLDivElement>;
+  @ViewChild('historyButton', { read: ElementRef })
+  private historyButton?: ElementRef<HTMLButtonElement>;
+
   @ViewChild('employeeConcepts', { read: ElementRef })
   private employeeConcepts?: ElementRef<HTMLElement>;
 
@@ -506,10 +509,25 @@ export class ModalPayrollPreview implements OnInit {
       periodId: String(preview.period.id),
       employees: preview.employees,
     };
+    const returnScrollTop = this.previewBody?.nativeElement.scrollTop;
     this.historyOpen = true;
-    this.dialogs.open(ModalPayrollCorrectionHistory, data, 'medium').afterClosed()
+    this.dialogs.open(ModalPayrollCorrectionHistory, data, 'medium', {
+      width: '960px', maxWidth: '94vw', maxHeight: 'calc(100dvh - 32px)', autoFocus: 'dialog',
+      ariaLabel: 'Historial de correcciones',
+    }).afterClosed()
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => { this.historyOpen = false; });
+      .subscribe(() => {
+        this.historyOpen = false;
+        // El historial es de solo lectura: no volver a pedir los importes de nómina.
+        // El botón se habilita al renderizar de nuevo, por eso recuperamos el foco después.
+        afterNextRender(() => {
+          const body = this.previewBody?.nativeElement;
+          this.historyButton?.nativeElement.focus({ preventScroll: true });
+          if (body && returnScrollTop !== undefined) {
+            body.scrollTo({ top: Math.max(0, returnScrollTop), behavior: 'auto' });
+          }
+        }, { injector: this.injector });
+      });
   }
 
   private warningViews(employee: PayrollPreviewEmployee): PayrollWarningView[] {

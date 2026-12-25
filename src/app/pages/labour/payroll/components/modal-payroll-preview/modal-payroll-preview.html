@@ -71,7 +71,8 @@
       }
       @if (showCorrectionHistory) {
         <div class="flex justify-end">
-          <button type="button" class="btn-outline" [disabled]="!canViewCorrectionHistory" (click)="openCorrectionHistory()">
+          <button #historyButton type="button" class="btn-outline" [disabled]="!canViewCorrectionHistory"
+            matTooltip="Consultar los cambios administrativos de esta nómina" (click)="openCorrectionHistory()">
             <mat-icon>history</mat-icon>
             Historial de correcciones
           </button>

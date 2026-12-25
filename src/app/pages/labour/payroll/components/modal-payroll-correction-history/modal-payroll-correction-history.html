@@ -1,80 +1,136 @@
-<div class="c-modal payroll-history-modal">
+<div class="c-modal c-modal--table-layout c-modal--table-detail payroll-history-modal" [attr.aria-busy]="loading">
   <app-module-header title="Historial de correcciones" [config]="headerConfig" (action)="onAction($event)">
   </app-module-header>
 
-  <div class="history-body">
-    <section class="history-identity">
-      <mat-icon>history</mat-icon>
-      <div>
-        <span>Período #{{ data.periodId }} · Nómina #{{ data.runId }}</span>
-        <strong>Correcciones administrativas</strong>
-        <p>Consulta los cambios registrados sin modificar la autorización original.</p>
+  <div class="c-modal-table payroll-history-modal__body">
+    <section class="c-modal-table__context" aria-label="Nómina consultada">
+      <div class="c-modal-table__context-item">
+        <mat-icon aria-hidden="true">history</mat-icon>
+        <span class="c-modal-table__summary-label">Período #{{ data.periodId }}</span>
+        <strong class="c-modal-table__summary-value">Nómina #{{ data.runId }}</strong>
+        <span class="c-form-status--success"><span class="c-form-status__tag">Cerrada</span></span>
       </div>
     </section>
 
-    @if (loadFailed) {
-      <p role="alert">No fue posible consultar el historial de correcciones.</p>
-    } @else if (!loading) {
-      <p class="history-count">{{ rows.length }} {{ rows.length === 1 ? 'corrección registrada' : 'correcciones registradas' }}</p>
+    @if (loading) {
+      <div class="payroll-history-modal__loading" role="status" aria-label="Consultando historial de correcciones">
+        <app-loading-overlay [visible]="true" [fullscreen]="false" text="Consultando historial de correcciones..."></app-loading-overlay>
+      </div>
+    } @else if (loadFailed) {
+      <div class="c-modal-help c-modal-help--warning" role="alert">
+        <mat-icon class="c-modal-help__icon" aria-hidden="true">warning_amber</mat-icon>
+        <div class="c-modal-help__content">
+          <strong>No se pudo consultar el historial.</strong>
+          <p>Vuelve a intentar la consulta o regresa al detalle de nómina.</p>
+          <button type="button" class="btn-outline" (click)="load()" matTooltip="Volver a consultar únicamente el historial">
+            <mat-icon aria-hidden="true">refresh</mat-icon> Reintentar
+          </button>
+        </div>
+      </div>
+    } @else if (rows.length > 0) {
+      <div class="payroll-history-modal__list-heading">
+        <h3>{{ rows.length }} {{ rows.length === 1 ? 'corrección registrada' : 'correcciones registradas' }}</h3>
+        <span>Importes históricos en MXN</span>
+      </div>
+
       @for (row of rows; track row.id) {
-        <article class="history-item">
-          <header class="history-item__header">
-            <div>
-              <span>{{ operationLabel(row) }} #{{ row.id }} · {{ row.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+        <article class="payroll-history-modal__entry" [attr.aria-label]="operationLabel(row) + ' #' + row.id">
+          <header class="payroll-history-modal__entry-header">
+            <div class="payroll-history-modal__identity">
+              <div class="payroll-history-modal__meta">
+                <span [ngClass]="operationStatusClass(row)"><span class="c-form-status__tag">{{ operationLabel(row) }}</span></span>
+                <span>#{{ row.id }}</span>
+                <span>{{ row.created_at | date:'dd/MM/yyyy HH:mm' }}</span>
+              </div>
               <h3>{{ employeeName(row.after.employee_id) }}</h3>
-              <strong>{{ conceptLabel(row.after.concept_code) }}</strong>
+              <strong class="payroll-history-modal__concept">{{ conceptLabel(row.after.concept_code) }}</strong>
               <p>{{ conceptDescription(row) }}</p>
             </div>
-            <span class="history-delta" [class.positive]="netDifference(row) > 0" [class.negative]="netDifference(row) < 0">
-              {{ netDifference(row) > 0 ? '+' : '' }}{{ netDifference(row) | currency:'MXN':'symbol':'1.2-2' }}
-              <small>Variación neta</small>
-            </span>
+            <div class="c-modal-table__summary-item c-modal-table__summary-item--soft payroll-history-modal__delta">
+              <span class="c-modal-table__summary-label payroll-history-modal__delta-label">
+                Variación neta
+                <mat-icon class="payroll-history-modal__help-icon" aria-hidden="true"
+                  matTooltip="Neto posterior menos neto anterior de esta operación. No representa un pago.">info_outline</mat-icon>
+              </span>
+              <strong class="c-modal-table__summary-value"
+                [class.payroll-history-modal__delta--positive]="netDifference(row) > 0"
+                [class.payroll-history-modal__delta--negative]="netDifference(row) < 0">
+                {{ netDifference(row) > 0 ? '+' : '' }}{{ netDifference(row) | currency:'MXN':'symbol':'1.2-2' }}
+              </strong>
+            </div>
           </header>
-          <div class="history-table-wrap">
-            <table aria-label="Importes antes y después de la corrección">
-              <thead><tr><th>Importe</th><th>Anterior</th><th>Posterior</th></tr></thead>
-              <tbody>
-                <tr><th>Concepto</th><td>{{ row.before.amount | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.amount | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                <tr><th>Ingresos</th><td>{{ row.before.earnings | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.earnings | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                <tr><th>Descuentos</th><td>{{ row.before.deductions | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.deductions | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                @if (row.before.paid_days != null && row.after.paid_days != null) { <tr><th>Días pagados</th><td>{{ row.before.paid_days }}</td><td>{{ row.after.paid_days }}</td></tr> }
-                <tr class="history-net"><th>Neto</th><td>{{ row.before.net | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.net | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-              </tbody>
-            </table>
+
+          <div class="payroll-history-modal__entry-grid">
+            <section class="payroll-history-modal__column">
+              <h4>Importes antes y después</h4>
+              <div class="payroll-history-modal__table-wrap" tabindex="0" role="region" aria-label="Importes de la corrección">
+                <table aria-label="Importes antes y después de la corrección">
+                  <thead><tr><th scope="col">Concepto</th><th scope="col">Anterior</th><th scope="col">Posterior</th></tr></thead>
+                  <tbody>
+                    <tr><th scope="row">Importe del concepto</th><td>{{ row.before.amount | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.amount | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                    <tr><th scope="row">Ingresos</th><td>{{ row.before.earnings | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.earnings | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                    <tr><th scope="row">Descuentos</th><td>{{ row.before.deductions | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.deductions | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                    @if (row.before.paid_days != null && row.after.paid_days != null) {
+                      <tr><th scope="row">Días pagados</th><td>{{ row.before.paid_days }}</td><td>{{ row.after.paid_days }}</td></tr>
+                    }
+                    <tr class="payroll-history-modal__net"><th scope="row">Neto</th><td>{{ row.before.net | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ row.after.net | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="payroll-history-modal__column payroll-history-modal__audit">
+              <h4>Datos de auditoría</h4>
+              <dl>
+                <div><dt>Motivo</dt><dd class="payroll-history-modal__reason">{{ row.reason || 'Sin motivo registrado' }}</dd></div>
+                <div><dt>Registrado por</dt><dd>{{ row.performed_by_user_name || (row.performed_by_user_id ? 'Usuario #' + row.performed_by_user_id : 'Nombre no disponible') }}</dd></div>
+              </dl>
+            </section>
           </div>
+
           @if (loanChanges(row.after); as loanAfter) {
             @if (loanChanges(row.before); as loanBefore) {
-              <section class="history-loan">
-                <h4><mat-icon>account_balance_wallet</mat-icon> Préstamo y abono vinculados</h4>
-                <p>Préstamo #{{ loanAfter.loan_id }} · Abono #{{ loanAfter.repayment_id }} · {{ loanAfter.source_reference }}</p>
-                <div class="history-table-wrap">
+              <section class="payroll-history-modal__loan">
+                <h4><mat-icon aria-hidden="true">account_balance_wallet</mat-icon> Préstamo y abono vinculados</h4>
+                <p class="payroll-history-modal__loan-reference">
+                  Préstamo #{{ loanAfter.loan_id }}
+                  · Abono {{ loanAfter.repayment_id ? '#' + loanAfter.repayment_id : 'sin folio' }}
+                  @if (loanAfter.source_reference) { · {{ loanAfter.source_reference }} }
+                </p>
+                <div class="payroll-history-modal__table-wrap" tabindex="0" role="region" aria-label="Saldos históricos del préstamo">
                   <table aria-label="Saldos históricos del préstamo antes y después">
-                    <thead><tr><th>Concepto</th><th>Anterior</th><th>Posterior</th></tr></thead>
+                    <thead><tr><th scope="col">Concepto</th><th scope="col">Anterior</th><th scope="col">Posterior</th></tr></thead>
                     <tbody>
-                      <tr><th>Abono efectivo</th><td>{{ (loanBefore.repayment_status === 'applied' ? loanBefore.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ (loanAfter.repayment_status === 'applied' ? loanAfter.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                      <tr><th>Estado del abono</th><td>{{ repaymentStatusLabel(loanBefore.repayment_status) }}</td><td>{{ repaymentStatusLabel(loanAfter.repayment_status) }}</td></tr>
-                      <tr><th>Saldo real</th><td>{{ loanBefore.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                      <tr><th>Reservado en otras nóminas</th><td>{{ loanBefore.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                      <tr><th>Saldo disponible</th><td>{{ loanBefore.available_balance | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.available_balance | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
-                      <tr><th>Estado del préstamo</th><td>{{ loanStatusLabel(loanBefore.loan_status) }}</td><td>{{ loanStatusLabel(loanAfter.loan_status) }}</td></tr>
+                      <tr><th scope="row">Abono efectivo</th><td>{{ (loanBefore.repayment_status === 'applied' ? loanBefore.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ (loanAfter.repayment_status === 'applied' ? loanAfter.repayment_amount : '0.00') | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th scope="row">Estado del abono</th><td>{{ repaymentStatusLabel(loanBefore.repayment_status) }}</td><td>{{ repaymentStatusLabel(loanAfter.repayment_status) }}</td></tr>
+                      <tr><th scope="row">Saldo real</th><td>{{ loanBefore.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.remaining_balance | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th scope="row">Reservado en otras nóminas</th><td>{{ loanBefore.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.reserved_other_runs | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr class="payroll-history-modal__net"><th scope="row">Saldo disponible</th><td>{{ loanBefore.available_balance | currency:'MXN':'symbol':'1.2-2' }}</td><td>{{ loanAfter.available_balance | currency:'MXN':'symbol':'1.2-2' }}</td></tr>
+                      <tr><th scope="row">Estado del préstamo</th><td>{{ loanStatusLabel(loanBefore.loan_status) }}</td><td>{{ loanStatusLabel(loanAfter.loan_status) }}</td></tr>
                     </tbody>
                   </table>
                 </div>
-                @if (loanAfter.repayment_status === 'reversed') {
-                  <p class="history-loan__note">El abono revertido conserva su último importe registrado ({{ loanAfter.repayment_amount | currency:'MXN':'symbol':'1.2-2' }}) como evidencia; su importe efectivo es cero.</p>
-                }
-                <p class="history-loan__note">Saldos registrados al momento de esta corrección, no saldos actuales.</p>
+                <div class="c-modal-help c-modal-help--info" role="note">
+                  <mat-icon class="c-modal-help__icon" aria-hidden="true">info</mat-icon>
+                  <div class="c-modal-help__content">
+                    <strong>Saldos al momento de esta corrección, no saldos actuales.</strong>
+                    @if (loanAfter.repayment_status === 'reversed') {
+                      <p>El abono revertido conserva su último importe registrado ({{ loanAfter.repayment_amount | currency:'MXN':'symbol':'1.2-2' }}) como evidencia; su importe efectivo es cero.</p>
+                    }
+                  </div>
+                </div>
               </section>
             }
           }
-          <section class="history-reason"><span>Motivo</span><p>{{ row.reason || 'Sin motivo registrado' }}</p></section>
-          <footer class="history-actor"><mat-icon>person</mat-icon> Registrado por: {{ row.performed_by_user_name || 'Nombre no disponible' }}</footer>
         </article>
-      } @empty {
-        <div class="history-empty"><mat-icon>history</mat-icon><strong>Sin correcciones registradas</strong><p>Esta nómina no tiene modificaciones administrativas.</p></div>
       }
+    } @else {
+      <div class="c-modal-table__empty payroll-history-modal__empty" role="status">
+        <mat-icon aria-hidden="true">history</mat-icon>
+        <strong>Sin correcciones registradas</strong>
+        <p>Esta nómina no tiene modificaciones administrativas.</p>
+      </div>
     }
   </div>
-  <app-btns-section type="close" (action)="onAction($event)"></app-btns-section>
-  <app-loading-overlay [visible]="loading" [fullscreen]="false" text="Consultando historial de correcciones..."></app-loading-overlay>
+  <app-btns-section type="close" closeLabel="Volver" (action)="onAction($event)"></app-btns-section>
 </div>

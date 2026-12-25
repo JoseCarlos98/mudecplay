@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { finalize, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
@@ -23,7 +24,7 @@ export interface PayrollCorrectionHistoryDialogData {
 @Component({
   selector: 'app-modal-payroll-correction-history',
   standalone: true,
-  imports: [CommonModule, MatIconModule, MatButtonModule, ModuleHeader, BtnsSection, LoadingOverlay],
+  imports: [CommonModule, MatIconModule, MatButtonModule, MatTooltipModule, ModuleHeader, BtnsSection, LoadingOverlay],
   templateUrl: './modal-payroll-correction-history.html',
   styleUrl: './modal-payroll-correction-history.scss',
 })
@@ -33,7 +34,19 @@ export class ModalPayrollCorrectionHistory implements OnInit {
   private readonly service = inject(PayrollService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly headerConfig: ModuleHeaderConfig = { modal: true };
+  readonly headerConfig: ModuleHeaderConfig = {
+    modal: true,
+    help: {
+      title: 'Cómo consultar el historial',
+      message: 'Cada registro muestra lo que cambió en una nómina cerrada. Es una consulta de solo lectura.',
+      items: [
+        'Anterior y posterior corresponden al momento de cada operación, no necesariamente a los importes actuales.',
+        'La variación neta es la diferencia del neto posterior respecto al anterior; no representa un pago.',
+        'El motivo, el usuario y la fecha permiten identificar la operación sin modificar la autorización original.',
+      ],
+      kind: 'info',
+    },
+  };
   rows: PayrollCorrectionHistoryItem[] = [];
   loading = false;
   loadFailed = false;
@@ -75,6 +88,11 @@ export class ModalPayrollCorrectionHistory implements OnInit {
     return this.data.employees.find(employee => employee.id === id)?.name || `Empleado #${id}`;
   }
 
+  operationStatusClass(row: PayrollCorrectionHistoryItem): string {
+    const operation = row.operation ?? row.after.operation;
+    return operation === 'add' ? 'c-form-status--success' : operation === 'remove' ? 'c-form-status--danger' : 'c-form-status--info';
+  }
+
   operationLabel(row: PayrollCorrectionHistoryItem): string {
     const operation = row.operation ?? row.after.operation;
     return operation === 'add' ? 'Incorporación' : operation === 'remove' ? 'Retiro' : 'Corrección';
@@ -84,7 +102,7 @@ export class ModalPayrollCorrectionHistory implements OnInit {
 
   conceptDescription(row: PayrollCorrectionHistoryItem): string {
     const loan = this.loanChanges(row.after);
-    if (loan) return `Préstamo #${loan.loan_id} · Abono #${loan.repayment_id}`;
+    if (loan) return `Préstamo #${loan.loan_id} · Abono ${loan.repayment_id ? `#${loan.repayment_id}` : 'sin folio'}`;
     return row.after.line_snapshot?.description?.trim() ||
       row.before.line_snapshot?.description?.trim() || this.conceptLabel(row.after.concept_code);
   }
