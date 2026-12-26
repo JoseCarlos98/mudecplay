@@ -17,10 +17,16 @@ import * as entity from '../../interfaces/accounts-receivable-interfaces';
 interface ReceivableXmlsModalData {
   drafts: entity.XmlAccountReceivableDraftDto[];
   duplicates: entity.XmlAccountReceivableDuplicateDto[];
+  errors?: entity.XmlAccountReceivableErrorDto[];
 }
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
+  help: {
+    title: 'Revisión de XML',
+    message: 'Esta consulta todavía no registra facturas. Solo los XML nuevos pasan a la cola de registro. Los duplicados y archivos no válidos quedan fuera de la cola.',
+    kind: 'info',
+  },
 };
 
 const COLUMNS_CONFIG: ColumnsConfig[] = [
@@ -60,6 +66,7 @@ export class ModalReceivableXml {
 
   readonly drafts: entity.XmlAccountReceivableDraftDto[] = this.data?.drafts ?? [];
   readonly duplicates: entity.XmlAccountReceivableDuplicateDto[] = this.data?.duplicates ?? [];
+  readonly errors: entity.XmlAccountReceivableErrorDto[] = this.data?.errors ?? [];
 
   readonly tableDrafts = this.drafts.map((d) => ({
     ...d,
@@ -86,6 +93,7 @@ export class ModalReceivableXml {
   onBtnsSectionAction(action: string): void {
     switch (action) {
       case 'cancel':
+      case 'close':
         this.closeModal();
         break;
       case 'continue':
@@ -95,10 +103,7 @@ export class ModalReceivableXml {
   }
 
   onContinue(): void {
-    if (!this.drafts.length) {
-      this.closeModal();
-      return;
-    }
+    if (!this.drafts.length) return;
 
     this.dialogRef.close({
       action: 'import',
@@ -106,11 +111,11 @@ export class ModalReceivableXml {
     });
   }
 
-  onOpenDuplicate(accountReceivableId: number): void {
-    // Ajusta esta ruta cuando tengas la vista detalle/edición del módulo.
+  onOpenDuplicate(): void {
+    // Se conserva el acceso al listado; no se concede acceso directo a edición.
     const urlTree = this.router.createUrlTree(['/cuentas-por-cobrar']);
     const url = this.router.serializeUrl(urlTree);
-    window.open(url, '_blank');
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   closeModal(): void {

@@ -5,12 +5,11 @@ import {
   FormBuilder,
   ReactiveFormsModule,
   Validators,
+  ValidatorFn,
 } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 // Angular Material
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
 
 // UI compartidos
@@ -30,6 +29,17 @@ import { toIdForm } from '../../../../shared/helpers/general-helpers';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
+  help: {
+    title: 'Asignar material',
+    message: 'Registra una salida del lote hacia un proyecto. La cantidad disponible se reduce y el costo de esa salida se asigna al proyecto seleccionado.',
+  },
+};
+
+const validQuantityPrecision: ValidatorFn = (control) => {
+  const value = control.value;
+  return value == null || (Number.isFinite(value) && Number(value.toFixed(4)) === value)
+    ? null
+    : { quantityPrecision: true };
 };
 
 @Component({
@@ -46,8 +56,6 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
 
     // Material
     MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
   ],
   templateUrl: './modal-warehouse-lots.html',
   styleUrl: './modal-warehouse-lots.scss',
@@ -70,7 +78,7 @@ export class ModalWarehouseLots implements OnInit {
     quantity: this.fb.control<number | null>(null, {
       validators: [Validators.required, Validators.min(0.0001)],
     }),
-    notes: this.fb.control<string | null>(null),
+    notes: this.fb.control<string | null>(null, { validators: Validators.maxLength(500) }),
   });
 
   ngOnInit(): void {
@@ -78,6 +86,7 @@ export class ModalWarehouseLots implements OnInit {
       Validators.required,
       Validators.min(0.0001),
       Validators.max(Number(this.data.available_quantity ?? 0)),
+      validQuantityPrecision,
     ]);
 
     this.form.get('quantity')?.updateValueAndValidity({ emitEvent: false });
@@ -87,17 +96,27 @@ export class ModalWarehouseLots implements OnInit {
     return this.formatQuantity(this.data.available_quantity, this.data.unit);
   }
 
-  get originalText(): string {
-    return this.formatQuantity(this.data.original_quantity, this.data.unit);
+  get canAssign(): boolean {
+    return this.data.status !== 'cancelled' && Number(this.data.available_quantity) > 0;
+  }
+
+  get canSave(): boolean {
+    const projectId = toIdForm(this.form.controls.project_id.value);
+    return this.canAssign && !this.saving() && this.form.valid &&
+      projectId !== null && Number.isSafeInteger(projectId) && projectId > 0;
   }
 
   get assignedPreviewAmount(): number {
-    const quantity = Number(this.form.get('quantity')?.value ?? 0);
+    const quantity = Number(this.form.controls.quantity.value ?? 0);
     const unitCost = Number(this.data.unit_cost ?? 0);
-
-    if (quantity <= 0 || unitCost <= 0) return 0;
-
+    if (!this.canAssign || this.form.controls.quantity.invalid) return 0;
     return Number((quantity * unitCost).toFixed(2));
+  }
+
+  get availableAfterAssignmentText(): string {
+    if (!this.canAssign || this.form.controls.quantity.invalid) return '—';
+    const remaining = Number(this.data.available_quantity) - Number(this.form.controls.quantity.value);
+    return this.formatQuantity(remaining, this.data.unit);
   }
 
   private formatQuantity(value: number, unit?: string | null): string {
@@ -110,7 +129,7 @@ export class ModalWarehouseLots implements OnInit {
   }
 
   saveData(): void {
-    if (this.saving()) return;
+    if (this.saving() || !this.canAssign) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -122,9 +141,15 @@ export class ModalWarehouseLots implements OnInit {
     const quantity = Number(raw.quantity ?? 0);
     const available = Number(this.data.available_quantity ?? 0);
 
-    if (!projectId) {
+    if (projectId === null || !Number.isSafeInteger(projectId) || projectId <= 0) {
       this.form.get('project_id')?.setErrors({ required: true });
       this.form.get('project_id')?.markAsTouched();
+      return;
+    }
+
+    if (!Number.isFinite(quantity) || Number(quantity.toFixed(4)) !== quantity) {
+      this.form.get('quantity')?.setErrors({ quantityPrecision: true });
+      this.form.get('quantity')?.markAsTouched();
       return;
     }
 
@@ -164,6 +189,7 @@ export class ModalWarehouseLots implements OnInit {
   }
 
   closeModal(saved?: boolean): void {
+    if (this.saving() && !saved) return;
     this.dialogRef.close(!!saved);
   }
 }

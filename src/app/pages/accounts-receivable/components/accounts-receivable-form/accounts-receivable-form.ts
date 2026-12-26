@@ -1,10 +1,12 @@
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   CommonModule,
 } from '@angular/common';
 
 import {
   Component,
+  DestroyRef,
   OnInit,
   inject,
   signal,
@@ -15,6 +17,7 @@ import {
   FormGroup,
   ReactiveFormsModule,
   Validators,
+  ValidatorFn,
 } from '@angular/forms';
 
 import {
@@ -41,16 +44,8 @@ import {
 } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
 
 import {
-  InputField,
-} from '../../../../shared/ui/input-field/input-field';
-
-import {
   InputDate,
 } from '../../../../shared/ui/input-date/input-date';
-
-import {
-  InputSelect,
-} from '../../../../shared/ui/input-select/input-select';
 
 import {
   BtnsSection,
@@ -87,6 +82,8 @@ import {
   toIdForm,
 } from '../../../../shared/helpers/general-helpers';
 
+import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
+
 import * as entity
   from '../../interfaces/accounts-receivable-interfaces';
 
@@ -98,8 +95,23 @@ import * as entity
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
     formFull: true,
+    help: {
+      title: 'Cuenta por cobrar',
+      message: 'Consulta los datos del CFDI y su situación financiera. Solo puedes definir el proyecto y la fecha estimada de cobro. Los cobros se gestionan desde Tesorería.',
+      kind: 'info',
+    },
   };
 
+
+// El proyecto es opcional; una búsqueda sin selección válida no debe
+// transformarse accidentalmente en project_id: null en la petición.
+const optionalProjectId: ValidatorFn = (control) => {
+  if (control.value == null) return null;
+  const id = toIdForm(control.value);
+  return id !== null && Number.isSafeInteger(id) && id > 0
+    ? null
+    : { catalogSelection: true };
+};
 
 @Component({
   selector:
@@ -112,11 +124,10 @@ const HEADER_CONFIG:
     ReactiveFormsModule,
 
     ModuleHeader,
-    InputField,
     InputDate,
-    InputSelect,
     BtnsSection,
     Autocomplete,
+    LoadingOverlay,
 
     MatIconModule,
   ],
@@ -130,6 +141,11 @@ const HEADER_CONFIG:
 export class AccountsReceivableForm
   implements OnInit {
   readonly saving = signal(false);
+  readonly loading = signal(false);
+  readonly ready = signal(false);
+  readonly exitConfirmOpen = signal(false);
+  readonly accountDetail = signal<entity.AccountReceivableDetail | null>(null);
+  private readonly destroyRef = inject(DestroyRef);
 
 
   // =======================================================
@@ -169,9 +185,43 @@ export class AccountsReceivableForm
   readonly headerConfig =
     HEADER_CONFIG;
 
-  readonly companyOptions =
-    entity
-      .ACCOUNTS_RECEIVABLE_COMPANY_OPTIONS;
+  get fiscalData() {
+    return this.form.getRawValue();
+  }
+
+  get companyLabel(): string {
+    const code = this.fiscalData.company_code;
+    return entity.ACCOUNTS_RECEIVABLE_COMPANY_OPTIONS
+      .find((option) => option.id === code)?.name ?? code ?? 'Sin dato';
+  }
+
+  get invoiceLabel(): string {
+    const { series, folio } = this.fiscalData;
+    return (series ? `${series}-${folio ?? ''}` : folio) || 'Sin folio';
+  }
+
+  get statusLabel(): string {
+    switch (this.accountDetail()?.status) {
+      case 'collected': return 'Cobrada';
+      case 'partial': return 'Parcial';
+      case 'pending': return 'Pendiente';
+      default: return 'Sin dato';
+    }
+  }
+
+  get statusClass(): string {
+    switch (this.accountDetail()?.status) {
+      case 'collected': return 'c-form-status--success';
+      case 'partial':
+      case 'pending': return 'c-form-status--warning';
+      default: return 'c-form-status--neutral';
+    }
+  }
+
+  get canSave(): boolean {
+    return this.ready() && !this.loading() && !this.saving() &&
+      !this.exitConfirmOpen() && this.form.valid;
+  }
 
 
   // =======================================================
@@ -348,6 +398,7 @@ export class AccountsReceivableForm
           Catalog | null
         >(
           null,
+          { validators: optionalProjectId },
         ),
 
       estimated_collection_date:
@@ -380,6 +431,10 @@ export class AccountsReceivableForm
           idParam,
         );
 
+      if (!Number.isSafeInteger(this.accountReceivableId) || this.accountReceivableId <= 0) {
+        this.navigateToList();
+        return;
+      }
       this.loadAccountReceivable(
         this.accountReceivableId,
       );
@@ -445,11 +500,16 @@ export class AccountsReceivableForm
     id:
       number,
   ): void {
+    if (this.loading() || this.saving()) return;
+    this.ready.set(false);
+    this.accountDetail.set(null);
+    this.loading.set(true);
 
     this.accountsReceivableService
       .getById(
         id,
       )
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
       .subscribe({
 
         next: (
@@ -516,6 +576,8 @@ export class AccountsReceivableForm
           );
 
           this.applyReadonlyLocking();
+          this.accountDetail.set(response);
+          this.ready.set(true);
         },
 
         error: (
@@ -540,6 +602,7 @@ export class AccountsReceivableForm
       entity.XmlAccountReceivableDraftDto,
   ): void {
 
+    this.accountDetail.set(null);
     this.isXmlImport =
       true;
 
@@ -596,6 +659,7 @@ export class AccountsReceivableForm
     );
 
     this.applyReadonlyLocking();
+    this.ready.set(true);
   }
 
 
@@ -604,7 +668,8 @@ export class AccountsReceivableForm
   // =======================================================
 
   saveData(): void {
-    if (this.saving()) return;
+    if (this.accountReceivableId || !this.ready() || this.loading() || this.saving() ||
+      this.exitConfirmOpen()) return;
 
     if (
       this.form.invalid
@@ -671,7 +736,8 @@ export class AccountsReceivableForm
   // =======================================================
 
   updateData(): void {
-    if (this.saving()) return;
+    if (!this.accountReceivableId || !this.ready() || this.loading() || this.saving() ||
+      this.exitConfirmOpen()) return;
 
     if (
       this.form.invalid
@@ -823,6 +889,8 @@ export class AccountsReceivableForm
 
   loadNextXmlFromQueueOrExit():
     void {
+    this.ready.set(false);
+    this.accountDetail.set(null);
 
     const nextDraft =
       this.accountsReceivableService
@@ -933,6 +1001,8 @@ export class AccountsReceivableForm
 
   confirmExitFromXmlFlow():
     void {
+    if (this.saving() || this.exitConfirmOpen()) return;
+    this.exitConfirmOpen.set(true);
 
     const pendingText =
       this.xmlQueuePending >
@@ -960,6 +1030,7 @@ export class AccountsReceivableForm
         cancelText:
           'Seguir capturando',
       })
+      .pipe(finalize(() => this.exitConfirmOpen.set(false)))
       .subscribe(
         (
           confirmed,
@@ -987,6 +1058,8 @@ export class AccountsReceivableForm
       ModuleHeaderAction |
       string,
   ): void {
+
+    if (this.saving() || this.exitConfirmOpen()) return;
 
     switch (action) {
 
@@ -1020,6 +1093,8 @@ export class AccountsReceivableForm
       ModuleFooterAction |
       string,
   ): void {
+
+    if (this.saving() || this.exitConfirmOpen()) return;
 
     switch (action) {
 

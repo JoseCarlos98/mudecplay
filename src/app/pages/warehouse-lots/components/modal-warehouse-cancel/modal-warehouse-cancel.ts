@@ -11,12 +11,14 @@ import {
   ReactiveFormsModule,
   FormBuilder,
   Validators,
+  ValidatorFn,
 } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
@@ -32,7 +34,16 @@ import * as entity from '../../interfaces/warehouse-interfaces';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
+  help: {
+    title: 'Cancelar gasto de almacén',
+    message: 'El gasto y sus lotes dejarán de estar disponibles. Si existen salidas activas a proyectos, el sistema regresará esas asignaciones automáticamente y retirará su impacto de los reportes. Revisa los importes y registra el motivo antes de confirmar.',
+  },
 };
+
+const nonBlankReason: ValidatorFn = (control) =>
+  typeof control.value === 'string' && !control.value.trim()
+    ? { required: true }
+    : null;
 
 export type ModalWarehouseCancelData = {
   expenseId?: number;
@@ -61,13 +72,13 @@ export class ModalWarehouseCancel implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<ModalWarehouseCancel>);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly headerConfig = HEADER_CONFIG;
 
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly preview = signal<entity.WarehouseCancelPreviewDto | null>(null);
-  readonly errorMessage = signal<string | null>(null);
 
   readonly expenseId = computed(() =>
     Number(this.data?.expenseId ?? this.data?.id ?? 0),
@@ -76,7 +87,7 @@ export class ModalWarehouseCancel implements OnInit {
   form = this.fb.group({
     reason: this.fb.control<string>('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(500)],
+      validators: [Validators.required, nonBlankReason, Validators.maxLength(500)],
     }),
   });
 
@@ -84,8 +95,19 @@ export class ModalWarehouseCancel implements OnInit {
     this.loadPreview();
   }
 
-  get reasonCtrl() {
-    return this.form.get('reason');
+  get hasValidPreview(): boolean {
+    const id = this.expenseId();
+    const preview = this.preview();
+
+    return Number.isSafeInteger(id) && id > 0 &&
+      !!preview && Number(preview.expense?.id) === id &&
+      !!preview.summary && Array.isArray(preview.lots) && preview.lots.length > 0 &&
+      Array.isArray(preview.active_outputs);
+  }
+
+  get canSave(): boolean {
+    return this.hasValidPreview && !this.loading() && !this.saving() &&
+      this.form.valid && !!this.form.controls.reason.value.trim();
   }
 
   get hasProjectImpact(): boolean {
@@ -108,36 +130,33 @@ export class ModalWarehouseCancel implements OnInit {
 
   get impactTitle(): string {
     return this.hasProjectImpact
-      ? 'Este gasto ya impactó proyectos'
-      : 'Este gasto todavía no impacta proyectos';
+      ? 'La cancelación afectará los proyectos asignados'
+      : 'Este gasto no tiene impacto en proyectos';
   }
 
   get impactTotalLabel(): string {
     return this.hasProjectImpact
-      ? 'Se retirará de proyectos'
-      : 'Impacto en proyectos';
+      ? 'Importe a retirar de proyectos (MXN)'
+      : 'Impacto en proyectos (MXN)';
   }
 
   get beforeConfirmText(): string {
-    if (this.hasProjectImpact) {
-      return 'El gasto dejará de aparecer en el listado, el material dejará de estar disponible en almacén y las salidas activas se regresarán automáticamente para que dejen de impactar reportes.';
-    }
-
-    return 'El gasto dejará de aparecer en el listado y el material dejará de estar disponible en almacén. No se afectará ningún proyecto.';
+    return 'El gasto dejará de aparecer en el listado y el material de todos sus lotes dejará de estar disponible en almacén.';
   }
 
   loadPreview(): void {
-    if (this.loading()) return;
+    if (this.loading() || this.saving()) return;
 
     const id = this.expenseId();
 
-    if (!id) {
-      this.errorMessage.set('No se recibió el gasto a cancelar.');
+    this.preview.set(null);
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      this.notifyLocalError('No se recibió el gasto a cancelar.');
       return;
     }
 
     this.loading.set(true);
-    this.errorMessage.set(null);
 
     this.warehouseService
       .getWarehouseCancelPreview(id)
@@ -148,20 +167,19 @@ export class ModalWarehouseCancel implements OnInit {
       .subscribe({
         next: (response) => {
           this.preview.set(response);
+          if (!this.hasValidPreview) {
+            this.preview.set(null);
+            this.notifyLocalError('No se recibió la información completa del gasto a cancelar.');
+          }
         },
         error: (err) => {
           console.error('Error al cargar preview de cancelación:', err);
-
-          this.errorMessage.set(
-            err?.error?.message ||
-              'No se pudo cargar la información de cancelación.',
-          );
         },
       });
   }
 
   saveData(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.loading() || !this.hasValidPreview) return;
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -171,10 +189,13 @@ export class ModalWarehouseCancel implements OnInit {
     const id = this.expenseId();
     const reason = this.form.getRawValue().reason?.trim();
 
-    if (!id || !reason) return;
+    if (!reason) {
+      this.form.controls.reason.setErrors({ required: true });
+      this.form.controls.reason.markAsTouched();
+      return;
+    }
 
     this.saving.set(true);
-    this.errorMessage.set(null);
 
     this.warehouseService
       .cancelWarehouseExpense(id, { reason })
@@ -185,17 +206,11 @@ export class ModalWarehouseCancel implements OnInit {
       .subscribe({
         next: (response) => {
           if (response.success) {
-            // No usar closeModal(true) aquí porque closeModal bloquea cuando saving() está en true.
             this.dialogRef.close(true);
           }
         },
         error: (err) => {
           console.error('Error al cancelar gasto de almacén:', err);
-
-          this.errorMessage.set(
-            err?.error?.message ||
-              'No se pudo cancelar el gasto de almacén.',
-          );
         },
       });
   }
@@ -204,10 +219,6 @@ export class ModalWarehouseCancel implements OnInit {
     switch (action) {
       case 'cancel':
         this.closeModal();
-        break;
-
-      case 'save':
-        this.saveData();
         break;
 
       default:
@@ -220,12 +231,14 @@ export class ModalWarehouseCancel implements OnInit {
     this.dialogRef.close(saved);
   }
 
-  formatMoney(value: number | string | null | undefined): string {
-    return Number(value ?? 0).toLocaleString('es-MX', {
-      style: 'currency',
-      currency: 'MXN',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+  private notifyLocalError(message: string): void {
+    // Los errores HTTP ya se notifican en el interceptor global.
+    // Solo se notifica aquí una referencia o respuesta inválida local.
+    this.snackBar.open(message, '', {
+      horizontalPosition: 'end',
+      verticalPosition: 'top',
+      duration: 6000,
+      panelClass: ['snackbar-error'],
     });
   }
 
@@ -253,6 +266,12 @@ export class ModalWarehouseCancel implements OnInit {
   }
 
   getLotStatusClass(status: string | null | undefined): string {
-    return `status-pill--${status ?? 'unknown'}`;
+    const classes: Record<string, string> = {
+      available: 'c-form-status--success',
+      partial: 'c-form-status--info',
+      depleted: 'c-form-status--warning',
+      cancelled: 'c-form-status--neutral',
+    };
+    return classes[String(status ?? '')] ?? 'c-form-status--neutral';
   }
 }

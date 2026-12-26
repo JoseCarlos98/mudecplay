@@ -14,14 +14,16 @@ import { ModuleHeader } from '../../../../shared/ui/module-header/module-header'
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { InputField } from '../../../../shared/ui/input-field/input-field';
 import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
-import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
-import { DialogService } from '../../../../shared/services/dialog.service';
 
 import { WarehouseService } from '../../services/warehouse.service';
 import * as entity from '../../interfaces/warehouse-interfaces';
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
+  help: {
+    title: 'Regresar material',
+    message: 'Revierte una salida completa de inventario. La salida original se cancela y el regreso queda registrado en el historial del lote.',
+  },
 };
 
 export interface WarehouseReturnModalData {
@@ -39,7 +41,6 @@ export interface WarehouseReturnModalData {
     ModuleHeader,
     InputField,
     BtnsSection,
-    LoadingOverlay,
   ],
   templateUrl: './modal-warehouse-return.html',
   styleUrl: './modal-warehouse-return.scss',
@@ -48,7 +49,6 @@ export class ModalWarehouseReturn {
   readonly data = inject<WarehouseReturnModalData>(MAT_DIALOG_DATA);
 
   private readonly warehouseService = inject(WarehouseService);
-  private readonly dialogService = inject(DialogService);
   private readonly dialogRef = inject(MatDialogRef<ModalWarehouseReturn>);
   private readonly fb = inject(FormBuilder);
 
@@ -59,7 +59,7 @@ export class ModalWarehouseReturn {
 
   form = this.fb.group({
     notes: this.fb.control<string | null>(null, {
-      validators: [Validators.required, Validators.minLength(3)],
+      validators: [Validators.required, Validators.minLength(3), Validators.maxLength(500)],
     }),
   });
 
@@ -98,16 +98,27 @@ export class ModalWarehouseReturn {
     return Number(this.movement.amount ?? 0);
   }
 
+  get canReturn(): boolean {
+    return this.movement.movement_type === 'out' && !this.movement.is_cancelled &&
+      this.lot.status !== 'cancelled';
+  }
+
+  get canSave(): boolean {
+    const notes = this.form.controls.notes.value?.trim() ?? '';
+    return this.canReturn && !this.saving() && this.form.valid && notes.length >= 3;
+  }
+
   saveData(): void {
-    if (this.form.invalid || this.saving()) {
+    if (this.saving() || !this.canReturn) return;
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
     const notes = this.form.getRawValue().notes?.trim();
 
-    if (!notes) {
-      this.form.get('notes')?.setErrors({ required: true });
+    if (!notes || notes.length < 3) {
+      this.form.get('notes')?.setErrors(notes ? { minlength: { requiredLength: 3, actualLength: notes.length } } : { required: true });
       this.form.get('notes')?.markAsTouched();
       return;
     }
@@ -123,28 +134,12 @@ export class ModalWarehouseReturn {
             this.closeModal(true);
           }
         },
-        error: (err) => {
-          console.error('Error al regresar material:', err);
-
-          this.dialogService
-            .confirm({
-              title: 'Error',
-              message: 'No se pudo regresar el material al almacén.',
-              confirmText: 'OK',
-              cancelText: '',
-              size: 'mini',
-            })
-            .subscribe();
-        },
+        error: (err) => console.error('Error al regresar material:', err),
       });
   }
 
   onBtnsSectionAction(action: string): void {
     switch (action) {
-      case 'save':
-        this.saveData();
-        break;
-
       case 'cancel':
         this.closeModal();
         break;
@@ -152,6 +147,7 @@ export class ModalWarehouseReturn {
   }
 
   closeModal(saved?: boolean): void {
+    if (this.saving() && !saved) return;
     this.dialogRef.close(!!saved);
   }
 

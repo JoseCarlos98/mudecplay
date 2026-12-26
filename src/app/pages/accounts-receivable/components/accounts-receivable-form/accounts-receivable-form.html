@@ -1,310 +1,211 @@
-<div class="card-content-form">
-
+<div class="card-content-form receivable-form-page"
+  [attr.aria-busy]="loading() || saving()">
   <app-module-header
-    [title]="
-      accountReceivableId
-        ? 'Editar cuenta por cobrar'
-        : 'Registrar cuenta por cobrar desde XML'
-    "
+    [title]="accountReceivableId ? 'Editar cuenta por cobrar' : 'Registrar cuenta por cobrar desde XML'"
     [config]="headerConfig"
-    (action)="
-      onHeaderAction(
-        $event
-      )
-    ">
+    (action)="onHeaderAction($event)">
   </app-module-header>
 
+  @if (loading()) {
+    <div class="receivable-form-loading">
+      <app-loading-overlay
+        [visible]="true"
+        [fullscreen]="false"
+        text="Cargando cuenta por cobrar…">
+      </app-loading-overlay>
+    </div>
+  } @else if (ready()) {
+    @let fiscal = fiscalData;
 
-  @if (isXmlImport) {
+    <form
+      id="save-accounts-receivable-form"
+      class="c-form receivable-form"
+      [formGroup]="form"
+      [attr.inert]="saving() ? '' : null"
+      (ngSubmit)="accountReceivableId ? updateData() : saveData()">
 
-    <div class="xml-status">
-
-      <div class="xml-status__top-row">
-
-        <span class="xml-status__tag">
-
-          <mat-icon
-            class="xml-status__tag-icon">
-            feed
-          </mat-icon>
-
-          Desde XML
-
-        </span>
-
-
-        <div class="xml-status__counter">
-
-          <span class="xml-status__counter-main">
-
-            CFDI
-
-            {{
-              xmlQueueTotal > 0
-                ? (
-                    xmlQueueTotal -
-                    xmlQueuePending
-                  ) +
-                  ' de ' +
-                  xmlQueueTotal
-                : 'actual'
-            }}
-
-          </span>
-
-
-          @if (
-            xmlQueuePending > 0
-          ) {
-
-            <span
-              class="
-                xml-status__counter-pending
-              ">
-
-              · Quedan
-              {{ xmlQueuePending }}
-              por registrar
-
+      <section class="receivable-summary" aria-label="Resumen de la cuenta por cobrar">
+        <div class="receivable-summary__heading">
+          <div class="receivable-summary__identity">
+            <span class="receivable-summary__icon">
+              <mat-icon aria-hidden="true">receipt_long</mat-icon>
             </span>
-          }
-
+            <div>
+              <span class="receivable-value-label">Factura · {{ companyLabel }}</span>
+              <h2>{{ invoiceLabel }}</h2>
+              <p>{{ fiscal.receiver_name || 'Sin cliente' }}</p>
+            </div>
+          </div>
+          <div class="receivable-summary__status">
+            @if (isXmlImport) {
+              <span class="c-form-status--info">
+                <span class="c-form-status__tag">Desde XML</span>
+              </span>
+            }
+            @if (accountDetail()) {
+              <span [ngClass]="statusClass">
+                <span class="c-form-status__tag">{{ statusLabel }}</span>
+              </span>
+            } @else if (xmlQueueTotal > 0) {
+              <span class="c-form-status__meta">
+                <strong>CFDI {{ xmlQueueTotal - xmlQueuePending }} de {{ xmlQueueTotal }}</strong>
+                @if (xmlQueuePending > 0) {
+                  <span class="c-form-status__meta-muted">· {{ xmlQueuePending }} después de este</span>
+                }
+              </span>
+            }
+          </div>
         </div>
 
+        <div class="c-summary-grid receivable-financial-grid" [class.receivable-financial-grid--draft]="!accountDetail()">
+          <div class="c-summary-card c-summary-card--info">
+            <mat-icon class="c-summary-card__icon" aria-hidden="true">receipt</mat-icon>
+            <div class="c-summary-card__content">
+              <span class="c-summary-card__label">Subtotal ({{ fiscal.currency || '—' }})</span>
+              <strong class="c-summary-card__value">{{ fiscal.subtotal | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+          <div class="c-summary-card c-summary-card--purple">
+            <mat-icon class="c-summary-card__icon" aria-hidden="true">payments</mat-icon>
+            <div class="c-summary-card__content">
+              <span class="c-summary-card__label">Total ({{ fiscal.currency || '—' }})</span>
+              <strong class="c-summary-card__value">{{ fiscal.total | number:'1.2-2' }}</strong>
+            </div>
+          </div>
+          @if (accountDetail(); as account) {
+            <div class="c-summary-card c-summary-card--success">
+              <mat-icon class="c-summary-card__icon" aria-hidden="true">check_circle</mat-icon>
+              <div class="c-summary-card__content">
+                <span class="c-summary-card__label">Cobrado ({{ fiscal.currency || '—' }})</span>
+                <strong class="c-summary-card__value">{{ account.collected_amount | number:'1.2-2' }}</strong>
+              </div>
+            </div>
+            <div class="c-summary-card" [class.c-summary-card--warning]="account.status !== 'collected'"
+              [class.c-summary-card--teal]="account.status === 'collected'">
+              <mat-icon class="c-summary-card__icon" aria-hidden="true">account_balance_wallet</mat-icon>
+              <div class="c-summary-card__content">
+                <span class="c-summary-card__label">Pendiente ({{ fiscal.currency || '—' }})</span>
+                <strong class="c-summary-card__value">{{ account.pending_amount | number:'1.2-2' }}</strong>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <div class="c-form-alert c-form-alert--info receivable-form-alert" role="note">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <div class="c-form-alert__content">
+          <strong>Los datos del comprobante son de solo lectura.</strong>
+          Solo puedes definir el proyecto y la fecha estimada de cobro. Los importes cobrados y el estado se obtienen del historial financiero; los cobros se gestionan desde Tesorería.
+          @if (accountDetail()?.financial_source === 'legacy') {
+            <p class="receivable-financial-source">Esta cuenta muestra importes de su historial financiero anterior.</p>
+          }
+        </div>
       </div>
 
+      <div class="c-form-layout receivable-form-layout">
+        <section class="c-form-section receivable-form-section receivable-edit-section">
+          <div class="c-form-section__header">
+            <div>
+              <h3 class="c-form-section__title">Seguimiento de cobro</h3>
+              <p class="c-form-section__desc">Datos que puedes modificar.</p>
+            </div>
+          </div>
+          <div class="c-form-grid receivable-edit-grid">
+            <div class="c-form-grid__field">
+              <app-autocomplete
+                formControlName="project_id"
+                label="Proyecto"
+                placeholder="Buscar proyecto"
+                [remote]="true"
+                catalogType="project"
+                [showInfo]="true"
+                infoTooltip="Selecciona un proyecto del catálogo. Puedes dejar la cuenta sin asignar."
+                errorMessage="Selecciona un proyecto válido del catálogo.">
+              </app-autocomplete>
+            </div>
+            <div class="c-form-grid__field">
+              <app-input-date
+                formControlName="estimated_collection_date"
+                label="Fecha estimada de cobro"
+                mode="single"
+                [allowFutureDates]="true"
+                [showClear]="true"
+                [showError]="true">
+              </app-input-date>
+              <span class="c-form-field-helper">Es una fecha prevista, no registra un cobro.</span>
+            </div>
+          </div>
+        </section>
 
-      <p class="text-info">
+        <section class="c-form-section receivable-form-section receivable-fiscal-section">
+          <div class="c-form-section__header">
+            <div>
+              <h3 class="c-form-section__title">Datos del comprobante</h3>
+              <p class="c-form-section__desc">Identificación fiscal original.</p>
+            </div>
+            <span class="c-form-status--neutral">
+              <span class="c-form-status__tag"><mat-icon aria-hidden="true">lock</mat-icon> Solo lectura</span>
+            </span>
+          </div>
 
-        Los datos de la
-        <strong>empresa</strong>,
-        <strong>cliente</strong>,
-        <strong>factura</strong>,
-        <strong>fecha</strong>
-        y
-        <strong>total</strong>
-        provienen del CFDI y no pueden
-        modificarse.
-
-        Puedes definir el
-        <strong>proyecto</strong>
-        y la
-        <strong>fecha estimada de cobro</strong>.
-
-        El estado y los importes cobrados
-        se calculan automáticamente a partir
-        del historial financiero de Tesorería.
-
-      </p>
-
-    </div>
+          <div class="receivable-data-grid">
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">Empresa</span>
+              <strong>{{ companyLabel }}</strong>
+            </div>
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">Emisor</span>
+              <strong>{{ fiscal.emitter_name || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">RFC emisor</span>
+              <strong>{{ fiscal.emitter_rfc || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field receivable-data-field--wide">
+              <span class="receivable-value-label">Cliente</span>
+              <strong>{{ fiscal.receiver_name || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">RFC cliente</span>
+              <strong>{{ fiscal.receiver_rfc || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">Fecha de emisión</span>
+              <strong>{{ (fiscal.issue_date | date:'dd/MM/yyyy') || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">Folio</span>
+              <strong>{{ fiscal.folio || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field">
+              <span class="receivable-value-label">Serie</span>
+              <strong>{{ fiscal.series || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field receivable-data-field--full">
+              <span class="receivable-value-label">UUID</span>
+              <strong class="receivable-data-field__code">{{ fiscal.cfdi_uuid || 'Sin dato' }}</strong>
+            </div>
+            <div class="receivable-data-field receivable-data-field--full">
+              <span class="receivable-value-label">Archivo XML</span>
+              <strong class="receivable-data-field__code">{{ fiscal.source_file_name || 'Sin dato' }}</strong>
+            </div>
+          </div>
+        </section>
+      </div>
+    </form>
   }
 
-
-  <form
-    id="save-accounts-receivable-form"
-    class="c-form"
-    [formGroup]="form"
-    (ngSubmit)="
-      accountReceivableId
-        ? updateData()
-        : saveData()
-    ">
-
-    <div
-      class="
-        c-content-form
-        grid
-        md:grid-cols-3
-        sm:grid-cols-1
-      ">
-
-
-      <div class="md:col-span-1">
-
-        <app-input-select
-          formControlName="company_code"
-          label="Empresa"
-          [options]="companyOptions">
-        </app-input-select>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="emitter_name"
-          label="Emisor"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="emitter_rfc"
-          label="RFC emisor"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="receiver_name"
-          label="Cliente"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="receiver_rfc"
-          label="RFC cliente"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-date
-          formControlName="issue_date"
-          label="Fecha de emisión"
-          mode="single"
-          [showClear]="true">
-        </app-input-date>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="folio"
-          label="Folio"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="series"
-          label="Serie"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="cfdi_uuid"
-          label="UUID"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="subtotal"
-          label="Subtotal"
-          type="money">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="total"
-          label="Total"
-          type="money">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="currency"
-          label="Moneda"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-field
-          formControlName="source_file_name"
-          label="Archivo XML"
-          type="text">
-        </app-input-field>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-autocomplete
-          formControlName="project_id"
-          label="Proyecto"
-          [remote]="true"
-          catalogType="project">
-        </app-autocomplete>
-
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-input-date
-          formControlName="
-            estimated_collection_date
-          "
-          label="Fecha estimada de cobro"
-          mode="single"
-          [showClear]="true">
-        </app-input-date>
-
-      </div>
-
-    </div>
-
-  </form>
-
-
-  <app-btns-section
-    saveMode="submit"
-    form="save-accounts-receivable-form"
-    [saveDisabled]="
-      saving() || !form.valid
-    "
-    (action)="
-      onFooterAction(
-        $event
-      )
-    ">
-  </app-btns-section>
-
+  <div class="c-form-footer receivable-form-footer">
+    <app-btns-section
+      type="save"
+      saveMode="submit"
+      form="save-accounts-receivable-form"
+      cancelLabel="Cancelar"
+      [saveLabel]="saving() ? 'Guardando…' : accountReceivableId ? 'Guardar cambios' : xmlQueuePending > 0 ? 'Registrar y continuar' : 'Registrar cuenta'"
+      [saveDisabled]="!canSave"
+      [cancelDisabled]="saving() || exitConfirmOpen()"
+      (action)="onFooterAction($event)">
+    </app-btns-section>
+  </div>
 </div>

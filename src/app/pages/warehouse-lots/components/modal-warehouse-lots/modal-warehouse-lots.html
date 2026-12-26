@@ -1,88 +1,117 @@
-<div class="c-modal">
+<div class="c-modal c-modal--record-action warehouse-action-modal" [attr.aria-busy]="saving()">
   <app-module-header
     title="Asignar material"
     [config]="headerConfig"
     (action)="closeModal()">
   </app-module-header>
 
-  <div class="c-info-card c-info-card--info">
-    <div class="c-info-card__icon">
-      <mat-icon>inventory_2</mat-icon>
-    </div>
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <div class="c-modal-record-action__icon">
+            <mat-icon aria-hidden="true">inventory_2</mat-icon>
+          </div>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Lote · {{ data.expense_folio_snapshot }}</span>
+            <strong>{{ data.product_name_snapshot || 'Producto sin nombre' }}</strong>
+          </div>
+        </div>
 
-    <div class="c-info-card__content">
-      <h3 class="c-info-card__title">
-        {{ data.product_name_snapshot || 'Producto sin nombre' }}
-      </h3>
-
-      <div class="c-info-card__grid">
-        <span class="c-info-card__item">
-          Folio gasto:
-          <strong>{{ data.expense_folio_snapshot }}</strong>
-        </span>
-
-        <span class="c-info-card__item">
-          Disponible:
+        <div class="c-modal-record-action__amount">
+          <span class="c-modal-record-action__label">Disponible actual</span>
           <strong>{{ availableText }}</strong>
-        </span>
+        </div>
+      </div>
 
-        <span class="c-info-card__item">
-          Costo unitario:
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Costo unitario (MXN)</span>
           <strong>{{ data.unit_cost | currency:'MXN':'symbol-narrow':'1.2-6' }}</strong>
-        </span>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Unidad de medida</span>
+          <strong>{{ data.unit || 'Sin unidad' }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <div class="c-modal-help c-modal-help--info">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>Esta operación registra una salida del almacén.</strong>
+        <p>La cantidad se descontará del lote y su importe se asignará al proyecto seleccionado.</p>
       </div>
     </div>
-  </div>
 
-  <form
-    [formGroup]="form"
-    (ngSubmit)="saveData()"
-    id="save-modal-warehouse-lots"
-    class="c-form">
-
-    <div class="c-content-form grid md:grid-cols-2 sm:grid-cols-1">
-      <div class="md:col-span-1">
+    <section class="warehouse-form-section">
+      <h3>Datos de la asignación</h3>
+      <form
+        [formGroup]="form"
+        (ngSubmit)="saveData()"
+        id="save-modal-warehouse-lots"
+        class="c-modal-record-action__form warehouse-form">
         <app-autocomplete
           formControlName="project_id"
           label="Proyecto"
           [remote]="true"
-          catalogType="project">
+          [requireSelection]="true"
+          catalogType="project"
+          [showInfo]="true"
+          infoTooltip="Busca y selecciona el proyecto al que se asignará el material y su costo.">
         </app-autocomplete>
-      </div>
 
-      <div class="md:col-span-1">
         <app-input-field
           formControlName="quantity"
           label="Cantidad a asignar"
-          type="number">
+          type="number"
+          [numberDecimals]="4"
+          [strictNumber]="true"
+          placeholder="0"
+          [showInfo]="true"
+          [infoTooltip]="'Máximo disponible: ' + availableText + '. Se permiten hasta 4 decimales.'"
+          errorMessage="Captura una cantidad válida de hasta 4 decimales.">
         </app-input-field>
-      </div>
 
-      <div class="md:col-span-2">
         <app-input-field
+          class="warehouse-form__full"
           formControlName="notes"
-          label="Notas"
-          type="text">
+          label="Notas (opcional)"
+          type="text"
+          [maxLength]="500"
+          placeholder="Agrega una referencia de la asignación"
+          errorMessage="Máximo 500 caracteres.">
         </app-input-field>
-      </div>
+      </form>
+    </section>
 
-      <div class="md:col-span-2">
-        <div class="assignment-preview">
-          <span>Importe que se asignará al proyecto</span>
-
-          <strong>
-            {{ assignedPreviewAmount | currency:'MXN':'symbol-narrow':'1.2-2' }}
-          </strong>
+    <section class="warehouse-impact" aria-label="Impacto estimado de la asignación">
+      <h3>Resultado estimado</h3>
+      <div class="warehouse-impact__grid">
+        <div class="warehouse-metric">
+          <span>Disponible actual</span>
+          <strong>{{ availableText }}</strong>
+        </div>
+        <div class="warehouse-metric warehouse-metric--highlight">
+          <span>Disponible tras asignar</span>
+          <strong>{{ availableAfterAssignmentText }}</strong>
+        </div>
+        <div class="warehouse-metric warehouse-metric--highlight">
+          <span>Importe al proyecto (MXN)</span>
+          <strong>{{ assignedPreviewAmount | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
         </div>
       </div>
-    </div>
-  </form>
+    </section>
+  </div>
 
   <app-btns-section
-    saveMode="submit"
     type="save"
+    saveMode="submit"
     form="save-modal-warehouse-lots"
-    (action)="onBtnsSectionAction($event)"
-    [saveDisabled]="saving() || !form.valid">
+    cancelLabel="Cancelar"
+    [saveLabel]="saving() ? 'Asignando…' : 'Asignar material'"
+    [saveDisabled]="!canSave"
+    [cancelDisabled]="saving()"
+    (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 </div>

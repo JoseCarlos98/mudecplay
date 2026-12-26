@@ -22,6 +22,9 @@ import {
 
 import {
   finalize,
+  EMPTY,
+  switchMap,
+  take,
 } from 'rxjs';
 
 import {
@@ -306,6 +309,8 @@ const HEADER_CONFIG:
     items: [
       'El importe pendiente refleja el saldo aún por cobrar, no el total original de la factura.',
       'Los cobros bancarios se aplican desde Cuentas por cobrar en Tesorería.',
+      'Al editar solo se puede cambiar el proyecto y la fecha estimada de cobro.',
+      'No se pueden eliminar cuentas con historial financiero.',
     ],
     kind: 'info',
   },
@@ -418,6 +423,16 @@ export class AccountsReceivable
 
   readonly loadingTable =
     signal(false);
+
+  readonly uploadingXml = signal(false);
+  readonly xmlReviewOpen = signal(false);
+  readonly deleteOpen = signal(false);
+  readonly removing = signal(false);
+
+  get busy(): boolean {
+    return this.loadingTable() || this.uploadingXml() ||
+      this.xmlReviewOpen() || this.deleteOpen() || this.removing();
+  }
 
   sorts:
     entity.AccountReceivableSortItem[] = [];
@@ -543,6 +558,11 @@ export class AccountsReceivable
 
 
   searchWithFilters(): void {
+    if (this.busy) return;
+    if (this.formFilters.invalid) {
+      this.formFilters.markAllAsTouched();
+      return;
+    }
 
     const value =
       this.formFilters
@@ -604,6 +624,8 @@ export class AccountsReceivable
       DataTableSortEvent,
   ): void {
 
+    if (this.busy) return;
+
     this.sorts = [
       ...event.sorts,
     ];
@@ -634,6 +656,7 @@ export class AccountsReceivable
         entity.AccountReceivableRow
       >,
   ): void {
+    if (this.busy) return;
 
     switch (event.type) {
 
@@ -661,60 +684,36 @@ export class AccountsReceivable
   // DELETE
   // =======================================================
 
-  onDelete(
-    account:
-      entity.AccountReceivableRow,
-  ): void {
+  onDelete(account: entity.AccountReceivableRow): void {
+    if (this.busy) return;
+    const invoice = account.invoice_display ||
+      (account.series ? `${account.series}-${account.folio}` : account.folio);
 
-    const invoice =
-      account.series
-        ? `${account.series}-${account.folio}`
-        : account.folio;
+    this.deleteOpen.set(true);
+    this.dialogService.confirm({
+      size: 'small',
+      title: 'Eliminar cuenta por cobrar',
+      message: `Factura: ${invoice || 'Sin folio'}\nCliente: ${account.receiver_name || 'Sin dato'}\n\nEl registro dejará de aparecer en cuentas por cobrar. Solo se puede eliminar si no tiene historial financiero. ¿Deseas continuar?`,
+      confirmText: 'Eliminar cuenta',
+      cancelText: 'Volver',
+      variant: 'danger',
+    }).pipe(
+      take(1),
+      switchMap((confirmed) => {
+        if (!confirmed) return EMPTY;
 
-    this.dialogService
-      .confirm({
-        size:
-          'mini',
-
-        message:
-          `¿Quieres eliminar la cuenta por cobrar:\n"${invoice}"?`,
-
-        confirmText:
-          'Eliminar',
-
-        cancelText:
-          'Cancelar',
-      })
-      .subscribe(
-        (
-          confirmed,
-        ) => {
-
-          if (!confirmed) {
-            return;
-          }
-
-          this.accountsReceivableService
-            .remove(
-              account.id,
-            )
-            .subscribe({
-
-              next: () =>
-                this.loadAccountsReceivable(),
-
-              error: (
-                error,
-              ) =>
-                console.error(
-                  'Error al eliminar cuenta por cobrar:',
-                  error,
-                ),
-            });
-        },
-      );
+        this.removing.set(true);
+        return this.accountsReceivableService.remove(account.id)
+          .pipe(finalize(() => this.removing.set(false)));
+      }),
+      finalize(() => this.deleteOpen.set(false)),
+    ).subscribe({
+      next: (response) => {
+        if (response.success) this.loadAccountsReceivable();
+      },
+      error: (error) => console.error('Error al eliminar cuenta por cobrar:', error),
+    });
   }
-
 
   // =======================================================
   // LISTADO
@@ -827,6 +826,8 @@ export class AccountsReceivable
       PageEvent,
   ): void {
 
+    if (this.busy) return;
+
     this.filters.page =
       event.pageIndex + 1;
 
@@ -847,6 +848,8 @@ export class AccountsReceivable
     action:
       string,
   ): void {
+
+    if (this.busy) return;
 
     switch (action) {
 
@@ -934,12 +937,16 @@ export class AccountsReceivable
       hasCompany ||
       hasClientQuery ||
       hasStatus ||
-      hasSorts
+      hasSorts ||
+      this.formFilters.invalid ||
+      Boolean(this.filters.startDate || this.filters.endDate || this.filters.folio ||
+        this.filters.companyCode || this.filters.clientQuery || this.filters.status)
     );
   }
 
 
   clearAllAndSearch(): void {
+    if (this.busy) return;
 
     this.formFilters.reset(
       {
@@ -1067,41 +1074,20 @@ export class AccountsReceivable
   ): void {
 
     if (!state) {
-
-      const value =
-        this.formFilters
-          .getRawValue();
-
+      // Paginación/orden guardan los filtros aplicados, nunca una captura aún
+      // no buscada. Se conserva la clave y el contrato existente de storage.
       state = {
-        dateRange:
-          value.dateRange ??
-          null,
-
-        folio:
-          value.folio ??
-          '',
-
-        companyCode:
-          value.companyCode ??
-          null,
-
-        clientQuery:
-          value.clientQuery ??
-          '',
-
-        status:
-          value.status ??
-          null,
-
-        sorts: [
-          ...this.sorts,
-        ],
-
-        page:
-          this.filters.page,
-
-        limit:
-          this.filters.limit,
+        dateRange: this.filters.startDate || this.filters.endDate ? {
+          startDate: this.filters.startDate ?? null,
+          endDate: this.filters.endDate ?? null,
+        } : null,
+        folio: this.filters.folio ?? '',
+        companyCode: this.filters.companyCode ?? null,
+        clientQuery: this.filters.clientQuery ?? '',
+        status: this.filters.status ?? null,
+        sorts: [...this.sorts],
+        page: this.filters.page,
+        limit: this.filters.limit,
       };
     }
 
@@ -1116,181 +1102,44 @@ export class AccountsReceivable
   // XML
   // =======================================================
 
-  onXmlSelected(
-    event:
-      Event,
-  ): void {
-
-    const input =
-      event.target as
-      HTMLInputElement;
-
-    if (
-      !input.files ||
-      input.files.length === 0
-    ) {
+  onXmlSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    if (this.busy) {
+      input.value = '';
       return;
     }
+    if (!input.files?.length) return;
 
-    const files =
-      Array.from(
-        input.files,
-      );
-
-    this.accountsReceivableService
-      .uploadXml(
-        files,
-      )
-      .pipe(
-        finalize(
-          () =>
-            input.value = '',
-        ),
-      )
+    const files = Array.from(input.files);
+    this.uploadingXml.set(true);
+    this.accountsReceivableService.uploadXml(files)
+      .pipe(finalize(() => {
+        input.value = '';
+        this.uploadingXml.set(false);
+      }))
       .subscribe({
+        next: (response) => {
+          const drafts = response.drafts ?? [];
+          const duplicates = response.duplicates ?? [];
+          const errors = response.errors ?? [];
 
-        next: (
-          response,
-        ) => {
-
-          const drafts =
-            response.drafts ??
-            [];
-
-          const duplicates =
-            response.duplicates ??
-            [];
-
-          const errors =
-            response.errors ??
-            [];
-
-          if (
-            errors.length > 0 &&
-            drafts.length === 0 &&
-            duplicates.length === 0
-          ) {
-
-            const message =
-              errors
-                .map(
-                  (
-                    error,
-                  ) =>
-                    `• ${error.sourceFileName}: ${error.reason}`,
-                )
-                .join(
-                  '\n',
-                );
-
-            this.dialogService
-              .confirm({
-                title:
-                  'Errores al leer XML',
-
-                message:
-                  message ||
-                  'Ocurrió un error al procesar los XML.',
-
-                confirmText:
-                  'OK',
-
-                cancelText:
-                  '',
-              })
-              .subscribe();
-
-            return;
-          }
-
-          if (
-            !drafts.length &&
-            !duplicates.length
-          ) {
-
-            this.dialogService
-              .confirm({
-                title:
-                  'Sin resultados',
-
-                message:
-                  'No se encontraron XML válidos en la carga.',
-
-                confirmText:
-                  'OK',
-
-                cancelText:
-                  '',
-              })
-              .subscribe();
-
-            return;
-          }
-
-          this.dialogService
-            .open(
-              ModalReceivableXml,
-              {
-                drafts,
-                duplicates,
-              },
-              'large',
-            )
-            .afterClosed()
-            .subscribe(
-              (
-                result,
-              ) => {
-
-                if (!result) {
-                  return;
-                }
-
-                if (
-                  result.action ===
-                  'import' &&
-                  result.drafts
-                    ?.length
-                ) {
-
-                  this.accountsReceivableService
-                    .setXmlQueueToImport(
-                      result.drafts,
-                    );
-
-                  this.router.navigateByUrl(
-                    '/cuentas-por-cobrar/nuevo',
-                  );
-                }
-              },
-            );
+          this.xmlReviewOpen.set(true);
+          this.dialogService.open(
+            ModalReceivableXml,
+            { drafts, duplicates, errors },
+            'large',
+          ).afterClosed().pipe(
+            take(1),
+            finalize(() => this.xmlReviewOpen.set(false)),
+          ).subscribe((result) => {
+            if (result?.action === 'import' && result.drafts?.length) {
+              this.accountsReceivableService.setXmlQueueToImport(result.drafts);
+              this.router.navigateByUrl('/cuentas-por-cobrar/nuevo');
+            }
+          });
         },
-
-        error: (
-          error,
-        ) => {
-
-          console.error(
-            'Error al subir XMLs',
-            error,
-          );
-
-          this.dialogService
-            .confirm({
-              title:
-                'Error',
-
-              message:
-                'Ocurrió un error al subir los XML.',
-
-              confirmText:
-                'OK',
-
-              cancelText:
-                '',
-            })
-            .subscribe();
-        },
+        // Las fallas HTTP ya se muestran en el toast global.
+        error: (error) => console.error('Error al subir XMLs', error),
       });
   }
 
