@@ -1,4 +1,4 @@
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Location } from '@angular/common';
 import { payrollDestinationUrl } from '../../utils/payroll-incident-route';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -6,19 +6,19 @@ import { InputField } from '../../../../../shared/ui/input-field/input-field';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { finalize, of, Subscription, switchMap, take } from 'rxjs';
+import { finalize, map, Observable, Subscription, switchMap, take } from 'rxjs';
 
 import { ModuleHeader } from '../../../../../shared/ui/module-header/module-header';
 import {
   ModuleHeaderAction,
   ModuleHeaderConfig,
 } from '../../../../../shared/ui/module-header/interfaces/module-header-interface';
-import { BtnsSection } from '../../../../../shared/ui/btns-section/btns-section';
 import { DataTable } from '../../../../../shared/ui/data-table/data-table';
+import { ActionPopover } from '../../../../../shared/ui/data-table/components/action-popover/action-popover';
 import { LoadingOverlay } from '../../../../../shared/ui/loading-overlay/loading-overlay';
 import {
   ColumnsConfig,
@@ -58,8 +58,15 @@ interface PreviewEmployeeRow extends PayrollPreviewEmployee {
   net_value: number;
 }
 
+interface PayrollDetailLoadResult {
+  period: PayrollPeriodDto | null;
+  preview: PayrollRunPreview | null;
+  expectedRunId?: string;
+}
+
 const HEADER_CONFIG: ModuleHeaderConfig = {
-  modal: true,
+  showBack: true,
+  backLabel: 'Volver a períodos de nómina',
   help: {
     title: 'Cómo revisar la nómina',
     message: 'El detalle corresponde a la versión del cálculo que estás consultando.',
@@ -74,16 +81,21 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
 };
 
 @Component({
-  selector: 'app-modal-payroll-preview',
+  selector: 'app-payroll-detail',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, InputField, MatIconModule, MatButtonModule, MatTooltipModule, ModuleHeader, BtnsSection, DataTable, LoadingOverlay],
+  imports: [CommonModule, ReactiveFormsModule, InputField, MatIconModule, MatButtonModule, MatTooltipModule, ModuleHeader, DataTable, ActionPopover, LoadingOverlay],
   templateUrl: './modal-payroll-preview.html',
   styleUrl: './modal-payroll-preview.scss',
 })
-export class ModalPayrollPreview implements OnInit {
-  readonly data = inject<{ period: PayrollPeriodDto; runId?: string }>(MAT_DIALOG_DATA);
+export class PayrollDetail implements OnInit {
   private readonly service = inject(PayrollService);
-  private readonly dialogRef = inject(MatDialogRef<ModalPayrollPreview>);
+  private readonly route = inject(ActivatedRoute);
+  private readonly snackBar = inject(MatSnackBar);
+  private periodRecord: PayrollPeriodDto | null = null;
+  private currentPeriodId = '';
+  private detailRequest?: Subscription;
+  private loanRequest?: Subscription;
+  private reportRequest?: Subscription;
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly dialogs = inject(DialogService);
@@ -92,7 +104,9 @@ export class ModalPayrollPreview implements OnInit {
   private readonly location = inject(Location);
 
   @ViewChild('previewBody', { read: ElementRef })
-  private previewBody?: ElementRef<HTMLDivElement>;
+  private previewBody?: ElementRef<HTMLElement>;
+  @ViewChild('employeeList', { read: ElementRef })
+  private employeeList?: ElementRef<HTMLElement>;
   @ViewChild('historyButton', { read: ElementRef })
   private historyButton?: ElementRef<HTMLButtonElement>;
 
@@ -102,11 +116,12 @@ export class ModalPayrollPreview implements OnInit {
   readonly headerConfig = HEADER_CONFIG;
   readonly permissions: TableActionPermissions = { showEdit: false, showDelete: false };
   readonly actions: DataTableExtraAction<PreviewEmployeeRow>[] = [
-    { type: 'concepts', icon: 'receipt_long', tooltip: 'Ver conceptos y advertencias' },
+    { type: 'concepts', icon: 'receipt_long', tooltip: 'Ver conceptos y advertencias',
+      disabled: () => this.employeeSelectionBlocked },
   ];
   readonly columnsConfig: ColumnsConfig[] = [
     { key: 'employee_name', label: 'Empleado' },
-    { key: 'paid_days_value', label: 'Días pagados' },
+    { key: 'paid_days_value', label: 'Días', align: 'center' },
     { key: 'earnings_value', label: 'Ingresos', type: 'money', align: 'right' },
     { key: 'deductions_value', label: 'Descuentos', type: 'money', align: 'right' },
     { key: 'net_value', label: 'Neto', type: 'money', align: 'right' },
@@ -117,6 +132,16 @@ export class ModalPayrollPreview implements OnInit {
   preview: PayrollRunPreview | null = null;
   selected: PreviewEmployeeRow | null = null;
   employees: PreviewEmployeeRow[] = [];
+  readonly employeeSearch = new FormControl('', { nonNullable: true });
+  visibleEmployees: PreviewEmployeeRow[] = [];
+  private employeeSearchSource?: PreviewEmployeeRow[];
+  private appliedEmployeeSearch = '';
+  readonly correctionImpact = [
+    'Las horas extra y domingos trabajados actualizan el gasto y costo del proyecto.',
+    'Las compensaciones actualizan su registro de origen sin afectar proyectos.',
+    'Los préstamos actualizan el abono y su saldo.',
+    'Los demás conceptos habilitados solo modifican la nómina.',
+  ];
   noRuns = false;
   loadFailed = false;
   correctionOpen = false;
@@ -138,7 +163,7 @@ export class ModalPayrollPreview implements OnInit {
     const run = this.preview?.run;
     if (!run || run.status==='voided' || this.loading || this.reportBusy || this.loadFailed || (employeeId !== undefined && run.status!=='closed')) return;
     this.reportBusy=true; this.reportError=null;
-    this.service.downloadPayrollReport(String(run.id),format,employeeId).pipe(takeUntilDestroyed(this.destroyRef),finalize(()=>this.reportBusy=false)).subscribe({
+    this.reportRequest = this.service.downloadPayrollReport(String(run.id),format,employeeId).pipe(takeUntilDestroyed(this.destroyRef),finalize(()=>this.reportBusy=false)).subscribe({
       next: blob=>{
         if (!blob.size || !blob.type.toLowerCase().includes(format==='pdf'?'pdf':'csv')) {this.reportError='No se recibió un archivo válido.';return;}
         const url=URL.createObjectURL(blob);
@@ -148,37 +173,107 @@ export class ModalPayrollPreview implements OnInit {
     });
   }
 
-  get period(): PayrollPeriodDto { return this.preview?.period ?? this.data.period; }
+  get period(): PayrollPeriodDto | null { return this.preview?.period ?? this.periodRecord; }
   get isProvisional(): boolean { return this.preview?.run.status === 'draft'; }
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => this.loanControlChanges.unsubscribe());
+    this.employeeSearch.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.applyEmployeeSearch()) {
+          // Reiniciar únicamente el desplazamiento del listado al cambiar la búsqueda.
+          const scroll = this.employeeList?.nativeElement.querySelector<HTMLElement>('.overflow-x-auto, .table-scroll');
+          if (scroll) scroll.scrollTop = 0;
+        }
+      });
+    // paramMap también cubre una navegación entre IDs que reutilice esta ruta.
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.openPeriod(params.get('id'), params.get('runId'));
+    });
+  }
+
+  private openPeriod(periodId: string | null, runId: string | null): void {
+    this.detailRequest?.unsubscribe();
+    this.loanRequest?.unsubscribe();
+    this.reportRequest?.unsubscribe();
+    this.loading = false;
+    this.preview = null;
+    this.periodRecord = null;
+    this.selected = null;
+    this.employees = [];
+    this.employeeSearch.setValue('', { emitEvent: false });
+    this.visibleEmployees = [];
+    this.noRuns = false;
+    this.loadFailed = false;
+    this.reportError = null;
+    this.resetLoanPanel();
+    this.currentPeriodId = periodId ?? '';
+    this.currentRunId = runId ?? undefined;
+
+    const validId = (id: string) => /^[1-9]\d{0,19}$/.test(id);
+    if (!validId(this.currentPeriodId) || (runId !== null && !validId(runId))) {
+      this.rejectDetail('El folio de nómina o del cálculo no es válido.');
+      return;
+    }
     this.load();
   }
 
+  private rejectDetail(message: string): void {
+    this.loadFailed = true;
+    this.noRuns = false;
+    this.preview = null;
+    this.periodRecord = null;
+    this.employees = [];
+    this.visibleEmployees = [];
+    this.selected = null;
+    this.resetLoanPanel();
+    this.snackBar.open(message, 'Cerrar', { duration: 4500, panelClass: ['snackbar-error'] });
+  }
+
   private load(employeeId?: number, requestedRunId?: string, returnScrollTop?: number): void {
-    if (this.loading) return;
+    if (this.loading || !this.currentPeriodId) return;
     this.loading = true;
     this.loadFailed = false;
-    const runId = requestedRunId ?? this.currentRunId ?? this.data.runId;
-    const source$ = runId
-      ? this.service.getRunPreview(runId)
-      : this.service.getPeriodRuns(String(this.period.id)).pipe(
+    const periodId = this.currentPeriodId;
+    const runId = requestedRunId ?? this.currentRunId;
+
+    // No asumimos que el ID del período sea el ID del cálculo.
+    // La respuesta del preview contiene el período; solo si no hay cálculos
+    // consultamos los datos del período con el filtro de folio existente.
+    const readRun = (id: string): Observable<PayrollDetailLoadResult> => this.service.getRunPreview(id).pipe(
+      map(preview => ({ period: preview.period, preview, expectedRunId: id })),
+    );
+    const source$: Observable<PayrollDetailLoadResult> = runId
+      ? readRun(runId)
+      : this.service.getPeriodRuns(periodId).pipe(
           switchMap(runs => {
             const latest = runs.find(item => item.status !== 'voided');
             return latest
-              ? this.service.getRunPreview(String(latest.id))
-              : of(null);
+              ? readRun(String(latest.id))
+              : this.service.getPeriods({ page: 1, limit: 5, period_id: periodId }).pipe(
+                  map(response => ({
+                    period: response.data.find(item => String(item.id) === periodId) ?? null,
+                    preview: null,
+                    expectedRunId: undefined,
+                  })),
+                );
           }),
         );
 
-    source$
+    this.detailRequest = source$
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loading = false; }))
       .subscribe({
-        next: preview => {
+        next: ({ period, preview, expectedRunId }) => {
+          // Una URL con un run de otro período nunca debe mostrar ni editar esa nómina.
+          if (!period || String(period.id) !== periodId ||
+              (expectedRunId !== undefined && String(preview?.run.id) !== expectedRunId)) {
+            this.rejectDetail('El período o el cálculo indicado no corresponde a esta nómina.');
+            return;
+          }
+          this.periodRecord = period;
           this.noRuns = preview === null;
           this.preview = preview;
-          this.currentRunId = preview?.run.id ?? runId;
+          this.currentRunId = preview ? String(preview.run.id) : undefined;
           this.employees = (preview?.employees ?? []).map(employee => ({
             ...employee,
             warningViews: this.warningViews(employee),
@@ -188,6 +283,7 @@ export class ModalPayrollPreview implements OnInit {
             deductions_value: Number(employee.deductions ?? 0),
             net_value: Number(employee.net ?? 0),
           }));
+          this.applyEmployeeSearch();
           this.selected = this.employees.find(employee => employee.id === employeeId) ?? null;
           if (returnScrollTop !== undefined && this.selected) {
             this.restoreEmployeeContext(this.selected.id, returnScrollTop);
@@ -204,36 +300,79 @@ export class ModalPayrollPreview implements OnInit {
           this.loadFailed = true;
           this.noRuns = false;
           this.preview = null;
+          this.periodRecord = null;
           this.employees = [];
+          this.visibleEmployees = [];
           this.selected = null;
           this.resetLoanPanel();
           console.error('No fue posible consultar el detalle de nómina:', error);
-          // El interceptor existente muestra el error del backend.
+          // El interceptor existente muestra el error HTTP.
         },
       });
   }
 
-  onEmployeeAction(event: DataTableActionEvent<PreviewEmployeeRow>): void {
-    if (this.loading || this.loanLoading || this.loanSaving || this.correctionOpen || this.historyOpen || event.type !== 'concepts') return;
-    if (this.selected?.id !== event.row.id) this.resetLoanPanel();
-    this.selected = event.row;
+  // Filtrar la vista, no la nómina: conserva importes, selección y reservas.
+  private applyEmployeeSearch(): boolean {
+    const normalize = (value: unknown): string => String(value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLowerCase();
+    const terms = normalize(this.employeeSearch.value).split(/\s+/).filter(Boolean);
+    const query = terms.join(' ');
+    // InputField normaliza el texto también al perder el foco; no recrear filas
+    // ni mover el scroll si la búsqueda efectiva y los datos no cambiaron.
+    if (this.employeeSearchSource === this.employees && this.appliedEmployeeSearch === query) return false;
+    this.employeeSearchSource = this.employees;
+    this.appliedEmployeeSearch = query;
+    this.visibleEmployees = terms.length
+      ? this.employees.filter(employee => {
+          const name = normalize(employee.employee_name);
+          return terms.every(term => name.includes(term));
+        })
+      : this.employees;
+    return true;
+  }
 
-    // Esperar a que Angular renderice el detalle; desplazar sólo el cuerpo del modal.
+  get selectedOutsideEmployeeSearch(): boolean {
+    return !!this.selected && !this.visibleEmployees.some(row => row.id === this.selected?.id);
+  }
+
+  get employeeSelectionBlocked(): boolean {
+    return this.loading || this.loanLoading || this.loanSaving ||
+      this.correctionOpen || this.historyOpen || this.loadFailed;
+  }
+
+  onEmployeeAction(event: DataTableActionEvent<PreviewEmployeeRow>): void {
+    if (event.type === 'concepts') this.selectEmployee(event.row);
+  }
+
+  selectEmployee(row: PreviewEmployeeRow): void {
+    if (this.employeeSelectionBlocked || !this.employees.some(employee => employee.id === row.id)) return;
+    const changed = this.selected?.id !== row.id;
+    if (changed) this.resetLoanPanel();
+    this.selected = this.employees.find(employee => employee.id === row.id) ?? null;
+
+    // En escritorio no mover el listado ni el scroll general. En un ancho
+    // estrecho, donde los paneles se apilan, mostrar el desglose debajo.
     afterNextRender(() => {
-      if (this.selected?.id !== event.row.id) return;
+      if (this.selected?.id !== row.id) return;
       const body = this.previewBody?.nativeElement;
+      const list = this.employeeList?.nativeElement;
       const section = this.employeeConcepts?.nativeElement;
-      if (!body || !section) return;
-      const top = body.scrollTop + section.getBoundingClientRect().top
-        - body.getBoundingClientRect().top - 8;
-      body.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+      if (!body || !list || !section) return;
+      if (body.getBoundingClientRect().left >= list.getBoundingClientRect().right - 1) {
+        if (changed) body.scrollTo({ top: 0, behavior: 'auto' });
+      } else {
+        section.scrollIntoView({ block: 'start', behavior: 'auto' });
+      }
     }, { injector: this.injector });
   }
 
   // Las reservas sólo se editan en borradores de períodos abiertos.
   get canManageDraftLoans(): boolean {
     return !this.loadFailed && !this.correctionOpen && !this.historyOpen &&
-      !!this.selected && this.preview?.run.status === 'draft' && this.period.status === 'open' &&
+      !!this.selected && this.preview?.run.status === 'draft' && this.period?.status === 'open' &&
       (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
   }
 
@@ -274,7 +413,7 @@ export class ModalPayrollPreview implements OnInit {
     this.loanLoadFailed = false;
     this.loans = [];
     this.clearLoanControls();
-    this.service.getActiveLoansForRun(runId, employeeId)
+    this.loanRequest = this.service.getActiveLoansForRun(runId, employeeId)
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => { this.loanLoading = false; }))
       .subscribe({
         next: loans => {
@@ -373,13 +512,10 @@ export class ModalPayrollPreview implements OnInit {
     this.setLoanControlsDisabled(true);
     this.loanError = '';
     this.loanMessage = '';
-    const previousDisableClose = this.dialogRef.disableClose;
-    this.dialogRef.disableClose = true;
     this.service.setLoanDeduction(String(runId), { employee_id: employee.id, loan_id: loanId, amount })
       .pipe(take(1), takeUntilDestroyed(this.destroyRef), finalize(() => {
         this.loanSaving = false;
         this.setLoanControlsDisabled(false);
-        this.dialogRef.disableClose = previousDisableClose;
       }))
       .subscribe({
         next: response => {
@@ -400,7 +536,7 @@ export class ModalPayrollPreview implements OnInit {
   // Los métodos de acción conservan los bloqueos de concurrencia y permisos.
   get showClosedRunActions(): boolean {
     return !this.loadFailed && this.auth.hasRole('ADMIN_GENERAL') &&
-      this.preview?.run.status === 'closed' && this.period.status === 'closed';
+      this.preview?.run.status === 'closed' && this.period?.status === 'closed';
   }
 
   get canCorrectClosedRun(): boolean {
@@ -492,7 +628,7 @@ export class ModalPayrollPreview implements OnInit {
 
   get showCorrectionHistory(): boolean {
     return !this.loadFailed && this.preview?.run.status === 'closed' &&
-      this.period.status === 'closed' &&
+      this.period?.status === 'closed' &&
       (this.auth.hasRole('NOMINA_EDITOR') || this.auth.hasRole('ADMIN_GENERAL'));
   }
 
@@ -552,7 +688,7 @@ export class ModalPayrollPreview implements OnInit {
   };
 
   get canNavigateIncidents(): boolean {
-    return this.isProvisional && this.period.status === 'open' && !this.loadFailed;
+    return this.isProvisional && this.period?.status === 'open' && !this.loadFailed;
   }
 
   incidentLabel(warning: PayrollWarningView): string | null {
@@ -616,15 +752,17 @@ export class ModalPayrollPreview implements OnInit {
     return direction;
   }
 
-  onFooterAction(action: string): void {
-    if (action === 'close' || action === 'cancel') this.close();
+  canLeaveDetail(): boolean {
+    // Reimpone en la ruta la protección que antes daba el diálogo.
+    return !this.loanSaving && !this.correctionOpen && !this.historyOpen;
   }
 
   onHeaderAction(action: ModuleHeaderAction | string): void {
-    if (action === 'close') this.close();
-  }
-
-  close(): void {
-    if (!this.correctionOpen && !this.historyOpen && !this.loanSaving) this.dialogRef.close();
+    if (action !== 'back') return;
+    if (!this.canLeaveDetail()) {
+      this.snackBar.open('Espera a que finalice la operación de nómina para volver.', 'Cerrar', { duration: 3500 });
+      return;
+    }
+    void this.router.navigate(['/mano-de-obra', 'nomina']);
   }
 }

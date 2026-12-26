@@ -1,22 +1,212 @@
-:host { display: block; min-width: 0; }
+// Página independiente: conservar tokens y estructuras compartidas de nómina,
+// sin modificar la altura de c-modal ni del DataTable de otros módulos.
+// El ancho disponible del módulo, no solo el de la ventana, decide si caben dos paneles.
+:host { display: block; width: 100%; min-width: 0; min-height: 0; container: payroll-detail / inline-size; }
 
-.c-modal.payroll-preview-modal {
+.payroll-detail-page {
   position: relative;
-  min-height: 0;
-  height: auto;
-  max-height: min(92dvh, calc(100dvh - 48px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 240px;
+  max-height: none;
+  padding-bottom: 12px;
   > app-loading-overlay { position: absolute; inset: 0; z-index: 10; }
-  > app-btns-section {
-    flex: 0 0 auto;
-    border-top: 1px solid #e5e7eb;
-    padding-top: 10px;
-    margin-top: 10px;
-  }
-  > .payroll-preview-modal__body { container: payroll-detail / inline-size; padding: 0 4px 8px 0; }
   .c-modal-help { margin: 0; }
   .c-modal-help p { margin: 3px 0 0; }
   .c-modal-table__context-item { flex-wrap: wrap; }
   .c-modal-table__context-item > mat-icon { color: var(--color-primary-strong); font-size: 19px; width: 19px; height: 19px; }
+}
+
+.payroll-detail-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  > app-module-header { min-width: 0; position: relative; z-index: 11; }
+}
+
+// Autorización visible, sin dedicar otra línea cuando hay espacio.
+.payroll-detail-authorization {
+  padding: 6px 10px;
+  align-items: center;
+  &__meta {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    min-width: 0;
+    > * { overflow-wrap: anywhere; }
+    span { color: #475569; }
+  }
+}
+
+.payroll-detail-topline {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  .payroll-detail-cut-help {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-primary-strong);
+    cursor: help;
+    &:hover { background: #e7f5fa; }
+    &:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
+    mat-icon { font-size: 18px; width: 18px; height: 18px; }
+  }
+  &:empty { display: none; }
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+    min-width: 0;
+  }
+}
+
+.payroll-detail-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+}
+
+.payroll-detail-panel {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px;
+  border: 1px solid #e1e8ed;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
+}
+
+.payroll-preview-modal__employees {
+  display: flex;
+  flex-direction: column;
+}
+.payroll-detail-employees-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 14px;
+  margin-bottom: 10px;
+  &__title { flex: 1 1 160px; min-width: 0; }
+  &__title p { margin-bottom: 0; }
+  .payroll-detail-employee-search { flex: 0 1 250px; min-width: min(210px, 100%); }
+}
+.payroll-detail-count {
+  display: inline-block; padding: 2px 7px; margin-inline-start: 5px; border-radius: 6px;
+  color: #0e7490; background: #e8f5fa; font-size: .78rem; font-weight: 700;
+}
+.payroll-detail-worker {
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: auto;
+  scrollbar-gutter: stable;
+}
+.payroll-detail-worker:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: -2px; }
+.payroll-detail-empty {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px;
+  text-align: center;
+  color: #64748b;
+  mat-icon { width: 44px; height: 44px; font-size: 44px; color: #7daebd; }
+  h3 { color: #172033; font-size: 1rem; margin: 0; font-weight: 700; }
+  p { margin: 0; font-size: .85rem; }
+}
+.payroll-employee-name {
+  display: block; width: 100%; min-width: 0; text-align: left; color: inherit;
+  background: transparent; border: 0; padding: 3px 0; cursor: pointer;
+  font: inherit; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
+  &:hover:not(:disabled), &--selected { color: var(--color-primary-strong); }
+  &--selected { font-weight: 700; }
+  &:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; border-radius: 3px; }
+  &:disabled { cursor: default; }
+}
+
+// El único scroll del listado es el que ya proporciona DataTable.
+// Anular localmente las reglas específicas de modales de detalle.
+:host ::ng-deep .payroll-preview-modal__table {
+  > app-data-table { height: 100%; min-height: 0; }
+  .table-container {
+    display: flex !important;
+    flex-direction: column;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    .overflow-x-auto, .table-scroll {
+      flex: 1 1 auto; min-height: 0; max-height: none !important;
+      overflow: auto; overscroll-behavior: auto;
+    }
+    table { width: 100% !important; min-width: 590px !important; }
+    th, td { padding: 8px; font-size: .82rem; }
+    td.mat-column-employee_name { min-width: 144px; max-width: 240px; white-space: normal; }
+    td:not(.mat-column-employee_name) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .c-actions-header, .c-actions-cells { min-width: 82px; padding-inline: 6px !important; }
+    .table-header-content { gap: 4px; }
+    tr.table-data-row:has(.payroll-employee-name--selected) > td { background: #e7f5fa !important; }
+    tr.table-data-row:has(.payroll-employee-name--selected) > td:first-child {
+      box-shadow: inset 3px 0 var(--color-primary-strong);
+    }
+  }
+}
+
+// Mismo alto útil de referencia de c-table-page--min-height: pantalla de 1080px,
+// header de 50px, padding vertical de 30px y margen de 1px. No tocar estilos globales.
+@media screen and (min-width: 876px) {
+  .payroll-detail-page--has-preview {
+    min-height: max(calc(1080px - 50px - 30px - 1px), calc(100dvh - 50px - 30px - 1px));
+  }
+}
+@container payroll-detail (width > 1000px) {
+  .payroll-detail-page--has-preview {
+    display: grid;
+    height: max(calc(1080px - 50px - 30px - 1px), calc(100dvh - 50px - 30px - 1px));
+    grid-template-rows: max-content minmax(360px, 1fr);
+  }
+  // El encabezado mide por su contenido. Los paneles ocupan el resto del alto,
+  // sin límite superior de 760px ni desbordar las tablas con muchas filas.
+  .payroll-detail-workspace { grid-template-rows: minmax(0, 1fr); }
+}
+
+@container payroll-detail (max-width: 1000px) {
+  .payroll-detail-workspace { grid-template-columns: minmax(0, 1fr); }
+  .payroll-preview-modal__employees { height: clamp(240px, 45dvh, 420px); }
+  .payroll-detail-worker { height: auto; min-height: 190px; overflow: visible; scrollbar-gutter: auto; }
+  .payroll-detail-empty { min-height: 160px; }
+  .payroll-detail-topline__actions { margin-inline-start: 0; justify-content: flex-start; }
+  @media screen and (min-width: 876px) {
+    .payroll-preview-modal__employees { height: max(360px, 45dvh); }
+  }
 }
 
 .payroll-preview-modal {
@@ -24,9 +214,8 @@
   &__employees, &__concepts, &__worker-column { min-width: 0; }
   &__employees h3, &__concepts h3 { margin: 0 0 5px; font-size: .98rem; font-weight: 700; color: #172033; }
   &__employees p, &__concepts p { margin: 0 0 8px; color: #64748b; font-size: .82rem; line-height: 1.45; overflow-wrap: anywhere; }
-  // El scroll de filas/columnas vive en DataTable (variante table-detail).
-  &__table { min-width: 0; }
-  &__concepts { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; background: #fff; }
+  &__table { flex: 1 1 auto; min-width: 0; min-height: 0; }
+  &__concepts { min-width: 0; scroll-margin-top: 12px; }
   &__worker-header {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
     border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;
@@ -34,13 +223,28 @@
     h3 { font-size: 1.08rem; overflow-wrap: anywhere; }
     p { margin: 0; }
   }
+  &__worker-header .payroll-detail-selection-note {
+    margin-bottom: 4px;
+    font-size: .75rem;
+    color: #64748b;
+  }
   &__worker-net {
     min-width: 0; padding: 7px 12px; border: 1px solid #d7efff; border-radius: 9px; background: #f0f9ff;
     display: grid; gap: 3px;
     span { color: #475569; font-size: .75rem; }
     strong { font-size: 1.1rem; color: #0e7490; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   }
-  &__worker-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  &__closed-actions {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+    gap: 8px; margin: 0 0 10px;
+    > button { max-width: 100%; white-space: normal; }
+  }
+  &__correction-help {
+    display: flex; align-items: flex-start; gap: 5px; margin: 0 0 10px;
+    p { flex: 0 1 auto; margin: 0; }
+    app-action-popover { flex: 0 0 auto; }
+  }
+  &__worker-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
   &__worker-column > h3 { margin-bottom: 8px; }
   &__concept-scroll { min-width: 0; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 9px; }
   &__concept-scroll table { border-collapse: collapse; width: 100%; min-width: 420px; }
@@ -87,12 +291,11 @@
   &__removed { display: block; color: #64748b; font-size: .72rem; font-weight: 600; }
 }
 
-@container payroll-detail (max-width: 840px) {
-  .payroll-preview-modal__worker-grid { grid-template-columns: minmax(0, 1fr); }
-}
 @container payroll-detail (max-width: 440px) {
+  .payroll-detail-employees-header .payroll-detail-employee-search { flex-basis: 100%; min-width: 0; }
+  .payroll-preview-modal__closed-actions { justify-content: flex-start; }
   .payroll-preview-modal__loan-balances { grid-template-columns: minmax(0, 1fr); }
-  .payroll-preview-modal__concepts, .payroll-preview-modal__loan-panel { padding: 9px; }
+  .payroll-preview-modal__loan-panel { padding: 9px; }
   .payroll-preview-modal__toolbar { justify-content: flex-start; }
 }
 
@@ -101,16 +304,4 @@
   .payroll-preview-modal__concept-type,
   .payroll-preview-modal__concept-actions { white-space: nowrap; overflow-wrap: normal; }
   .payroll-preview-modal__concept-actions { text-align: center; }
-}
-
-
-// Solo para la tabla de empleados: al llegar a sus límites, la rueda puede
-// seguir desplazando el cuerpo del modal hacia el resumen o los conceptos.
-// La variante compartida conserva la altura acotada y el encabezado sticky.
-:host ::ng-deep .payroll-preview-modal__table {
-  .table-container,
-  .table-container .overflow-x-auto,
-  .table-container .table-scroll {
-    overscroll-behavior-y: auto;
-  }
 }

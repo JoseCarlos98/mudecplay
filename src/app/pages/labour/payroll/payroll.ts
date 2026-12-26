@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -41,7 +42,6 @@ import {
 import { PayrollService } from './services/payroll.service';
 import { ModalPayrollPeriodForm } from './components/modal-payroll-period-form/modal-payroll-period-form';
 import { ModalPayrollCalculate } from './components/modal-payroll-calculate/modal-payroll-calculate';
-import { ModalPayrollPreview } from './components/modal-payroll-preview/modal-payroll-preview';
 import { ModalPayrollLoanDeduction } from './components/modal-payroll-loan-deduction/modal-payroll-loan-deduction';
 import { ModalPayrollApprove } from './components/modal-payroll-approve/modal-payroll-approve';
 import { ModalPayrollAuthorizers } from './components/modal-payroll-authorizers/modal-payroll-authorizers';
@@ -80,6 +80,7 @@ export class Payroll implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dialogs = inject(DialogService);
   private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private subscription?: Subscription;
 
   readonly headerConfig: ModuleHeaderConfig = {
@@ -368,7 +369,6 @@ export class Payroll implements OnInit {
         .pipe(take(1), takeUntilDestroyed(this.destroyRef))
         .subscribe((result: { run_id: string } | false | undefined) => {
           if (result && typeof result === 'object' && result.run_id) {
-            this.loadPeriods();
             this.openPreview(period, String(result.run_id));
           }
         });
@@ -380,7 +380,6 @@ export class Payroll implements OnInit {
         .pipe(take(1), takeUntilDestroyed(this.destroyRef))
         .subscribe((result: { run_id: string } | false | undefined) => {
           if (result && typeof result === 'object' && result.run_id) {
-            this.loadPeriods();
             this.openPreview(period, String(result.run_id));
           }
         });
@@ -393,14 +392,24 @@ export class Payroll implements OnInit {
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((result: { run_id: string } | false | undefined) => {
         if (result && typeof result === 'object' && 'run_id' in result && result.run_id) {
-          this.loadPeriods();
           this.openPreview(period, String(result.run_id));
         }
       });
   }
 
   private openPreview(period: PayrollPeriodDto, runId?: string): void {
-    this.dialogs.open(ModalPayrollPreview, { period, runId }, 'large', { width: '94vw', maxWidth: '1200px' });
+    // Guardar únicamente los filtros ya aplicados, incluyendo página, tamaño y orden.
+    this.saveFilters();
+    const commands = ['/mano-de-obra', 'nomina', 'detalle', String(period.id)];
+    if (runId) commands.push('calculo', String(runId));
+    // Tras una escritura, el listado se vuelve a consultar al regresar (ngOnInit).
+    // Si la navegación no se completa, actualizamos el listado todavía visible.
+    void this.router.navigate(commands).then(navigated => {
+      if (!navigated && runId) this.loadPeriods();
+    }).catch(error => {
+      console.error('No fue posible abrir el detalle de nómina:', error);
+      if (runId) this.loadPeriods();
+    });
   }
 
   private saveFilters(): void {
