@@ -1,77 +1,113 @@
-<div class="c-modal c-modal--xml">
-  <app-module-header [title]="'Resumen de XML cargados'" [config]="headerConfig" (action)="closeModal()">
+<div class="c-modal c-modal--record-action receivable-xml-modal">
+  <app-module-header
+    title="Resumen de XML cargados"
+    [config]="headerConfig"
+    (action)="closeModal()">
   </app-module-header>
 
-  <div class="xml-body">
-    <!-- Nuevas cuentas por cobrar -->
-    <section class="xml-section">
-      <h3 class="xml-section__title">Nuevas facturas para registrar</h3>
-      <p class="xml-section__subtitle">
-        Estos XML se pondrán en cola para registrar una cuenta por cobrar por cada factura.
-        Después podrás asignar el <strong>proyecto</strong> y la
-        <strong>fecha estimada de cobro</strong>.
-        El estado y los importes cobrados se calcularán automáticamente
-        a partir del historial financiero de Tesorería.
-      </p>
-
-      @if (tableDrafts.length === 0) {
-      <p class="xml-empty">
-        No hay nuevas facturas para registrar en esta carga.
-      </p>
-      } @else {
-      <div class="c-module-table">
-        <app-data-table [data]="paginatedDrafts" [columnsConfig]="columnsConfig" [displayedColumns]="displayedColumns">
-        </app-data-table>
-
-        <mat-paginator [length]="tableDrafts.length" [pageSize]="pageSize" [pageIndex]="pageIndex"
-          [pageSizeOptions]="pageSizeOptions" (page)="onPageChange($event)" showFirstLastButtons>
-        </mat-paginator>
-      </div>
-      }
-    </section>
-
-    <!-- Duplicados -->
-    @if (duplicates.length > 0) {
-    <section class="xml-section xml-section--duplicates">
-      <div class="xml-dup-header">
-        <mat-icon>warning</mat-icon>
-        <div>
-          <h3>XML duplicados (ya registrados)</h3>
-          <p>
-            Estas facturas ya están registradas en cuentas por cobrar.
-            Puedes abrir el módulo para revisarlas.
-          </p>
+  <div class="c-modal-record-action__body">
+    <section class="c-summary-grid receivable-xml-summary" aria-label="Resultado de la revisión de archivos">
+      <div class="c-summary-card c-summary-card--success">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">check_circle</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Nuevas facturas</span>
+          <strong class="c-summary-card__value">{{ drafts.length }}</strong>
         </div>
       </div>
-
-      <div class="xml-dup-list">
-        @for (dup of duplicates; track dup.uuid) {
-        <div class="xml-dup-item">
-          <div class="xml-dup-item__text">
-            <div class="xml-dup-item__file">
-              {{ dup.sourceFileName }}
-            </div>
-            <div class="xml-dup-item__meta">
-              UUID: {{ dup.uuid }} · Registro #{{ dup.existingAccountReceivableId }}
-            </div>
-          </div>
-
-          <button type="button" class="btn btn-primary-outline"
-            (click)="onOpenDuplicate(dup.existingAccountReceivableId)">
-            Ver registro
-          </button>
+      <div class="c-summary-card c-summary-card--warning">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">content_copy</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Duplicados</span>
+          <strong class="c-summary-card__value">{{ duplicates.length }}</strong>
         </div>
-        }
+      </div>
+      <div class="c-summary-card c-summary-card--danger">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">error_outline</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Archivos no procesados</span>
+          <strong class="c-summary-card__value">{{ errors.length }}</strong>
+        </div>
       </div>
     </section>
+
+    <div class="c-modal-help c-modal-help--info" role="note">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>Esta revisión todavía no registra facturas.</strong>
+        Al continuar, solo las nuevas facturas pasarán a la cola para definir el proyecto y la fecha estimada de cobro.
+      </div>
+    </div>
+
+    @if (tableDrafts.length > 0) {
+      <section class="receivable-xml-section" aria-label="Nuevas facturas para registrar">
+        <h3>Nuevas facturas para registrar</h3>
+        <div class="c-modal-table c-modal-table--wide receivable-xml-table">
+          <app-data-table
+            [data]="paginatedDrafts"
+            [columnsConfig]="columnsConfig"
+            [displayedColumns]="displayedColumns">
+          </app-data-table>
+
+          <mat-paginator
+            [length]="tableDrafts.length"
+            [pageSize]="pageSize"
+            [pageIndex]="pageIndex"
+            [pageSizeOptions]="pageSizeOptions"
+            (page)="onPageChange($event)"
+            showFirstLastButtons>
+          </mat-paginator>
+        </div>
+      </section>
+    } @else {
+      <div class="c-modal-help c-modal-help--neutral">
+        <mat-icon aria-hidden="true">description</mat-icon>
+        <div class="c-modal-help__content">No hay nuevas facturas para registrar en esta carga.</div>
+      </div>
     }
 
-    <p class="xml-footnote">
-      Se enviarán a la cola únicamente las facturas nuevas. Los duplicados no se pierden:
-      podrás volver a consultarlos desde el módulo cuando quieras.
-    </p>
+    @if (duplicates.length > 0) {
+      <section class="receivable-xml-section" aria-label="XML duplicados">
+        <div class="receivable-xml-section__header">
+          <div>
+            <h3>XML duplicados</h3>
+            <p>Ya están registrados y quedan fuera de la cola.</p>
+          </div>
+          <button type="button" mat-stroked-button class="btn-outline" (click)="onOpenDuplicate()">
+            <mat-icon aria-hidden="true">open_in_new</mat-icon>
+            Abrir listado
+          </button>
+        </div>
+        <div class="receivable-xml-records">
+          @for (dup of duplicates; track $index) {
+            <article class="receivable-xml-record receivable-xml-record--warning">
+              <strong>{{ dup.sourceFileName }}</strong>
+              <span>UUID: {{ dup.uuid }} · Registro #{{ dup.existingAccountReceivableId }}</span>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (errors.length > 0) {
+      <section class="receivable-xml-section" aria-label="Archivos no procesados">
+        <h3>Archivos no procesados</h3>
+        <div class="receivable-xml-records">
+          @for (error of errors; track $index) {
+            <article class="receivable-xml-record receivable-xml-record--danger">
+              <strong>{{ error.sourceFileName }}</strong>
+              <span>{{ error.reason }}</span>
+            </article>
+          }
+        </div>
+      </section>
+    }
   </div>
 
-  <app-btns-section type="continue" [saveDisabled]="tableDrafts.length === 0" (action)="onBtnsSectionAction($event)">
+  <app-btns-section
+    [type]="drafts.length ? 'continue' : 'close'"
+    cancelLabel="Volver"
+    continueLabel="Continuar registro"
+    [continueDisabled]="!drafts.length"
+    (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 </div>

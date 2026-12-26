@@ -24,7 +24,8 @@
   &__employees, &__concepts, &__worker-column { min-width: 0; }
   &__employees h3, &__concepts h3 { margin: 0 0 5px; font-size: .98rem; font-weight: 700; color: #172033; }
   &__employees p, &__concepts p { margin: 0 0 8px; color: #64748b; font-size: .82rem; line-height: 1.45; overflow-wrap: anywhere; }
-  &__table { min-width: 0; overflow-x: auto; }
+  // El scroll de filas/columnas vive en DataTable (variante table-detail).
+  &__table { min-width: 0; }
   &__concepts { border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; background: #fff; }
   &__worker-header {
     display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
@@ -100,4 +101,16 @@
   .payroll-preview-modal__concept-type,
   .payroll-preview-modal__concept-actions { white-space: nowrap; overflow-wrap: normal; }
   .payroll-preview-modal__concept-actions { text-align: center; }
+}
+
+
+// Solo para la tabla de empleados: al llegar a sus límites, la rueda puede
+// seguir desplazando el cuerpo del modal hacia el resumen o los conceptos.
+// La variante compartida conserva la altura acotada y el encabezado sticky.
+:host ::ng-deep .payroll-preview-modal__table {
+  .table-container,
+  .table-container .overflow-x-auto,
+  .table-container .table-scroll {
+    overscroll-behavior-y: auto;
+  }
 }

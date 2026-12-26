@@ -1,16 +1,13 @@
-<div class="c-table-page">
-
+<div class="c-table-page c-table-page--min-height receivable-page">
   <div class="card-content shadow-md">
-
     <input
       #xmlInput
       type="file"
       accept=".xml"
       multiple
       hidden
-      (change)="onXmlSelected($event)"
-    />
-
+      [disabled]="busy"
+      (change)="onXmlSelected($event)">
 
     <app-module-header
       title="Cuentas por cobrar"
@@ -18,25 +15,13 @@
       (action)="onHeaderAction($event)">
     </app-module-header>
 
-
-    <form
-      [formGroup]="formFilters">
-
-      <div
-        class="
-          c-filters
-          grid
-          grid-cols-2
-          sm:grid-cols-5
-          lg:grid-cols-6
-        ">
-
+    <form [formGroup]="formFilters" class="receivable-filter-form">
+      <div class="c-filters receivable-filters">
         <app-input-date
           formControlName="dateRange"
           label="Fecha de emisión"
           mode="range">
         </app-input-date>
-
 
         <app-input-field
           formControlName="folio"
@@ -46,13 +31,11 @@
           [isFilter]="true">
         </app-input-field>
 
-
         <app-input-select
           formControlName="companyCode"
           label="Empresa"
           [options]="companyOptions">
         </app-input-select>
-
 
         <app-input-field
           formControlName="clientQuery"
@@ -62,102 +45,53 @@
           [isFilter]="true">
         </app-input-field>
 
-
         <app-input-select
           formControlName="status"
           label="Estado de cobro"
           [options]="statusOptions">
         </app-input-select>
 
-
         <app-btns-section
           type="search"
-          [hasActiveFilters]="
-            hasActiveFilters
-          "
-          (action)="
-            onBtnsSectionAction(
-              $event
-            )
-          ">
+          [hasActiveFilters]="hasActiveFilters && !busy"
+          [searchDisabled]="busy || formFilters.invalid"
+          (action)="onBtnsSectionAction($event)">
         </app-btns-section>
-
       </div>
-
     </form>
-
   </div>
 
-
-  @if (
-    accountsReceivableTableData?.data
-  ) {
-
-    <div class="c-module-table">
-
+  @if (accountsReceivableTableData?.data) {
+    <section class="c-module-table" aria-label="Cuentas por cobrar"
+      [attr.aria-busy]="loadingTable()">
       <app-data-table
-        [data]="
-          accountsReceivableTableData.data
-        "
-        [columnsConfig]="
-          columnsConfig
-        "
-        [displayedColumns]="
-          displayedColumns
-        "
-        [sorts]="
-          sorts
-        "
+        [data]="accountsReceivableTableData.data"
+        [columnsConfig]="columnsConfig"
+        [displayedColumns]="displayedColumns"
+        [sorts]="sorts"
         [actionPermissions]="{
-          editRoles: [
-            'CUENTAS_POR_COBRAR_EDITOR'
-          ],
-          deleteRoles: [
-            'ADMIN_GENERAL'
-          ]
+          editRoles: ['CUENTAS_POR_COBRAR_EDITOR'],
+          deleteRoles: ['ADMIN_GENERAL']
         }"
-        (sortChange)="
-          onSortChange(
-            $event
-          )
-        "
-        (action)="
-          onTableAction(
-            $event
-          )
-        ">
+        (sortChange)="onSortChange($event)"
+        (action)="onTableAction($event)">
       </app-data-table>
 
-
       <mat-paginator
-        [length]="
-          accountsReceivableTableData.meta.total
-        "
-        [pageSize]="
-          filters.limit
-        "
-        [pageIndex]="
-          filters.page - 1
-        "
-        [pageSizeOptions]="
-          [5, 10, 25, 50]
-        "
-        (page)="
-          onPageChange(
-            $event
-          )
-        "
+        [length]="accountsReceivableTableData.meta.total"
+        [pageSize]="filters.limit"
+        [pageIndex]="filters.page - 1"
+        [pageSizeOptions]="[5, 10, 25, 50]"
+        [disabled]="busy"
+        (page)="onPageChange($event)"
         showFirstLastButtons>
       </mat-paginator>
-
-    </div>
+    </section>
   }
-
 </div>
 
-
 <app-loading-overlay
-  [visible]="loadingTable()"
+  [visible]="loadingTable() || uploadingXml() || removing()"
   [fullscreen]="true"
-  text="Cargando cuentas por cobrar...">
+  [text]="uploadingXml() ? 'Leyendo XML…' : removing() ? 'Eliminando cuenta por cobrar…' : 'Cargando cuentas por cobrar…'">
 </app-loading-overlay>

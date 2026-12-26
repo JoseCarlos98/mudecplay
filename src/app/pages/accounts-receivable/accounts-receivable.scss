@@ -1,0 +1,61 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.receivable-page {
+  box-sizing: border-box;
+  padding-bottom: 16px;
+}
+
+.receivable-filter-form {
+  container: receivable-filters / inline-size;
+}
+
+/* Cinco filtros del mismo ancho y una columna compacta para Buscar/Limpiar.
+   En escritorio permanecen en una sola fila sin extender las acciones. */
+.receivable-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) max-content;
+  align-items: end;
+}
+
+.receivable-filters > app-btns-section {
+  width: auto;
+  max-width: 100%;
+  grid-column: auto;
+  justify-self: start;
+}
+
+/* Adaptación al ancho real de la tarjeta, incluso con el menú lateral abierto. */
+@container receivable-filters (max-width: 1240px) {
+  .receivable-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container receivable-filters (max-width: 1040px) {
+  .receivable-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container receivable-filters (max-width: 530px) {
+  .receivable-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Evita que un nombre largo de proyecto o cliente haga crecer toda
+   la tabla horizontalmente. No se trunca ni se oculta información. */
+:host ::ng-deep .receivable-page {
+  td.mat-column-project,
+  td.mat-column-receiver_name {
+    max-width: 300px;
+    min-width: 145px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.35;
+  }
+}
