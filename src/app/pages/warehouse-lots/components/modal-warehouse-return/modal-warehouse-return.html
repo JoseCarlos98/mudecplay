@@ -1,63 +1,91 @@
-<div class="c-modal">
+<div class="c-modal c-modal--record-action warehouse-action-modal" [attr.aria-busy]="saving()">
   <app-module-header
     [title]="modalTitle"
     [config]="headerConfig"
     (action)="closeModal()">
   </app-module-header>
 
-  <div class="warehouse-return-body">
-    <div class="return-summary">
-      <div>
-        <strong>Producto:</strong> {{ productName }}
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <div class="c-modal-record-action__icon">
+            <mat-icon aria-hidden="true">undo</mat-icon>
+          </div>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Salida #{{ movement.id }} · {{ lot.expense_folio_snapshot }}</span>
+            <strong>{{ productName }}</strong>
+          </div>
+        </div>
       </div>
 
-      <div>
-        <strong>Salida:</strong> Movimiento #{{ movement.id }}
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-record-action__field c-modal-record-action__field--full">
+          <span class="c-modal-record-action__label">Proyecto de origen</span>
+          <strong>{{ projectName }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Cantidad a regresar</span>
+          <strong>{{ quantityText }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Importe de la salida (MXN)</span>
+          <strong>{{ amountText | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
+        </div>
       </div>
+    </section>
 
-      <div>
-        <strong>Proyecto:</strong> {{ projectName }}
-      </div>
-
-      <div>
-        <strong>Cantidad a regresar:</strong> {{ quantityText }}
-      </div>
-
-      <div>
-        <strong>Importe:</strong>
-        {{ amountText | currency:'$ ':'symbol':'1.2-2' }}
+    <div class="c-modal-help c-modal-help--warning">
+      <mat-icon aria-hidden="true">warning_amber</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>Se regresará la totalidad de esta salida.</strong>
+        <p>Se restituirá la existencia del lote y se revertirá el costo asociado al proyecto. La salida original quedará cancelada y el regreso se registrará en el historial.</p>
       </div>
     </div>
 
-    <div class="return-preview">
-      <div>
-        <strong>Disponible actual:</strong> {{ currentAvailableText }}
+    <section class="warehouse-impact">
+      <h3>Existencia estimada</h3>
+      <div class="warehouse-impact__grid warehouse-impact__grid--two">
+        <div class="warehouse-metric">
+          <span>Disponible actual</span>
+          <strong>{{ currentAvailableText }}</strong>
+        </div>
+        <div class="warehouse-metric warehouse-metric--highlight">
+          <span>Disponible tras el regreso</span>
+          <strong>{{ availableAfterReturnText }}</strong>
+        </div>
       </div>
+    </section>
 
-      <div>
-        <strong>Disponible después del regreso:</strong> {{ availableAfterReturnText }}
-      </div>
-    </div>
-
-    <form [formGroup]="form" class="return-form">
-      <app-input-field
-        formControlName="notes"
-        label="Motivo del regreso"
-        type="text">
-      </app-input-field>
-    </form>
+    <section class="warehouse-form-section">
+      <form
+        [formGroup]="form"
+        (ngSubmit)="saveData()"
+        id="save-modal-warehouse-return"
+        class="c-modal-record-action__form warehouse-form">
+        <app-input-field
+          class="warehouse-form__full"
+          formControlName="notes"
+          label="Motivo del regreso"
+          type="text"
+          [maxLength]="500"
+          placeholder="Explica por qué se regresa el material"
+          [showInfo]="true"
+          infoTooltip="Se guardará junto con el movimiento de regreso. Captura entre 3 y 500 caracteres."
+          errorMessage="Captura un motivo de entre 3 y 500 caracteres.">
+        </app-input-field>
+      </form>
+    </section>
   </div>
 
   <app-btns-section
-    class="modal-actions-spacer"
     type="save"
-    [saveDisabled]="form.invalid || saving()"
+    saveMode="submit"
+    form="save-modal-warehouse-return"
+    cancelLabel="Volver"
+    [saveLabel]="saving() ? 'Regresando…' : 'Confirmar regreso'"
+    [saveDisabled]="!canSave"
+    [cancelDisabled]="saving()"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    text="Regresando material...">
-  </app-loading-overlay>
 </div>

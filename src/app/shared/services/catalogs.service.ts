@@ -2,7 +2,19 @@ import { inject, Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Catalog } from '../interfaces/general-interfaces';
-import { map, Observable } from 'rxjs';
+import { map, Observable, of } from 'rxjs';
+
+// Opción explícita para filtros por nombre, incluso si el producto de un
+// lote histórico ya no existe en el catálogo operativo.
+export const PRODUCT_TEXT_FILTER_PREFIX = 'product-text:';
+
+export function productTextFilterOption(term: string): Catalog {
+  const text = term.trim();
+  return {
+    id: PRODUCT_TEXT_FILTER_PREFIX + text,
+    name: `Buscar texto: ${text}`,
+  };
+}
 
 export interface MeasurementUnitCatalogResponse {
   id: number;
@@ -55,6 +67,20 @@ export class CatalogsService {
     if (searchTerm) params = params.set('search', searchTerm);
 
     return this.http.get<Catalog[]>(url, { params });
+  }
+
+  productsFilterCatalog(searchTerm: string = ''): Observable<Catalog[]> {
+    const term = searchTerm.trim();
+    if (!term) return of([]);
+
+    const textOption = productTextFilterOption(term);
+    // Mantener la búsqueda histórica de un solo carácter sin descargar
+    // una lista potencialmente enorme del catálogo.
+    if (term.length < 2) return of([textOption]);
+
+    return this.productsCatalog(term).pipe(
+      map((products) => [textOption, ...(products ?? [])]),
+    );
   }
 
   expenseConceptsCatalog(

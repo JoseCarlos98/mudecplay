@@ -1,126 +1,115 @@
-<div class="c-modal warehouse-cancel-modal">
+<div class="c-modal c-modal--record-action warehouse-action-modal warehouse-cancel-modal"
+  [attr.aria-busy]="loading() || saving()">
   <app-module-header
     title="Cancelar gasto de almacén"
     [config]="headerConfig"
     (action)="closeModal()">
   </app-module-header>
 
-  <div class="warehouse-cancel-modal__body">
-    @if (errorMessage()) {
-      <section class="alert alert--error">
-        <mat-icon>error</mat-icon>
-
-        <div>
-          <strong>No se pudo continuar</strong>
-          <p>{{ errorMessage() }}</p>
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    @if (loading()) {
+      <div class="warehouse-cancel-loading">
+        <app-loading-overlay
+          [visible]="true"
+          [fullscreen]="false"
+          text="Cargando información…">
+        </app-loading-overlay>
+      </div>
+    } @else if (preview(); as detail) {
+      <section class="c-modal-summary c-modal-summary--record" aria-label="Datos del gasto">
+        <div class="c-modal-record-action__heading">
+          <div class="c-modal-record-action__identity">
+            <span class="c-modal-record-action__icon">
+              <mat-icon aria-hidden="true">inventory_2</mat-icon>
+            </span>
+            <div class="c-modal-record-action__folio">
+              <span class="c-modal-record-action__label">Gasto de almacén</span>
+              <strong>{{ detail.expense.internal_folio || 'Sin folio' }}</strong>
+            </div>
+          </div>
+          <div class="c-modal-record-action__amount">
+            <span class="c-modal-record-action__label">Total del gasto (MXN)</span>
+            <strong>{{ detail.expense.total_amount | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
+          </div>
         </div>
-      </section>
-    }
 
-    @if (!loading() && preview()) {
-      <section class="expense-summary">
-        <div class="expense-summary__icon">
-          <mat-icon>inventory_2</mat-icon>
-        </div>
-
-        <div class="expense-summary__content">
-          <span class="eyebrow">Gasto de almacén</span>
-
-          <h3>
-            {{ preview()?.expense?.internal_folio || 'Sin folio' }}
-          </h3>
-
-          <div class="expense-summary__grid">
-            <span>
-              Fecha:
-              <strong>{{ preview()?.expense?.date || '-' }}</strong>
-            </span>
-
-            <span>
-              Proveedor:
-              <strong>{{ preview()?.expense?.supplier_name || '-' }}</strong>
-            </span>
-
-            <span>
-              Total gasto:
-              <strong>{{ formatMoney(preview()?.expense?.total_amount) }}</strong>
-            </span>
-
-            <span>
-              Lotes:
-              <strong>{{ lotsCount }}</strong>
-            </span>
+        <div class="c-modal-record-action__fields">
+          <div class="c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Fecha del gasto</span>
+            <strong>{{ (detail.expense.date | date:'dd/MM/yyyy') || '—' }}</strong>
+          </div>
+          <div class="c-modal-record-action__field">
+            <span class="c-modal-record-action__label">Proveedor</span>
+            <strong>{{ detail.expense.supplier_name || 'Sin proveedor' }}</strong>
           </div>
         </div>
       </section>
 
-      <section
-        class="impact-card"
-        [class.impact-card--warning]="hasProjectImpact"
-        [class.impact-card--safe]="!hasProjectImpact">
-
-        <div class="impact-card__icon">
-          <mat-icon>
-            {{ hasProjectImpact ? 'warning' : 'check_circle' }}
-          </mat-icon>
-        </div>
-
-        <div class="impact-card__content">
-          <h4>{{ impactTitle }}</h4>
-
-          <p>{{ preview()?.message }}</p>
-
-          <div
-            class="impact-total"
-            [class.impact-total--safe]="!hasProjectImpact">
+      <section class="warehouse-impact" aria-label="Impacto estimado de la cancelación">
+        <h3>Impacto de la cancelación</h3>
+        <div class="warehouse-impact__grid">
+          <div class="warehouse-metric">
+            <span>Lotes afectados</span>
+            <strong>{{ lotsCount }}</strong>
+          </div>
+          <div class="warehouse-metric">
+            <span>Salidas a regresar</span>
+            <strong>{{ activeOutputsCount }}</strong>
+          </div>
+          <div class="warehouse-metric" [class.warehouse-metric--warning]="hasProjectImpact"
+            [class.warehouse-metric--success]="!hasProjectImpact">
             <span>{{ impactTotalLabel }}</span>
-            <strong>{{ formatMoney(totalAmountToRemove) }}</strong>
+            <strong>{{ totalAmountToRemove | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
           </div>
         </div>
       </section>
 
-      <section class="section-block">
-        <header class="section-block__header">
-          <div>
-            <mat-icon>inventory</mat-icon>
-            <h4>Lotes que se cancelarán</h4>
-          </div>
+      <div class="c-modal-help" [class.c-modal-help--warning]="hasProjectImpact"
+        [class.c-modal-help--success]="!hasProjectImpact" role="note">
+        <mat-icon aria-hidden="true">{{ hasProjectImpact ? 'warning_amber' : 'check_circle' }}</mat-icon>
+        <div class="c-modal-help__content">
+          <strong>{{ impactTitle }}</strong>
+          @if (hasProjectImpact) {
+            <p>Las salidas activas se regresarán automáticamente. Su importe dejará de afectar a los proyectos y sus reportes.</p>
+          } @else {
+            <p>No hay salidas activas a proyectos que deban revertirse.</p>
+          }
+        </div>
+      </div>
 
-          <span>{{ preview()?.lots?.length || 0 }} lote(s)</span>
-        </header>
-
-        <div class="lots-grid">
-          @for (lot of preview()?.lots; track lot.lot_id) {
-            <article class="lot-card">
-              <div class="lot-card__header">
-                <h5>{{ lot.product_name || 'Producto sin nombre' }}</h5>
-
-                <span
-                  class="status-pill"
-                  [ngClass]="getLotStatusClass(lot.status)">
-                  {{ getLotStatusLabel(lot.status) }}
+      <section class="warehouse-records" aria-label="Lotes que se cancelarán">
+        <h3 class="warehouse-records__title">
+          <mat-icon aria-hidden="true">inventory</mat-icon>
+          Lotes que se cancelarán
+        </h3>
+        <div class="warehouse-records__list">
+          @for (lot of detail.lots; track lot.lot_id) {
+            <article class="warehouse-record">
+              <div class="warehouse-record__heading">
+                <div class="warehouse-record__identity">
+                  <h4>{{ lot.product_name || 'Producto sin nombre' }}</h4>
+                  <span class="c-modal-record-action__label">Lote #{{ lot.lot_id }}</span>
+                </div>
+                <span [ngClass]="getLotStatusClass(lot.status)">
+                  <span class="c-form-status__tag">{{ getLotStatusLabel(lot.status) }}</span>
                 </span>
               </div>
-
-              <div class="lot-card__details">
-                <div>
-                  <span>Original</span>
+              <div class="c-modal-record-action__fields warehouse-record__fields">
+                <div class="c-modal-record-action__field">
+                  <span class="c-modal-record-action__label">Cantidad original</span>
                   <strong>{{ formatQuantity(lot.original_quantity, lot.unit) }}</strong>
                 </div>
-
-                <div>
-                  <span>Disponible</span>
+                <div class="c-modal-record-action__field">
+                  <span class="c-modal-record-action__label">Disponible</span>
                   <strong>{{ formatQuantity(lot.available_quantity, lot.unit) }}</strong>
                 </div>
-
-                <div>
-                  <span>Usado</span>
+                <div class="c-modal-record-action__field">
+                  <span class="c-modal-record-action__label">Usado</span>
                   <strong>{{ formatQuantity(lot.used_quantity, lot.unit) }}</strong>
                 </div>
-
-                <div>
-                  <span>Costo unitario</span>
-                  <strong>{{ formatMoney(lot.unit_cost) }}</strong>
+                <div class="c-modal-record-action__field">
+                  <span class="c-modal-record-action__label">Costo unitario (MXN)</span>
+                  <strong>{{ lot.unit_cost | currency:'MXN':'symbol-narrow':'1.2-6' }}</strong>
                 </div>
               </div>
             </article>
@@ -129,39 +118,32 @@
       </section>
 
       @if (hasProjectImpact) {
-        <section class="section-block">
-          <header class="section-block__header">
-            <div>
-              <mat-icon>account_tree</mat-icon>
-              <h4>Salidas que se regresarán automáticamente</h4>
-            </div>
-
-            <span>{{ activeOutputsCount }} salida(s)</span>
-          </header>
-
-          <div class="outputs-list">
-            @for (output of preview()?.active_outputs; track output.movement_id) {
-              <article class="output-card">
-                <div class="output-card__main">
-                  <div class="output-card__icon">
-                    <mat-icon>undo</mat-icon>
-                  </div>
-
-                  <div>
-                    <h5>{{ output.project_name || 'Sin proyecto' }}</h5>
+        <section class="warehouse-records" aria-label="Salidas que se regresarán automáticamente">
+          <h3 class="warehouse-records__title">
+            <mat-icon aria-hidden="true">undo</mat-icon>
+            Salidas que se regresarán automáticamente
+          </h3>
+          <div class="warehouse-records__list">
+            @for (output of detail.active_outputs; track output.movement_id) {
+              <article class="warehouse-record warehouse-record--output">
+                <div class="warehouse-record__heading">
+                  <div class="warehouse-record__identity">
+                    <span class="c-modal-record-action__label">Salida #{{ output.movement_id }} · Lote #{{ output.lot_id }}</span>
+                    <h4>{{ output.project_name || 'Sin proyecto' }}</h4>
                     <p>{{ output.product_name || 'Producto sin nombre' }}</p>
                   </div>
+                  <span class="c-form-status--warning">
+                    <span class="c-form-status__tag">Por regresar</span>
+                  </span>
                 </div>
-
-                <div class="output-card__numbers">
-                  <div>
-                    <span>Cantidad</span>
+                <div class="c-modal-record-action__fields">
+                  <div class="c-modal-record-action__field">
+                    <span class="c-modal-record-action__label">Cantidad a regresar</span>
                     <strong>{{ formatQuantity(output.quantity, output.unit) }}</strong>
                   </div>
-
-                  <div>
-                    <span>Importe</span>
-                    <strong>{{ formatMoney(output.amount) }}</strong>
+                  <div class="c-modal-record-action__field">
+                    <span class="c-modal-record-action__label">Importe a retirar (MXN)</span>
+                    <strong>{{ output.amount | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong>
                   </div>
                 </div>
               </article>
@@ -170,46 +152,43 @@
         </section>
       }
 
-      <section class="final-warning">
-        <mat-icon>info</mat-icon>
-
-        <div>
+      <div class="c-modal-help c-modal-help--danger" role="note">
+        <mat-icon aria-hidden="true">error_outline</mat-icon>
+        <div class="c-modal-help__content">
           <strong>Antes de confirmar</strong>
           <p>{{ beforeConfirmText }}</p>
         </div>
-      </section>
+      </div>
 
       <form
+        id="save-modal-warehouse-cancel"
         [formGroup]="form"
         (ngSubmit)="saveData()"
-        id="form"
-        class="cancel-form">
-
+        class="c-modal-record-action__form warehouse-form">
         <app-input-field
+          class="warehouse-form__full"
           formControlName="reason"
           label="Motivo de cancelación"
-          type="text">
+          type="text"
+          [maxLength]="500"
+          placeholder="Explica por qué se cancela el gasto"
+          [showInfo]="true"
+          infoTooltip="El motivo es obligatorio y se envía al confirmar la cancelación. Máximo 500 caracteres."
+          errorMessage="Captura un motivo válido de hasta 500 caracteres.">
         </app-input-field>
-
       </form>
     }
   </div>
 
-<app-btns-section
-  class="warehouse-cancel-modal__footer"
-  type="save"
-  form="form"
-  cancelLabel="Cerrar"
-  saveLabel="Cancelar gasto de almacén"
-  saveVariant="danger"
-  [cancelDisabled]="saving()"
-  [saveDisabled]="loading() || saving() || form.invalid || !preview()"
-  (action)="onBtnsSectionAction($event)">
-</app-btns-section>
-
-  <app-loading-overlay
-    [visible]="loading()"
-    [fullscreen]="false"
-    text="Cargando información...">
-  </app-loading-overlay>
+  <app-btns-section
+    type="save"
+    saveMode="submit"
+    form="save-modal-warehouse-cancel"
+    cancelLabel="Volver"
+    [saveLabel]="saving() ? 'Cancelando…' : 'Cancelar gasto de almacén'"
+    saveVariant="danger"
+    [cancelDisabled]="saving()"
+    [saveDisabled]="!canSave"
+    (action)="onBtnsSectionAction($event)">
+  </app-btns-section>
 </div>

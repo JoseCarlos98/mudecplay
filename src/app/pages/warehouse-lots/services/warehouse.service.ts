@@ -71,6 +71,17 @@ export class WarehouseService {
           );
       }
 
+      if (filters.productIds?.length) {
+        params = params.set('productIds', filters.productIds.join(','));
+      }
+
+      // Cada término se envía por separado: una coma puede formar parte del nombre.
+      for (const term of filters.productTerms ?? []) {
+        if (term.trim()) {
+          params = params.append('productTerms', term.trim());
+        }
+      }
+
       if (
         filters.supplierIds
           ?.length

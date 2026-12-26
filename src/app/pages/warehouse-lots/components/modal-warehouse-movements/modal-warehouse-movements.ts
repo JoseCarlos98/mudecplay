@@ -1,12 +1,15 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
-import { finalize } from 'rxjs';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { finalize, take } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
+import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
 import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
 import { DialogService } from '../../../../shared/services/dialog.service';
 
@@ -20,6 +23,10 @@ import {
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
   modal: true,
+  help: {
+    title: 'Historial del lote',
+    message: 'Consulta entradas, salidas, ajustes y regresos en orden cronológico. Los movimientos cancelados permanecen visibles para conservar la trazabilidad.',
+  },
 };
 
 @Component({
@@ -27,6 +34,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   imports: [
     CommonModule,
     MatIconModule,
+    MatTooltipModule,
+    BtnsSection,
 
     ModuleHeader,
     LoadingOverlay,
@@ -35,7 +44,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
   styleUrl: './modal-warehouse-movements.scss',
 })
 export class ModalWarehouseMovements implements OnInit {
-  readonly data = inject<entity.WarehouseLotResponseDto>(MAT_DIALOG_DATA);
+  readonly data = { ...inject<entity.WarehouseLotResponseDto>(MAT_DIALOG_DATA) };
+  private readonly destroyRef = inject(DestroyRef);
 
   private readonly warehouseService = inject(WarehouseService);
   private readonly dialogService = inject(DialogService);
@@ -44,6 +54,8 @@ export class ModalWarehouseMovements implements OnInit {
   readonly headerConfig = HEADER_CONFIG;
 
   readonly loading = signal(false);
+  readonly loaded = signal(false);
+  readonly returnOpen = signal(false);
 
   movements: entity.WarehouseMovementResponseDto[] = [];
   private hasChanges = false;
@@ -53,17 +65,19 @@ export class ModalWarehouseMovements implements OnInit {
   }
 
   loadMovements(): void {
-    if (this.loading()) return;
+    if (this.loading() || this.returnOpen()) return;
 
+    this.loaded.set(false);
     this.loading.set(true);
 
     this.warehouseService
       .getWarehouseLotMovements(this.data.id)
-      .pipe(finalize(() => this.loading.set(false)))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false)))
       .subscribe({
         next: (response) => {
           this.movements = response ?? [];
           this.syncLotSummaryFromMovements();
+          this.loaded.set(true);
         },
         error: (err) => {
           console.error('Error al cargar movimientos del lote:', err);
@@ -72,7 +86,7 @@ export class ModalWarehouseMovements implements OnInit {
   }
 
   private syncLotSummaryFromMovements(): void {
-    if (!this.movements.length) return;
+    if (!this.movements.length || this.data.status === 'cancelled') return;
 
     const validMovements = this.movements
       .filter((movement) => !movement.is_cancelled)
@@ -80,7 +94,7 @@ export class ModalWarehouseMovements implements OnInit {
         const dateA = new Date(a.created_at).getTime();
         const dateB = new Date(b.created_at).getTime();
 
-        return dateB - dateA;
+        return (dateB - dateA) || (b.id - a.id);
       });
 
     const latestMovement = validMovements[0];
@@ -125,6 +139,16 @@ export class ModalWarehouseMovements implements OnInit {
     };
 
     return labels[this.data.status] ?? this.data.status;
+  }
+
+  get statusClass(): string {
+    const classes: Record<string, string> = {
+      available: 'c-form-status--success',
+      partial: 'c-form-status--info',
+      depleted: 'c-form-status--warning',
+      cancelled: 'c-form-status--neutral',
+    };
+    return classes[this.data.status] ?? 'c-form-status--neutral';
   }
 
   getMovementLabel(type: entity.WarehouseMovementType): string {
@@ -189,21 +213,29 @@ export class ModalWarehouseMovements implements OnInit {
   }
 
   canReturnMovement(movement: entity.WarehouseMovementResponseDto): boolean {
-    return movement.movement_type === 'out' && !movement.is_cancelled;
+    return this.data.status !== 'cancelled' && movement.movement_type === 'out' && !movement.is_cancelled;
   }
 
   returnMovement(movement: entity.WarehouseMovementResponseDto): void {
-    if (!this.canReturnMovement(movement)) return;
+    if (this.returnOpen() || this.loading() || !this.loaded() || !this.canReturnMovement(movement)) return;
+    this.returnOpen.set(true);
 
     const modalData: WarehouseReturnModalData = {
-      lot: this.data,
-      movement,
+      lot: { ...this.data },
+      movement: { ...movement },
     };
 
     this.dialogService
-      .open(ModalWarehouseReturn, modalData, 'mini')
+      .open(ModalWarehouseReturn, modalData, 'small', {
+        width: '660px',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+        restoreFocus: true,
+      })
       .afterClosed()
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((result) => {
+        this.returnOpen.set(false);
         if (!result) return;
 
         this.hasChanges = true;
@@ -237,6 +269,7 @@ export class ModalWarehouseMovements implements OnInit {
   }
 
   closeModal(): void {
+    if (this.returnOpen()) return;
     this.dialogRef.close(this.hasChanges);
   }
 }

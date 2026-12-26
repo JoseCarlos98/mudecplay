@@ -34,6 +34,10 @@ export interface WarehouseLotFilters {
     string |
     null;
 
+  productIds?: number[];
+  /** Términos textuales elegidos explícitamente en el autocompletado. */
+  productTerms?: string[];
+
   supplierIds?:
     number[];
 
@@ -60,6 +64,8 @@ export interface WarehouseLotUiFilters {
   productSearch?:
     string |
     null;
+
+  products?: Catalog[];
 
   suppliersIds?:
     Catalog[];

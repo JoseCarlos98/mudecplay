@@ -31,6 +31,10 @@ import { SearchMultiSelect } from '../../shared/ui/autocomplete-multiple/autocom
 // Servicios
 import { DialogService } from '../../shared/services/dialog.service';
 import { LocalStorageService } from '../../shared/services/local-storage.service';
+import {
+  PRODUCT_TEXT_FILTER_PREFIX,
+  productTextFilterOption,
+} from '../../shared/services/catalogs.service';
 import { WarehouseService } from './services/warehouse.service';
 
 // Interfaces
@@ -69,6 +73,14 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
     label: 'Estado',
     type: 'chip',
     typeVariant: 'chip-neutral',
+    variantResolver: (row: entity.WarehouseLotResponseDto) => {
+      switch (row.status) {
+        case 'available': return 'chip-success';
+        case 'partial': return 'chip-warning';
+        case 'cancelled': return 'chip-danger';
+        default: return 'chip-neutral';
+      }
+    },
     sortable: true,
     sortKey: 'status',
   },
@@ -145,6 +157,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     title: '¿Cómo funciona este módulo?',
     message: 'Consulta existencias por lote y gasto de origen.',
     items: [
+      'Selecciona uno o varios productos. La opción Buscar texto también encuentra nombres históricos de lotes.',
       'Disponible es la cantidad del lote que todavía puede asignarse; usado es lo ya consumido.',
       'Al asignar material se registra el importe correspondiente en el proyecto.',
       'Puedes consultar el historial de movimientos de cada lote.',
@@ -207,6 +220,7 @@ export class WarehouseLots implements OnInit {
   readonly stockViewOptions = STOCK_VIEW_OPTIONS;
 
   readonly loadingTable = signal(false);
+  private appliedUiFilters?: entity.WarehouseLotUiFilters;
   sorts:
     entity.WarehouseSortItem[] = [];
 
@@ -218,7 +232,8 @@ export class WarehouseLots implements OnInit {
     limit: 5,
 
     search: '',
-    productSearch: '',
+    productIds: [],
+    productTerms: [],
     supplierIds: [],
 
     stockView: 'available',
@@ -231,7 +246,7 @@ export class WarehouseLots implements OnInit {
 
   formFilters = this.fb.group({
     search: this.fb.control<string>(''),
-    productSearch: this.fb.control<string>(''),
+    products: this.fb.control<Catalog[]>([]),
     suppliersIds: this.fb.control<Catalog[]>([]),
     stockView: this.fb.control<entity.WarehouseStockView>('available'),
     status: this.fb.control<string | null>(''),
@@ -244,14 +259,16 @@ export class WarehouseLots implements OnInit {
       tooltip: (row) =>
         this.canAssignLot(row)
           ? 'Asignar material a proyecto'
-          : 'Sin existencia disponible',
+          : row.status === 'cancelled'
+            ? 'El lote está cancelado'
+            : 'Sin existencia disponible',
       visible: () => true,
       disabled: (row) => !this.canAssignLot(row),
     },
     {
       type: 'viewWarehouseMovements',
       icon: 'history',
-      tooltip: () => 'Ver movimientos',
+      tooltip: () => 'Ver movimientos del lote',
       visible: () => true,
       disabled: () => false,
     },
@@ -276,43 +293,60 @@ export class WarehouseLots implements OnInit {
   // ==========================
   //  HELPER: UI → FILTROS BACKEND
   // ==========================
+  /** Normaliza los IDs/objetos sin perder el nombre de la selección persistida. */
+  private normalizeCatalogItems(items?: Catalog[] | null): Catalog[] {
+    if (!Array.isArray(items)) return [];
+    const unique = new Map<number, Catalog>();
+    for (const item of items) {
+      const id = Number(item?.id);
+      if (!Number.isSafeInteger(id) || id <= 0) continue;
+      if (!unique.has(id)) {
+        unique.set(id, { id, name: (typeof item.name === 'string' && item.name.trim()) || `#${id}` });
+      }
+    }
+    return [...unique.values()];
+  }
+
+  private normalizeProducts(items?: Catalog[] | null): Catalog[] {
+    if (!Array.isArray(items)) return [];
+    const unique = new Map<string, Catalog>();
+    for (const item of items) {
+      if (!item) continue;
+      const key = String(item.id);
+      if (key.startsWith(PRODUCT_TEXT_FILTER_PREFIX)) {
+        const text = key.slice(PRODUCT_TEXT_FILTER_PREFIX.length).trim();
+        if (text) {
+          const option = productTextFilterOption(text);
+          unique.set(String(option.id), option);
+        }
+      } else {
+        for (const option of this.normalizeCatalogItems([item])) {
+          unique.set(String(option.id), option);
+        }
+      }
+    }
+    return [...unique.values()];
+  }
+
   private buildBackendFiltersFromUi(
     ui: entity.WarehouseLotUiFilters,
   ): entity.WarehouseLotFilters {
+    const products = this.normalizeProducts(ui.products);
+    const productIds = this.normalizeCatalogItems(products).map((item) => Number(item.id));
+    const productTerms = products
+      .filter((item) => String(item.id).startsWith(PRODUCT_TEXT_FILTER_PREFIX))
+      .map((item) => String(item.id).slice(PRODUCT_TEXT_FILTER_PREFIX.length));
+
     return {
       page: ui.page,
       limit: ui.limit,
-
-      search:
-        ui.search?.trim() ||
-        '',
-
-      productSearch:
-        ui.productSearch?.trim() ||
-        '',
-
-      supplierIds:
-        (ui.suppliersIds ?? [])
-          .map(
-            (supplier: any) =>
-              Number(supplier.id),
-          )
-          .filter(
-            (id: number) =>
-              id > 0,
-          ),
-
-      stockView:
-        ui.stockView ||
-        'available',
-
-      status:
-        ui.status ||
-        null,
-
-      sorts: [
-        ...(ui.sorts ?? []),
-      ],
+      search: ui.search?.trim() || '',
+      productIds,
+      productTerms,
+      supplierIds: this.normalizeCatalogItems(ui.suppliersIds).map((item) => Number(item.id)),
+      stockView: ui.stockView || 'available',
+      status: ui.status || null,
+      sorts: [...(ui.sorts ?? [])],
     };
   }
 
@@ -336,6 +370,7 @@ export class WarehouseLots implements OnInit {
   }
 
   private getStatusLabel(status: entity.WarehouseLotStatus): string {
+    if (status === 'cancelled') return 'Cancelado';
     const option = STATUS_OPTIONS.find((s) => s.id === status);
     return option?.name ?? status;
   }
@@ -393,52 +428,21 @@ export class WarehouseLots implements OnInit {
   //  FILTROS + BÚSQUEDA
   // ==========================
   searchWithFilters(): void {
-    const value =
-      this.formFilters
-        .getRawValue();
-
-    const uiState:
-      entity.WarehouseLotUiFilters = {
-
-      search:
-        value.search?.trim() ||
-        '',
-
-      productSearch:
-        value.productSearch?.trim() ||
-        '',
-
-      suppliersIds:
-        value.suppliersIds ??
-        [],
-
-      stockView:
-        value.stockView ||
-        'available',
-
-      status:
-        value.status ??
-        null,
-
-      sorts: [
-        ...this.sorts,
-      ],
-
+    if (this.loadingTable()) return;
+    const value = this.formFilters.getRawValue();
+    const uiState: entity.WarehouseLotUiFilters = {
+      search: value.search?.trim() || '',
+      products: this.normalizeProducts(value.products),
+      suppliersIds: this.normalizeCatalogItems(value.suppliersIds),
+      stockView: value.stockView || 'available',
+      status: value.status || null,
+      sorts: [...this.sorts],
       page: 1,
-
-      limit:
-        this.filters.limit,
+      limit: this.filters.limit,
     };
 
-    this.filters =
-      this.buildBackendFiltersFromUi(
-        uiState,
-      );
-
-    this.saveFiltersToStorage(
-      uiState,
-    );
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage(uiState);
     this.loadWarehouseLots();
   }
 
@@ -473,6 +477,7 @@ export class WarehouseLots implements OnInit {
   onSortChange(
     event: DataTableSortEvent,
   ): void {
+    if (this.loadingTable()) return;
     this.sorts = [
       ...event.sorts,
     ];
@@ -496,6 +501,7 @@ export class WarehouseLots implements OnInit {
   //  PAGINACIÓN
   // ==========================
   onPageChange(event: PageEvent): void {
+    if (this.loadingTable()) return;
     this.filters.page = event.pageIndex + 1;
     this.filters.limit = event.pageSize;
 
@@ -517,6 +523,7 @@ export class WarehouseLots implements OnInit {
   //  ACCIONES FOOTER-FILTROS
   // ==========================
   onBtnsSectionAction(action: string): void {
+    if (this.loadingTable()) return;
     switch (action) {
       case 'search':
         this.searchWithFilters();
@@ -552,7 +559,12 @@ export class WarehouseLots implements OnInit {
 
   openMovementsModal(lot: entity.WarehouseLotResponseDto): void {
     this.dialogService
-      .open(ModalWarehouseMovements, lot, 'medium')
+      .open(ModalWarehouseMovements, lot, 'medium', {
+        width: '1060px',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+        restoreFocus: true,
+      })
       .afterClosed()
       .subscribe((result) => {
         if (result) this.loadWarehouseLots();
@@ -561,7 +573,12 @@ export class WarehouseLots implements OnInit {
 
   openAssignModal(lot: entity.WarehouseLotResponseDto): void {
     this.dialogService
-      .open(ModalWarehouseLots, lot, 'small')
+      .open(ModalWarehouseLots, lot, 'small', {
+        width: '780px',
+        maxWidth: '95vw',
+        autoFocus: 'dialog',
+        restoreFocus: true,
+      })
       .afterClosed()
       .subscribe((result) => {
         if (result) this.loadWarehouseLots();
@@ -593,231 +610,111 @@ export class WarehouseLots implements OnInit {
   //  ESTADO DE FILTROS (UI)
   // ==========================
   get hasActiveFilters(): boolean {
-    const form =
-      this.formFilters
-        .getRawValue();
-
-    const hasSearch =
-      !!(
-        form.search &&
-        form.search.trim() !== ''
-      );
-
-    const hasProductSearch =
-      !!(
-        form.productSearch &&
-        form.productSearch.trim() !== ''
-      );
-
-    const hasSuppliers =
-      (
-        form.suppliersIds
-          ?.length ??
-        0
-      ) > 0;
-
-    const hasStatus =
-      !!form.status;
-
-    const hasNonDefaultStockView =
-      form.stockView !==
-      'available';
-
-    const hasSorts =
-      this.sorts.length > 0;
-
-    return (
-      hasSearch ||
-      hasProductSearch ||
-      hasSuppliers ||
-      hasStatus ||
-      hasNonDefaultStockView ||
-      hasSorts
+    const form = this.formFilters.getRawValue();
+    // También considerar los filtros aplicados. Si el usuario borra una
+    // selección sin buscar, Limpiar debe seguir disponible.
+    return !!(
+      form.search?.trim() ||
+      this.normalizeProducts(form.products).length ||
+      this.normalizeCatalogItems(form.suppliersIds).length ||
+      form.status ||
+      (form.stockView || 'available') !== 'available' ||
+      this.filters.search?.trim() ||
+      this.filters.productIds?.length ||
+      this.filters.productTerms?.length ||
+      this.filters.supplierIds?.length ||
+      this.filters.status ||
+      this.filters.stockView !== 'available' ||
+      this.sorts.length
     );
   }
 
   clearAllAndSearch(): void {
-    this.formFilters.reset(
-      {
-        search: '',
-        productSearch: '',
-        suppliersIds: [],
-        stockView: 'available',
-        status: '',
-      },
-      {
-        emitEvent: false,
-      },
-    );
+    if (this.loadingTable()) return;
+    this.formFilters.reset({
+      search: '',
+      products: [],
+      suppliersIds: [],
+      stockView: 'available',
+      status: '',
+    }, { emitEvent: false });
 
     this.sorts = [];
-
-    this.filters = {
-      page: 1,
-      limit:
-        this.filters.limit,
-
+    const state: entity.WarehouseLotUiFilters = {
       search: '',
-      productSearch: '',
-
-      supplierIds: [],
-
-      stockView:
-        'available',
-
-      status:
-        null,
-
+      products: [],
+      suppliersIds: [],
+      stockView: 'available',
+      status: null,
       sorts: [],
+      page: 1,
+      limit: this.filters.limit,
     };
-
-    this.storage.removeItem(
-      WAREHOUSE_FILTERS_KEY,
-    );
-
+    this.filters = this.buildBackendFiltersFromUi(state);
+    this.appliedUiFilters = state;
+    this.storage.removeItem(WAREHOUSE_FILTERS_KEY);
     this.loadWarehouseLots();
   }
 
   // ==========================
   //  LOCAL STORAGE (FILTROS)
   // ==========================
-  private restoreFiltersFromStorage():
-    void {
-
-    const saved =
-      this.storage.getItem<
-        entity.WarehouseLotUiFilters
-      >(
-        WAREHOUSE_FILTERS_KEY,
-      );
+  private restoreFiltersFromStorage(): void {
+    const saved = this.storage.getItem<entity.WarehouseLotUiFilters>(
+      WAREHOUSE_FILTERS_KEY,
+    );
 
     if (!saved) {
       this.sorts = [];
-
       this.searchWithFilters();
-
       return;
     }
 
-    this.sorts = [
-      ...(saved.sorts ?? []),
-    ];
+    const legacyTerm = typeof saved.productSearch === 'string'
+      ? saved.productSearch.trim() : '';
+    // Migrar el antiguo filtro por texto a una opción visible y removible.
+    const products = this.normalizeProducts(Array.isArray(saved.products)
+      ? saved.products
+      : legacyTerm ? [productTextFilterOption(legacyTerm)] : []);
 
-    this.formFilters.patchValue(
-      {
-        search:
-          saved.search ??
-          '',
+    const state: entity.WarehouseLotUiFilters = {
+      search: saved.search ?? '',
+      products,
+      suppliersIds: this.normalizeCatalogItems(saved.suppliersIds),
+      stockView: saved.stockView ?? 'available',
+      status: saved.status ?? null,
+      sorts: [...(saved.sorts ?? [])],
+      page: saved.page ?? 1,
+      limit: saved.limit ?? this.filters.limit,
+    };
 
-        productSearch:
-          saved.productSearch ??
-          '',
+    this.sorts = [...state.sorts];
+    this.formFilters.patchValue({
+      search: state.search,
+      products: state.products,
+      suppliersIds: state.suppliersIds,
+      stockView: state.stockView,
+      status: state.status ?? '',
+    }, { emitEvent: false });
 
-        suppliersIds:
-          saved.suppliersIds ??
-          [],
-
-        stockView:
-          saved.stockView ??
-          'available',
-
-        status:
-          saved.status ??
-          '',
-      },
-      {
-        emitEvent: false,
-      },
-    );
-
-    this.filters =
-      this.buildBackendFiltersFromUi({
-        ...saved,
-
-        search:
-          saved.search ??
-          '',
-
-        productSearch:
-          saved.productSearch ??
-          '',
-
-        suppliersIds:
-          saved.suppliersIds ??
-          [],
-
-        stockView:
-          saved.stockView ??
-          'available',
-
-        status:
-          saved.status ??
-          null,
-
-        sorts: [
-          ...(saved.sorts ?? []),
-        ],
-
-        page:
-          saved.page ??
-          1,
-
-        limit:
-          saved.limit ??
-          this.filters.limit,
-      });
-
+    this.filters = this.buildBackendFiltersFromUi(state);
+    this.saveFiltersToStorage(state);
     this.loadWarehouseLots();
   }
 
-  private saveFiltersToStorage(
-    state?:
-      entity.WarehouseLotUiFilters,
-  ): void {
-
-    if (!state) {
-      const value =
-        this.formFilters
-          .getRawValue();
-
-      state = {
-        search:
-          value.search
-            ?.trim() ||
-          '',
-
-        productSearch:
-          value.productSearch
-            ?.trim() ||
-          '',
-
-        suppliersIds:
-          value.suppliersIds ??
-          [],
-
-        stockView:
-          value.stockView ||
-          'available',
-
-        status:
-          value.status ??
-          null,
-
-        sorts: [
-          ...this.sorts,
-        ],
-
-        page:
-          this.filters.page,
-
-        limit:
-          this.filters.limit,
-      };
-    }
-
-    this.storage.setItem(
-      WAREHOUSE_FILTERS_KEY,
-      state,
-    );
+  private saveFiltersToStorage(state?: entity.WarehouseLotUiFilters): void {
+    // Paginación y ordenamiento conservan la consulta aplicada, sin guardar
+    // cambios introducidos en los controles que aún no se han buscado.
+    const applied = state ?? this.appliedUiFilters;
+    if (!applied) return;
+    this.appliedUiFilters = {
+      ...applied,
+      products: this.normalizeProducts(applied.products),
+      suppliersIds: this.normalizeCatalogItems(applied.suppliersIds),
+      page: this.filters.page,
+      limit: this.filters.limit,
+      sorts: [...this.sorts],
+    };
+    this.storage.setItem(WAREHOUSE_FILTERS_KEY, this.appliedUiFilters);
   }
 }

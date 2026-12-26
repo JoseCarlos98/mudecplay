@@ -66,7 +66,9 @@ export class SearchMultiSelect implements ControlValueAccessor {
     | 'project'
     | 'client'
     | 'responsible'
-    | 'employee' = 'supplier';
+    | 'employee'
+    | 'product'
+    | 'product-filter' = 'supplier';
 
   @Input() data: Catalog[] = [];
   @Input() errorMessage = 'Este campo es obligatorio';
@@ -455,6 +457,12 @@ export class SearchMultiSelect implements ControlValueAccessor {
 
       case 'employee':
         return this.catalogsService.employeesCatalog(search);
+
+      case 'product':
+        return this.catalogsService.productsCatalog(search);
+
+      case 'product-filter':
+        return this.catalogsService.productsFilterCatalog(search);
 
       default:
         return of([] as Catalog[]);
