@@ -1,6 +1,10 @@
-import { Routes } from '@angular/router';
+import { CanDeactivateFn, Routes } from '@angular/router';
 import { Labour } from './labour';
 import { rolesGuard } from '../../auth/guards/roles.guard';
+
+// Mantener la salida bloqueada si hay una escritura o un diálogo de nómina activo.
+const canLeavePayrollDetail: CanDeactivateFn<{ canLeaveDetail(): boolean }> =
+  component => component.canLeaveDetail();
 
 export const LABOUR_ROUTES: Routes = [
   {
@@ -94,5 +98,21 @@ roles: [
     data: {
       roles: ['NOMINA_EDITOR'],
     },
+  },
+  {
+    path: 'nomina/detalle/:id/calculo/:runId',
+    loadComponent: () =>
+      import('./payroll/components/modal-payroll-preview/modal-payroll-preview').then(m => m.PayrollDetail),
+    canActivate: [rolesGuard],
+    canDeactivate: [canLeavePayrollDetail],
+    data: { roles: ['NOMINA_EDITOR'] },
+  },
+  {
+    path: 'nomina/detalle/:id',
+    loadComponent: () =>
+      import('./payroll/components/modal-payroll-preview/modal-payroll-preview').then(m => m.PayrollDetail),
+    canActivate: [rolesGuard],
+    canDeactivate: [canLeavePayrollDetail],
+    data: { roles: ['NOMINA_EDITOR'] },
   },
 ];
