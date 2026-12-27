@@ -50,10 +50,6 @@ import {
   InputSelect,
 } from '../../../../shared/ui/input-select/input-select';
 
-import {
-  LoadingOverlay,
-} from '../../../../shared/ui/loading-overlay/loading-overlay';
-
 // Interfaces compartidas
 import {
   Catalog,
@@ -80,6 +76,15 @@ import {
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
     modal: true,
+    help: {
+      title: 'Cambiar clasificación',
+      message: 'La homologación se conserva activa y se asigna a otra clasificación activa.',
+      items: [
+        'El grupo anterior deja de estar asignado al cambiar de clasificación.',
+        'Los importes y documentos de origen no se modifican; el cambio queda en auditoría.',
+      ],
+      kind: 'info',
+    },
   };
 
 
@@ -103,7 +108,6 @@ const HEADER_CONFIG:
     ModuleHeader,
     BtnsSection,
     InputSelect,
-    LoadingOverlay,
   ],
 
   templateUrl:
@@ -263,13 +267,9 @@ export class ModalReassignExpenseClassification {
 
 
     return (
-      Boolean(
-        classificationId,
-      ) &&
-      classificationId !==
-        this.mapping
-          .classification
-          .id
+      Boolean(classificationId) &&
+      classificationId !== this.mapping.classification.id &&
+      this.classificationOptions.some(option => Number(option.id) === classificationId)
     );
   }
 

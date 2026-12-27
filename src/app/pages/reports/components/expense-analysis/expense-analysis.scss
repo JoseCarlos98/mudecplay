@@ -1,413 +1,52 @@
-:host {
-  display: block;
-  width: 100%;
-}
-
-
-/* =========================================================
- * ESTRUCTURA DEL TAB
- * ========================================================= */
-
-.report-tab {
-  width: 100%;
-}
-
-
-.report-tab__header {
-  margin-bottom: 20px;
-}
-
-
-.report-tab__title {
-  margin: 0;
-
-  font-size: 20px;
-
-  font-weight: 600;
-}
-
-
-.report-tab__desc {
-  margin: 6px 0 0;
-
-  color: #6b7280;
-
-  font-size: 14px;
-}
-
-
-/* =========================================================
- * CONTENIDO DEL ANÁLISIS
- * ========================================================= */
+/* Layout local: no se modifican estilos compartidos ni otros reportes. */
+:host { display: block; width: 100%; min-width: 0; }
 
 .expense-analysis {
-  width: 100%;
-  min-width: 0;
-
   display: flex;
   flex-direction: column;
-
   gap: 14px;
+  width: 100%;
+  min-width: 0;
 }
 
-
-/* =========================================================
- * HEADERS DE SECCIÓN
- * ========================================================= */
+.expense-analysis-filters,
+.expense-analysis-results { margin-bottom: 0; min-width: 0; }
 
 .expense-analysis-section-header,
 .expense-analysis-breakdown__header,
 .expense-analysis-detail__header {
-
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 
-  align-items:
-    flex-start;
-
-  justify-content:
-    space-between;
-
-  gap:
-    16px;
-
-
-  h2 {
-    margin:
-      0;
-
-    color:
-      #111827;
-
-    font-size:
-      0.95rem;
-
-    font-weight:
-      700;
-  }
-
-
-  p {
-    margin:
-      3px 0 0;
-
-    color:
-      #64748b;
-
-    font-size:
-      0.76rem;
-
-    line-height:
-      1.35;
-  }
+  h2 { margin: 0; color: #172033; font-weight: 700; font-size: .98rem; }
+  p { margin: 3px 0 0; color: #64748b; font-size: .78rem; line-height: 1.4; }
 }
 
-
-/* =========================================================
- * FILTROS
- * ========================================================= */
-
-.expense-analysis-filters {
-  margin-bottom:
-    0;
+.expense-analysis-section-header {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(39, 170, 225, .2);
 }
 
-
-.expense-analysis-filter-actions {
-
-  display:
-    flex;
-
-  align-items:
-    center;
-
-  justify-content:
-    flex-end;
-
-  gap:
-    8px;
-
-  flex-wrap:
-    wrap;
-
-
-  button {
-
-    display:
-      inline-flex;
-
-    align-items:
-      center;
-
-    justify-content:
-      center;
-
-    gap:
-      6px;
-
-    white-space:
-      nowrap;
-
-
-    mat-icon {
-      width:
-        17px;
-
-      height:
-        17px;
-
-      font-size:
-        17px;
-    }
-  }
-}
-
+.expense-analysis-title,
+.expense-analysis-export { display: flex; align-items: center; gap: 8px; }
+.expense-analysis-title h2 { font-size: 1.15rem; }
+.expense-analysis-help { color: #1e86b1; font-size: 18px; width: 18px; height: 18px; cursor: help; }
+.expense-analysis-export { white-space: nowrap; }
+.expense-analysis-export mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
 .expense-analysis-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px 15px;
+  align-items: end;
 
-  margin-top:
-    14px;
-
-  display:
-    grid;
-
-  grid-template-columns:
-    repeat(
-      4,
-      minmax(
-        0,
-        1fr
-      )
-    );
-
-  column-gap:
-    16px;
-
-  row-gap:
-    8px;
+  > * { min-width: 0; width: 100%; }
 }
 
-
-.expense-analysis-extra-filters {
-
-  margin-top:
-    8px;
-
-  padding-top:
-    10px;
-
-  display:
-    grid;
-
-  grid-template-columns:
-    repeat(
-      4,
-      minmax(
-        0,
-        1fr
-      )
-    );
-
-  column-gap:
-    16px;
-
-  border-top:
-    1px solid
-    #e2e8f0;
-}
-
-
-/* =========================================================
- * RANGO DE IMPORTE
- * ========================================================= */
-
-.expense-analysis-amount-range {
-
-  min-width:
-    0;
-
-  display:
-    flex;
-
-  flex-direction:
-    column;
-}
-
-
-.expense-analysis-amount-range__label {
-
-  margin-bottom:
-    4px;
-
-  color:
-    var(
-      --color-primary,
-      #27aae1
-    );
-
-  font-size:
-    12px;
-
-  font-weight:
-    500;
-}
-
-
-.expense-analysis-amount-range__controls {
-
-  display:
-    grid;
-
-  grid-template-columns:
-    minmax(
-      0,
-      1fr
-    )
-    auto
-    minmax(
-      0,
-      1fr
-    );
-
-  align-items:
-    center;
-
-  gap:
-    7px;
-}
-
-
-.expense-analysis-amount-range__separator {
-
-  color:
-    #64748b;
-
-  font-size:
-    0.8rem;
-
-  font-weight:
-    600;
-}
-
-
-/* =========================================================
- * AUTO REFRESH
- * ========================================================= */
-
-.expense-analysis-auto-refresh {
-
-  margin-top:
-    8px;
-}
-
-
-/* =========================================================
- * TOTALES
- * ========================================================= */
-
-.expense-analysis-totals {
-
-  margin-bottom:
-    0;
-
-  padding-top:
-    12px;
-
-  padding-bottom:
-    12px;
-
-  display:
-    grid;
-
-  grid-template-columns:
-    repeat(
-      4,
-      minmax(
-        0,
-        1fr
-      )
-    );
-}
-
-
-.expense-analysis-total {
-
-  min-width:
-    0;
-
-  padding:
-    2px 22px;
-
-  display:
-    flex;
-
-  flex-direction:
-    column;
-
-  justify-content:
-    center;
-
-  gap:
-    3px;
-
-  border-right:
-    1px solid
-    rgba(
-      39,
-      170,
-      225,
-      0.28
-    );
-
-
-  &:first-child {
-    padding-left:
-      4px;
-  }
-
-
-  &:last-child {
-    border-right:
-      0;
-  }
-
-
-  span {
-
-    color:
-      #64748b;
-
-    font-size:
-      0.76rem;
-
-    font-weight:
-      500;
-  }
-
-
-  strong {
-
-    color:
-      #111827;
-
-    font-size:
-      clamp(
-        1rem,
-        1.4vw,
-        1.25rem
-      );
-
-    font-weight:
-      700;
-
-    line-height:
-      1.15;
-
-    overflow-wrap:
-      anywhere;
-  }
-}
-
-
+.expense-analysis-totals { margin-bottom: 0; }
 /* =========================================================
  * RESULTADOS
  * ========================================================= */
@@ -419,6 +58,9 @@
 
   padding-top:
     0;
+  min-width: 0;
+  position: relative;
+  min-height: 320px;
 }
 
 
@@ -700,8 +342,12 @@
   margin-top:
     10px;
 
-  overflow-x:
-    auto;
+  overflow: auto;
+  min-height: 320px;
+  max-height: max(320px, calc(100dvh - 400px));
+  border: 1px solid #e3e8ec;
+  border-radius: 10px;
+  overscroll-behavior: auto;
 }
 
 
@@ -762,8 +408,11 @@
   font-weight:
     700;
 
-  background:
-    transparent;
+  background: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 2px solid rgba(39, 170, 225, .2);
 
 
   > div:not(:first-child) {
@@ -1088,227 +737,51 @@
   margin-top:
     12px;
 
-  min-height:
-    360px;
-}
+  display: flex;
+  flex-direction: column;
+  height: max(320px, calc(100dvh - 400px));
+  min-height: 320px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e3e8ec;
+  border-radius: 10px;
 
-
-/* =========================================================
- * RESPONSIVE
- * ========================================================= */
-
-@media screen and (max-width: 1280px) {
-
-  .expense-analysis-filter-grid {
-
-    grid-template-columns:
-      repeat(
-        3,
-        minmax(
-          0,
-          1fr
-        )
-      );
+  > app-data-table {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
   }
 
-
-  .expense-analysis-extra-filters {
-
-    grid-template-columns:
-      repeat(
-        3,
-        minmax(
-          0,
-          1fr
-        )
-      );
+  > mat-paginator {
+    flex: 0 0 auto;
+    border-top: 1px solid #e3e8ec;
   }
 }
 
 
-@media screen and (max-width: 1024px) {
 
-  .expense-analysis-filter-grid {
+.expense-analysis-tab mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.expense-analysis-money { font-variant-numeric: tabular-nums; }
+.expense-analysis-breakdown__tools { flex-wrap: wrap; }
+.expense-analysis-results { overflow: hidden; }
 
-    grid-template-columns:
-      repeat(
-        2,
-        minmax(
-          0,
-          1fr
-        )
-      );
-  }
-
-
-  .expense-analysis-extra-filters {
-
-    grid-template-columns:
-      repeat(
-        2,
-        minmax(
-          0,
-          1fr
-        )
-      );
-  }
-
-
-  .expense-analysis-totals {
-
-    grid-template-columns:
-      repeat(
-        2,
-        minmax(
-          0,
-          1fr
-        )
-      );
-
-    row-gap:
-      14px;
-  }
-
-
-  .expense-analysis-total {
-
-    border-right:
-      0;
-
-    border-bottom:
-      1px solid
-      #eef2f7;
-
-
-    &:nth-last-child(-n + 2) {
-
-      border-bottom:
-        0;
-    }
-  }
+@media (max-width: 1550px) {
+  .expense-analysis-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-
-
-@media screen and (max-width: 768px) {
-
-  .expense-analysis-section-header,
-  .expense-analysis-breakdown__header,
-  .expense-analysis-detail__header {
-
-    flex-direction:
-      column;
-  }
-
-
-  .expense-analysis-filter-actions,
-  .expense-analysis-breakdown__tools {
-
-    width:
-      100%;
-
-    justify-content:
-      flex-start;
-  }
-
-
-  .expense-analysis-local-search {
-
-    width:
-      min(
-        100%,
-        320px
-      );
-  }
+@media (max-width: 1150px) {
+  .expense-analysis-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-
-
-@media screen and (max-width: 640px) {
-
-  .expense-analysis {
-
-    gap:
-      12px;
-  }
-
-
-  .expense-analysis-filter-grid,
-  .expense-analysis-extra-filters {
-
-    grid-template-columns:
-      1fr;
-  }
-
-
-  .expense-analysis-filter-actions {
-
-    display:
-      grid;
-
-    grid-template-columns:
-      1fr;
-  }
-
-
-  .expense-analysis-filter-actions button {
-
-    width:
-      100%;
-  }
-
-
-  .expense-analysis-totals {
-
-    grid-template-columns:
-      1fr;
-  }
-
-
-  .expense-analysis-total {
-
-    padding:
-      9px 2px;
-
-    border-bottom:
-      1px solid
-      #eef2f7;
-
-
-    &:nth-last-child(-n + 2) {
-
-      border-bottom:
-        1px solid
-        #eef2f7;
-    }
-
-
-    &:last-child {
-
-      border-bottom:
-        0;
-    }
-  }
-
-
-  .expense-analysis-tabs {
-
-    overflow-x:
-      auto;
-  }
-
-
-  .expense-analysis-breakdown__tools {
-
-    align-items:
-      stretch;
-
-    flex-direction:
-      column;
-  }
-
-
-  .expense-analysis-local-search {
-
-    width:
-      100%;
-  }
+@media (max-width: 850px) {
+  .expense-analysis-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expense-analysis-breakdown__tools { justify-content: flex-start; }
+  .expense-analysis-local-search { width: min(100%, 320px); }
+  .expense-analysis-tabs { overflow-x: auto; }
+  .expense-analysis-tab { white-space: nowrap; }
+}
+@media (max-width: 540px) {
+  .expense-analysis { gap: 10px; }
+  .expense-analysis-filter-grid { grid-template-columns: minmax(0, 1fr); }
+  .expense-analysis-totals { grid-template-columns: minmax(0, 1fr); }
+  .expense-analysis-breakdown__tools { width: 100%; }
+  .expense-analysis-local-search { width: 100%; }
 }

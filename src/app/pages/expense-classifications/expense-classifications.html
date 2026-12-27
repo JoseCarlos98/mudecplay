@@ -1,1228 +1,219 @@
-<div class="expense-classifications">
-
-
-
-  <!-- =====================================================
-
-       HEADER + RESUMEN + TABS
-
-       ===================================================== -->
-
-
-
-  <div class="card-content shadow-md">
-
-
-
+<div class="expense-classifications" [class.expense-classifications--pending]="activeTab() === 'pending'">
+  <div class="card-content shadow-md expense-classifications-header">
     <app-module-header title="Homologación de conceptos de gasto" [config]="headerConfig">
-
     </app-module-header>
 
-
-
-
-
-    <!-- ===================================================
-
-         RESUMEN
-
-         =================================================== -->
-
-
-
-    <div class="expense-classifications-summary">
-
-
-
-      <article class="expense-classifications-summary__card">
-
-
-
-        <mat-icon>
-
-          pending_actions
-
-        </mat-icon>
-
-
-
-        <div>
-
-
-
-          <span>
-
-            Pendientes por homologar
-
-          </span>
-
-
-
-          <strong>
-
-            {{ pendingResponse.meta.total }}
-
-          </strong>
-
-
-
-          <small>
-
-            Conceptos y productos históricos
-
-          </small>
-
-
-
-        </div>
-
-
-
-      </article>
-
-
-
-
-
-      <article class="expense-classifications-summary__card">
-
-
-
-        <mat-icon>
-
-          category
-
-        </mat-icon>
-
-
-
-        <div>
-
-
-
-          <span>
-
-            Clasificaciones activas
-
-          </span>
-
-
-
-          <strong>
-
-            {{ activeClassifications.length }}
-
-          </strong>
-
-
-
-          <small>
-
-            Disponibles para homologar
-
-          </small>
-
-
-
-        </div>
-
-
-
-      </article>
-
-      <article class="expense-classifications-summary__card">
-        <mat-icon>checklist</mat-icon>
-
-        <div>
-          <span>Seleccionados</span>
-
-          <strong>
-            {{ activeTab() === 'pending' ? selectedPendingCount() : selectedMappingCount() }}
-          </strong>
-
-          <small>
-            {{
-            activeTab() === 'pending'
-            ? 'Pendientes seleccionados'
-            : 'Homologaciones seleccionadas'
-            }}
-          </small>
+    <div class="c-summary-grid">
+      <article class="c-summary-card c-summary-card--warning">
+        <mat-icon class="c-summary-card__icon">pending_actions</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Pendientes por homologar <small>Según filtros</small></span>
+          <strong class="c-summary-card__value">{{ pendingResponse.meta.total }}</strong>
         </div>
       </article>
-
-
-
-
-
-      <article class="expense-classifications-summary__card">
-
-
-
-        <mat-icon>
-
-          account_tree
-
-        </mat-icon>
-
-
-
-        <div>
-
-
-
-          <span>
-
-            Homologados encontrados
-
-          </span>
-
-
-
-          <strong>
-
-            {{ mappingsResponse.meta.total }}
-
-          </strong>
-
-
-
-          <small>
-
-            Según filtros de homologados
-
-          </small>
-
-
-
+      <article class="c-summary-card c-summary-card--success">
+        <mat-icon class="c-summary-card__icon">category</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Clasificaciones activas</span>
+          <strong class="c-summary-card__value">{{ activeClassifications.length }}</strong>
         </div>
-
-
-
       </article>
-
-
-
+      <article class="c-summary-card c-summary-card--info">
+        <mat-icon class="c-summary-card__icon">checklist</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Seleccionados</span>
+          <strong class="c-summary-card__value">{{ activeTab() === 'pending' ? selectedPendingCount() : selectedMappingCount() }}</strong>
+        </div>
+      </article>
+      <article class="c-summary-card c-summary-card--purple">
+        <mat-icon class="c-summary-card__icon">account_tree</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Homologados <small>Según filtros</small></span>
+          <strong class="c-summary-card__value">{{ mappingsResponse.meta.total }}</strong>
+        </div>
+      </article>
     </div>
 
-
-
-
-
-    <!-- ===================================================
-
-         TABS
-
-         =================================================== -->
-
-
-
-    <nav class="expense-classifications-tabs">
-
-
-
-      <button type="button" class="expense-classifications-tab" [class.expense-classifications-tab--active]="
-
-          activeTab() === 'pending'
-
-        " (click)="setActiveTab('pending')">
-
-
-
-        <mat-icon>
-
-          pending_actions
-
-        </mat-icon>
-
-
-
-        <span class="expense-classifications-tab__label">
-
-          Pendientes
-
-        </span>
-
-
-
-        <span class="expense-classifications-tab__count">
-
-          {{ pendingResponse.meta.total }}
-
-        </span>
-
-
-
-      </button>
-
-
-
-
-
-      <button type="button" class="expense-classifications-tab" [class.expense-classifications-tab--active]="
-
-          activeTab() === 'homologated'
-
-        " (click)="setActiveTab('homologated')">
-
-
-
-        <mat-icon>
-
-          task_alt
-
-        </mat-icon>
-
-
-
-        <span class="expense-classifications-tab__label">
-
-          Homologados
-
-        </span>
-
-
-
-      </button>
-
-
-
-    </nav>
-
-
-
+    <app-page-tabs variant="inline" ariaLabel="Homologación de gastos"
+      [tabs]="pageTabs" [activeTab]="activeTab()" (activeTabChange)="onPageTabChange($event)">
+    </app-page-tabs>
   </div>
 
+  @if (activeTab() === 'pending') {
+    <div class="expense-classifications-workspace">
+      <section class="card-content shadow-md expense-classifications-panel expense-classifications-panel--pending">
+        <div class="expense-classifications-panel__header pending-panel-header">
+          <div>
+            <h2>Pendientes por homologar <span class="pending-count">{{ pendingResponse.meta.total }}</span></h2>
+            <p>Selecciona conceptos de gastos u órdenes de compra pendientes y productos históricos.</p>
+          </div>
+        </div>
 
+        <form [formGroup]="pendingFilterForm" (ngSubmit)="applyPendingFilters()">
+          <div class="c-filters expense-classifications-filters">
+            <app-input-field formControlName="search" label="Buscar" placeholder="Concepto o producto" type="text"
+              [isFilter]="true">
+            </app-input-field>
+            <app-input-select formControlName="sourceType" label="Tipo" [options]="sourceTypeOptions">
+            </app-input-select>
+            <app-btns-section type="search" [hasActiveFilters]="hasActivePendingFilters"
+              (action)="onPendingBtnsSectionAction($event)">
+            </app-btns-section>
+          </div>
+        </form>
 
+        <div class="pending-selection-actions">
+          <button type="button" class="btn-outline" [disabled]="pendingSelectableCount === 0 || loadingPending() || classifyingPending()"
+            matTooltip="Agrega todos los resultados elegibles del filtro actual, incluidos los que no se ven por el scroll. Conserva las selecciones anteriores."
+            (click)="selectAllPendingResults()">
+            <mat-icon>select_all</mat-icon>
+            Seleccionar resultados ({{ pendingSelectableCount }})
+          </button>
+          @if (selectedPendingCount() > 0) {
+            <button type="button" class="btn-outline" [disabled]="classifyingPending()"
+              (click)="clearPendingSelection()">
+              <mat-icon>close</mat-icon>
+              Limpiar selección
+            </button>
+          }
+          <span class="pending-selection-actions__count" aria-live="polite">
+            {{ selectedPendingCount() }} {{ selectedPendingCount() === 1 ? 'seleccionado' : 'seleccionados' }}
+            @if (selectedPendingOutsideResultsCount > 0) {
+              · {{ selectedPendingOutsideResultsCount }} fuera del filtro
+            }
+          </span>
+        </div>
 
-
-  <!-- =====================================================
-
-       TAB: PENDIENTES
-
-       ===================================================== -->
-
-
-
-  @if (
-
-  activeTab() === 'pending'
-
-  ) {
-
-
-
-  <div class="expense-classifications-workspace">
-
-
-
-
-
-    <!-- ===================================================
-
-           PANEL IZQUIERDO
-
-           =================================================== -->
-
-
-
-    <section class="
-
-          card-content
-
-          shadow-md
-
-          expense-classifications-panel
-
-          expense-classifications-panel--pending
-
-        ">
-
-
-
-      <div class="expense-classifications-panel__header">
-
-
-
-        <div>
-
-
-
-          <h2>
-
-            Pendientes por homologar
-
-          </h2>
-
-
-
-          <p>
-
-            Selecciona conceptos o productos históricos
-
-            pendientes para asignarlos a una clasificación.
-
+        @if (pendingSelectableCount < pendingRows.length) {
+          <p class="text-sm" role="status">
+            {{ pendingRows.length - pendingSelectableCount }} sin selección disponible.
+            Consulta la ayuda de cada fila; se conserva el texto original.
           </p>
+        }
+        <div class="c-module-table expense-classifications-table-shell">
+          <app-data-table [data]="pendingVisibleRows" [columnsConfig]="pendingColumns"
+            [displayedColumns]="pendingDisplayedColumns" [sorts]="pendingSorts"
+            [actionPermissions]="tableActionPermissions" (sortChange)="onPendingSortChange($event)"
+            (action)="onPendingTableAction($event)">
+          </app-data-table>
+        </div>
+      </section>
 
-
-
+      <section class="card-content shadow-md expense-classifications-panel expense-classifications-panel--catalog">
+        <div class="expense-classifications-panel__header">
+          <div>
+            <h2>Clasificaciones</h2>
+            <p>Elige el destino de los conceptos seleccionados.</p>
+          </div>
+          <button type="button" class="btn-primary" (click)="openCreateClassificationModal()">
+            <mat-icon>add</mat-icon>
+            Nueva
+          </button>
         </div>
 
+        <div class="classification-catalog-controls">
+          <div class="classification-catalog-toolbar">
+            <div class="classification-status-switch" role="group" aria-label="Estado de clasificaciones">
+              <button type="button" class="classification-status-switch__button"
+                [class.classification-status-switch__button--active]="classificationStatusView() === 'active'"
+                [attr.aria-pressed]="classificationStatusView() === 'active'"
+                (click)="setClassificationStatusView('active')">
+                <mat-icon>check_circle</mat-icon>
+                <span>Activas</span><small>{{ activeClassifications.length }}</small>
+              </button>
+              <button type="button" class="classification-status-switch__button"
+                [class.classification-status-switch__button--active]="classificationStatusView() === 'inactive'"
+                [attr.aria-pressed]="classificationStatusView() === 'inactive'"
+                (click)="setClassificationStatusView('inactive')">
+                <mat-icon>block</mat-icon>
+                <span>Inactivas</span><small>{{ inactiveClassifications.length }}</small>
+              </button>
+            </div>
 
+            <div class="classification-catalog-actions">
+              <button type="button" class="btn-outline" [disabled]="!selectedClassificationId()"
+                [matTooltip]="'Editar: ' + selectedClassificationName"
+                (click)="openEditSelectedClassificationModal()">
+                <mat-icon>edit</mat-icon>
+                Editar
+              </button>
+              @if (selectedClassification) {
+                @if (selectedClassificationIsActive) {
+                  <button type="button" class="btn-outline" [disabled]="loadingClassifications()"
+                    [matTooltip]="'Desactivar: ' + selectedClassificationName"
+                    (click)="confirmDeactivateSelectedClassification()">
+                    <mat-icon>block</mat-icon>
+                    Desactivar
+                  </button>
+                } @else {
+                  <button type="button" class="btn-outline" [disabled]="loadingClassifications()"
+                    [matTooltip]="'Reactivar: ' + selectedClassificationName"
+                    (click)="confirmReactivateSelectedClassification()">
+                    <mat-icon>restart_alt</mat-icon>
+                    Reactivar
+                  </button>
+                }
+              }
+            </div>
+          </div>
 
-
-
-        <div class="expense-classifications-panel__amount">
-
-
-
-          Disponibles
-
-
-
-          <strong>
-
-            {{ pendingResponse.meta.total }}
-
-          </strong>
-
-
-
-        </div>
-
-
-
-      </div>
-
-
-
-
-
-      <!-- ===============================================
-
-             FILTROS
-
-             =============================================== -->
-
-
-
-      <form [formGroup]="pendingFilterForm" (ngSubmit)="applyPendingFilters()">
-
-
-
-        <div class="
-
-              c-filters
-
-              expense-classifications-filters
-
-            ">
-
-
-
-          <app-input-field formControlName="search" label="Buscar" placeholder="Concepto o producto" type="text"
-            [isFilter]="true">
-
+          <app-input-field class="classification-search" [formControl]="classificationSearchControl"
+            label="Buscar clasificación" placeholder="Nombre de la clasificación" type="text" [isFilter]="true">
           </app-input-field>
-
-
-
-
-
-          <app-input-select formControlName="sourceType" label="Tipo" [options]="sourceTypeOptions">
-
-          </app-input-select>
-
-
-
-
-
-          <app-btns-section type="search" [hasActiveFilters]="hasActivePendingFilters"
-            (action)="onPendingBtnsSectionAction($event)">
-
-          </app-btns-section>
-
-
-
         </div>
 
-
-
-      </form>
-
-
-
-
-
-      <!-- ===============================================
-
-             SELECCIÓN MASIVA
-
-             =============================================== -->
-
-
-
-      <div class="pending-selection-actions">
-
-
-
-        <button type="button" class="btn-outline" [disabled]="pendingRows.length === 0"
-          (click)="selectAllPendingResults()">
-
-
-
-          <mat-icon>
-
-            select_all
-
-          </mat-icon>
-
-
-
-          Seleccionar visibles
-
-
-
-        </button>
-
-
-
-
-
-        @if (
-
-        selectedPendingCount() > 0
-
-        ) {
-
-
-
-        <button type="button" class="
-
-                btn
-
-                border-gray-400
-
-                text-gray-600
-
-                hover:bg-gray-100
-
-                transition-all
-
-              " (click)="clearPendingSelection()">
-
-
-
-          <mat-icon>
-
-            close
-
-          </mat-icon>
-
-
-
-          Limpiar selección
-
-
-
-        </button>
-
-
-
-        }
-
-
-
-
-
-        <span class="pending-selection-actions__count">
-
-
-
-          {{
-
-          selectedPendingCount()
-
-          }}
-
-
-
-          seleccionado{{
-
-          selectedPendingCount() === 1
-
-          ? ''
-
-          : 's'
-
-          }}
-
-
-
-        </span>
-
-
-
-      </div>
-
-
-
-
-
-      <!-- ===============================================
-
-             TABLA PENDIENTES
-
-             SIN PAGINADOR
-
-             =============================================== -->
-
-
-
-      <div class="
-
-            c-module-table
-
-            expense-classifications-table-shell
-
-          ">
-
-
-
-        <app-data-table [data]="pendingVisibleRows" [columnsConfig]="pendingColumns"
-          [displayedColumns]="pendingDisplayedColumns" [sorts]="pendingSorts"
-          [actionPermissions]="tableActionPermissions" (sortChange)="onPendingSortChange($event)"
-          (action)="onPendingTableAction($event)">
-
-        </app-data-table>
-
-
-
-      </div>
-
-
-
-    </section>
-
-
-
-
-
-    <!-- ===================================================
-
-           PANEL DERECHO
-
-           =================================================== -->
-
-
-
-    <section class="
-
-          card-content
-
-          shadow-md
-
-          expense-classifications-panel
-
-          expense-classifications-panel--catalog
-
-        ">
-
-
-
-      <div class="expense-classifications-panel__header">
-
-
-
-        <div>
-
-
-
-          <h2>
-
-            Clasificaciones
-
-          </h2>
-
-
-
-          <p>
-
-            Selecciona la clasificación final
-
-            para los conceptos elegidos.
-
-          </p>
-
-
-
-        </div>
-
-
-
-
-
-        <button type="button" class="btn-primary" (click)="openCreateClassificationModal()">
-
-
-
-          <mat-icon>
-
-            add
-
-          </mat-icon>
-
-
-
-          Nueva
-
-
-
-        </button>
-
-
-
-      </div>
-
-
-
-
-
-      <!-- ===============================================
-
-             ESTADO + ACCIONES
-
-             =============================================== -->
-
-
-
-      <div class="classification-catalog-toolbar">
-
-
-
-        <div class="classification-status-switch" role="group" aria-label="Estado de clasificaciones">
-
-
-
-          <button type="button" class="classification-status-switch__button"
-            [class.classification-status-switch__button--active]="
-
-                classificationStatusView() === 'active'
-
-              " (click)="setClassificationStatusView('active')">
-
-
-
-            <mat-icon>
-
-              check_circle
-
-            </mat-icon>
-
-
-
-            <span>
-
-              Activas
-
-            </span>
-
-
-
-            <small>
-
-              {{ activeClassifications.length }}
-
-            </small>
-
-
-
-          </button>
-
-
-
-
-
-          <button type="button" class="classification-status-switch__button"
-            [class.classification-status-switch__button--active]="
-
-                classificationStatusView() === 'inactive'
-
-              " (click)="setClassificationStatusView('inactive')">
-
-
-
-            <mat-icon>
-
-              block
-
-            </mat-icon>
-
-
-
-            <span>
-
-              Inactivas
-
-            </span>
-
-
-
-            <small>
-
-              {{ inactiveClassifications.length }}
-
-            </small>
-
-
-
-          </button>
-
-
-
-        </div>
-
-
-
-
-
-        <div class="classification-catalog-actions">
-
-
-
-          <button type="button" class="btn-outline" [disabled]="!selectedClassificationId()"
-            (click)="openEditSelectedClassificationModal()">
-
-
-
-            <mat-icon>
-
-              edit
-
-            </mat-icon>
-
-
-
-            Editar
-
-
-
-          </button>
-
-
-
-
-
-          @if (
-
-          selectedClassification
-
-          ) {
-
-
-
-          @if (
-
-          selectedClassificationIsActive
-
-          ) {
-
-
-
-          <button type="button" class="btn-outline" [disabled]="loadingClassifications()"
-            (click)="confirmDeactivateSelectedClassification()">
-
-
-
-            <mat-icon>
-
-              block
-
-            </mat-icon>
-
-
-
-            Desactivar
-
-
-
-          </button>
-
-
-
-          } @else {
-
-
-
-          <button type="button" class="btn-outline" [disabled]="loadingClassifications()"
-            (click)="confirmReactivateSelectedClassification()">
-
-
-
-            <mat-icon>
-
-              restart_alt
-
-            </mat-icon>
-
-
-
-            Reactivar
-
-
-
-          </button>
-
-
-
+        <div class="classification-list" tabindex="0" aria-label="Clasificaciones disponibles">
+          @for (classification of filteredClassifications; track classification.id) {
+            <button type="button" class="classification-option"
+              [class.classification-option--inactive]="!classification.isActive"
+              [class.classification-option--selected]="selectedClassificationId() === classification.id"
+              [attr.aria-pressed]="selectedClassificationId() === classification.id"
+              (click)="selectedClassificationId.set(classification.id)">
+              <span class="classification-option__icon">
+                <mat-icon>{{ classification.isActive ? 'category' : 'block' }}</mat-icon>
+              </span>
+              <span class="classification-option__content">
+                <strong>{{ classification.name }}</strong>
+              </span>
+              @if (selectedClassificationId() === classification.id) {
+                <mat-icon class="classification-option__selected">check_circle</mat-icon>
+              }
+            </button>
+          } @empty {
+            <div class="classification-list__empty">
+              <mat-icon>{{ visibleClassifications.length ? 'search_off' : (classificationStatusView() === 'active' ? 'category' : 'block') }}</mat-icon>
+              @if (visibleClassifications.length) {
+                <strong>Sin coincidencias</strong>
+                <p>Prueba con otro nombre de clasificación.</p>
+              } @else {
+                <strong>{{ classificationStatusView() === 'active' ? 'No hay clasificaciones activas' : 'No hay clasificaciones inactivas' }}</strong>
+              }
+            </div>
           }
-
-
-
-          }
-
-
-
         </div>
 
-
-
-      </div>
-
-
-
-
-
-      <!-- ===============================================
-
-             LISTADO DE CLASIFICACIONES
-
-             =============================================== -->
-
-
-
-      <div class="classification-list">
-
-
-
-        @for (
-
-        classification of visibleClassifications;
-
-        track classification.id
-
-        ) {
-
-
-
-        <button type="button" class="classification-option" [class.classification-option--inactive]="
-
-                !classification.isActive
-
-              " [class.classification-option--selected]="
-
-                selectedClassificationId() ===
-
-                classification.id
-
-              " (click)="
-
-                selectedClassificationId.set(
-
-                  classification.id
-
-                )
-
-              ">
-
-
-
-          <span class="classification-option__icon">
-
-
-
-            <mat-icon>
-
-              {{
-
-              classification.isActive
-
-              ? 'category'
-
-              : 'block'
-
-              }}
-
-            </mat-icon>
-
-
-
-          </span>
-
-
-
-
-
-          <span class="classification-option__content">
-
-
-
-            <strong>
-
-              {{ classification.name }}
-
-            </strong>
-
-
-
-            <small>
-
-              {{
-
-              classification.isActive
-
-              ? 'Clasificación de reporte'
-
-              : 'Clasificación inactiva'
-
-              }}
-
-            </small>
-
-
-
-          </span>
-
-
-
-
-
-          @if (
-
-          selectedClassificationId() ===
-
-          classification.id
-
-          ) {
-
-
-
-          <mat-icon class="classification-option__selected">
-
-            check_circle
-
-          </mat-icon>
-
-
-
-          }
-
-
-
-        </button>
-
-
-
-        }
-
-
-
-
-
-        @if (
-
-        visibleClassifications.length === 0
-
-        ) {
-
-
-
-        <div class="classification-list__empty">
-
-
-
-          <mat-icon>
-
-            {{
-
-            classificationStatusView() === 'active'
-
-            ? 'category'
-
-            : 'block'
-
-            }}
-
-          </mat-icon>
-
-
-
-          <strong>
-
-            {{
-
-            classificationStatusView() === 'active'
-
-            ? 'No hay clasificaciones activas'
-
-            : 'No hay clasificaciones inactivas'
-
-            }}
-
-          </strong>
-
-
-
-          <p>
-
-            {{
-
-            classificationStatusView() === 'active'
-
-            ? 'Crea una clasificación para comenzar a homologar conceptos.'
-
-            : 'Las clasificaciones que desactives aparecerán aquí.'
-
-            }}
-
-          </p>
-
-
-
-        </div>
-
-
-
-        }
-
-
-
-      </div>
-
-
-
-
-
-      <!-- ===============================================
-
-             ACCIÓN FINAL
-
-             =============================================== -->
-
-
-
-      <footer class="classification-assignment">
-
-
-
-        <div>
-
-
-
-          <span>
-
-            Seleccionados
-
-          </span>
-
-
-
-          <strong>
-
-            {{ selectedPendingCount() }}
-
-          </strong>
-
-
-
-        </div>
-
-
-
-
-
-        <div>
-
-
-
-          <span>
-
-            Clasificación
-
-          </span>
-
-
-
-          <strong>
-
-            {{ selectedClassificationName }}
-
-          </strong>
-
-
-
-        </div>
-
-
-
-
-
-        <button type="button" class="btn-primary" [disabled]="
-
-              selectedPendingCount() === 0 ||
-
-              !selectedClassificationId() ||
-
-              !selectedClassificationIsActive ||
-
-              classifyingPending()
-
-            " (click)="classifySelectedPending()">
-
-
-
-          <mat-icon>
-
-            link
-
-          </mat-icon>
-
-
-
-          {{
-
-          classifyingPending()
-
-          ? 'Homologando...'
-
-          : 'Homologar'
-
-          }}
-
-
-
-        </button>
-
-
-
-      </footer>
-
-
-
-    </section>
-
-
-
-  </div>
-
-
-
+        <footer class="classification-assignment">
+          <div>
+            <span>Seleccionados</span>
+            <strong>{{ selectedPendingCount() }}</strong>
+          </div>
+          <div>
+            <span>Clasificación de destino</span>
+            <strong [matTooltip]="selectedClassificationName">{{ selectedClassificationName }}</strong>
+          </div>
+          <button type="button" class="btn-primary" [disabled]="
+            selectedPendingCount() === 0 ||
+            !selectedClassificationId() ||
+            !selectedClassificationIsActive ||
+            classifyingPending()
+          " (click)="classifySelectedPending()">
+            <mat-icon>link</mat-icon>
+            {{ classifyingPending() ? 'Homologando...' : 'Homologar seleccionados' }}
+          </button>
+        </footer>
+      </section>
+    </div>
   }
-
-
-
-
-
   <!-- =====================================================
        TAB: HOMOLOGADOS
        ===================================================== -->

@@ -1,118 +1,66 @@
-<section class="report-tab">
+<section class="report-tab classification-report">
 
-  <header class="report-tab__header">
+  <section class="card-content shadow-md classification-report__filters">
+    <header class="classification-report__header">
+      <h2>Clasificación de gastos</h2>
+      <mat-icon class="classification-report__help" tabindex="0" aria-hidden="false"
+        aria-label="Ayuda de clasificación de gastos"
+        matTooltip="Agrupa los gastos del proyecto por clasificación y grupo homologado. Incluye mano de obra, salidas activas de almacén, compromisos pendientes de órdenes de compra, conceptos sin clasificar y trabajos extra. Buscar vuelve a generar el reporte con la información actual.">
+        info_outline
+      </mat-icon>
+    </header>
 
-    <h2 class="report-tab__title">
-      Clasificación de gastos
-    </h2>
-
-    <p class="report-tab__desc">
-      Selecciona un proyecto para consultar sus gastos agrupados por
-      clasificación homologada, incluyendo mano de obra, almacén,
-      órdenes de compra, conceptos sin clasificar y trabajos extra.
-    </p>
-
-  </header>
-
-
-  <form [formGroup]="formFilters">
-
-    <div class="c-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4">
-
-      <div class="md:col-span-2">
-
-        <app-autocomplete
-          formControlName="projectId"
-          [requireSelection]="true"
-          label="Proyecto"
-          placeholder="Buscar proyecto"
-          [remote]="false"
-          [data]="projects">
+    <form [formGroup]="formFilters">
+      <div class="c-filters classification-report__filter-grid">
+        <app-autocomplete formControlName="projectId"
+          [requireSelection]="true" label="Proyecto" placeholder="Buscar proyecto"
+          [remote]="false" [data]="projects">
         </app-autocomplete>
 
-      </div>
-
-
-      <div class="md:col-span-1">
-
-        <app-btns-section
-          type="search"
-          [hasActiveSearch]="hasActiveSearch"
-          [hasActiveFilters]="hasActiveFilters"
+        <app-btns-section type="search" [preventDoubleClick]="false" [hasActiveSearch]="hasActiveSearch"
+          [hasActiveFilters]="hasActiveFilters" [searchDisabled]="loadingPreview() || loadingProjects()"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
 
-      </div>
-
-
-      <div class="md:col-span-1 flex items-center justify-end">
-
-        <button
-          type="button"
-          class="btn-primary"
-          [disabled]="!hasActiveSearch || loadingPreview()"
-          (click)="downloadPdf()">
-
-          <mat-icon>
-            download
-          </mat-icon>
-
-          <span>
+        <div class="classification-report__download">
+          <button type="button" class="btn-primary"
+            [disabled]="!hasActiveSearch || loadingPreview()"
+            matTooltip="Descarga el PDF visible. Si aún no existe, se genera el reporte del proyecto seleccionado."
+            (click)="downloadPdf()">
+            <mat-icon>download</mat-icon>
             Descargar PDF
-          </span>
-
-        </button>
-
-      </div>
-
-    </div>
-
-  </form>
-
-
-  @if (pdfUrl() || loadingPreview()) {
-
-    <div class="c-pdf-wrap">
-
-      @if (pdfUrl()) {
-
-        <iframe
-          class="c-pdf-viewer"
-          title="Reporte de gastos por clasificación"
-          [src]="pdfUrl()">
-        </iframe>
-
-      } @else {
-
-        <div class="c-pdf-placeholder">
+          </button>
         </div>
+      </div>
+    </form>
 
-      }
+    <app-loading-overlay [visible]="loadingProjects()" [fullscreen]="false"
+      text="Cargando proyectos...">
+    </app-loading-overlay>
+  </section>
 
+  <section class="c-pdf-wrap" [attr.aria-busy]="loadingPreview()">
+    @if (pdfUrl(); as url) {
+      <iframe class="c-pdf-viewer" title="Reporte de gastos por clasificación" [src]="url">
+      </iframe>
+    } @else {
+      <div class="c-pdf-placeholder" aria-live="polite">
+        @if (!loadingPreview() && !loadingProjects()) {
+          <mat-icon>picture_as_pdf</mat-icon>
+          @if (hasActiveSearch) {
+            <strong>Genera el reporte</strong>
+            <span>Selecciona Buscar para consultar el PDF del proyecto.</span>
+          } @else {
+            <strong>Selecciona un proyecto</strong>
+            <span>Consulta sus gastos agrupados por clasificación.</span>
+          }
+        }
+      </div>
+    }
 
-      <app-loading-overlay
-        [visible]="loadingPreview()"
-        text="Generando reporte...">
-      </app-loading-overlay>
-
-    </div>
-
-  }
-
-
-  @if (errorPreview()) {
-
-    <div class="c-preview-error">
-      {{ errorPreview() }}
-    </div>
-
-  }
-
-
-  <app-loading-overlay
-    [visible]="loadingProjects()"
-    [fullscreen]="false"
-    text="Cargando proyectos...">
-  </app-loading-overlay>
+    <app-loading-overlay [visible]="loadingPreview()" [fullscreen]="false"
+      text="Generando reporte...">
+    </app-loading-overlay>
+  </section>
 
 </section>

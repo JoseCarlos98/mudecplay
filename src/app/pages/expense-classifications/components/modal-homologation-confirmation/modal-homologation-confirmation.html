@@ -1,0 +1,91 @@
+<div class="c-modal c-modal--record-action homologation-action-modal">
+  <app-module-header [title]="data.title" [config]="headerConfig" (action)="closeModal()">
+  </app-module-header>
+
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__identity">
+        <div class="c-modal-record-action__icon">
+          <mat-icon aria-hidden="true">{{ data.kind === 'homologate' ? 'link' : data.kind === 'deactivate' ? 'block' : 'restart_alt' }}</mat-icon>
+        </div>
+        <div class="c-modal-record-action__folio">
+          <span class="c-modal-record-action__label">{{ data.subjectLabel }}</span>
+          <div class="c-modal-record-action__tags">
+            <strong>{{ data.subjectName }}</strong>
+            @if (data.kind !== 'homologate') {
+              <span [class.c-form-status--success]="data.kind === 'deactivate'" [class.c-form-status--neutral]="data.kind === 'reactivate'">
+                <span class="c-form-status__tag">{{ data.kind === 'deactivate' ? 'Activo' : 'Inactivo' }}</span>
+              </span>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (data.fields; as fields) {
+        <div class="c-modal-record-action__fields">
+          @for (field of fields; track field.label) {
+            <div class="c-modal-record-action__field">
+              <span class="c-modal-record-action__label">{{ field.label }}</span>
+              <strong>{{ field.value }}</strong>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="c-modal-help" [class.c-modal-help--danger]="data.kind === 'deactivate'"
+      [class.c-modal-help--info]="data.kind === 'homologate'" [class.c-modal-help--success]="data.kind === 'reactivate'">
+      <mat-icon aria-hidden="true">{{ data.kind === 'deactivate' ? 'warning_amber' : 'info_outline' }}</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>{{ data.noteTitle }}</strong>
+        <p>{{ data.note }}</p>
+      </div>
+    </div>
+
+    @if (selection; as details) {
+      <div class="homologation-selection__summary">
+        <div class="homologation-stat"><span>Conceptos</span><strong>{{ conceptCount }}</strong></div>
+        <div class="homologation-stat"><span>Productos históricos</span><strong>{{ productCount }}</strong></div>
+        <div class="homologation-stat"><span>O.C. pendientes asociadas</span><strong>{{ pendingOrderCount }}</strong></div>
+      </div>
+
+      @if (details.outsideFilterCount > 0) {
+        <div class="c-modal-help c-modal-help--warning">
+          <mat-icon aria-hidden="true">warning_amber</mat-icon>
+          <div class="c-modal-help__content">
+            <strong>{{ details.outsideFilterCount }} fuera del filtro actual.</strong>
+            <p>También se homologarán esos registros, ya que forman parte de tu selección.</p>
+          </div>
+        </div>
+      }
+
+      <section class="homologation-selection">
+        <h3>Registros seleccionados ({{ selectedItems.length }})</h3>
+        <ul class="homologation-list">
+          @for (item of visibleItems; track item.key) {
+            <li>
+              <strong>{{ item.displayName }}</strong>
+              <span>{{ item.sourceType === 'concept' ? 'Concepto' : 'Producto histórico' }}
+                @if (item.pendingPurchaseOrderCount > 0) {
+                  · {{ item.pendingPurchaseOrderCount }} O.C. pendientes
+                }
+              </span>
+            </li>
+          }
+        </ul>
+        @if (hasMoreItems) {
+          <button type="button" class="btn-outline homologation-selection__more" [attr.aria-expanded]="expanded()"
+            (click)="expanded.set(!expanded())">
+            <mat-icon aria-hidden="true">{{ expanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
+            {{ expanded() ? 'Mostrar menos' : 'Ver todos (' + selectedItems.length + ')' }}
+          </button>
+        }
+      </section>
+    }
+  </div>
+
+  <app-btns-section type="continue" cancelLabel="Volver" [continueLabel]="data.confirmLabel"
+    [continueVariant]="data.kind === 'deactivate' ? 'danger' : 'primary'"
+    [continueDisabled]="!canConfirm" (action)="onFooterAction($event)">
+  </app-btns-section>
+</div>

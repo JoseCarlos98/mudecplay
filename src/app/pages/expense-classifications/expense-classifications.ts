@@ -1,8 +1,11 @@
 import { CommonModule, } from '@angular/common';
-import { Component, OnInit, computed, inject, signal, } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, } from '@angular/forms';
 import { finalize, forkJoin, } from 'rxjs';
 import { MatIconModule, } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { PageTabsComponent, type PageTab } from '../../shared/ui/page-tabs/page-tabs';
 import { MatPaginatorModule, PageEvent, } from '@angular/material/paginator';
 import * as entity from './interfaces/expense-classifications.interfaces';
 import { ExpenseClassificationsService, } from './services/expense-classifications.service';
@@ -19,6 +22,7 @@ import { toIdForm, } from '../../shared/helpers/general-helpers';
 import { DialogService } from '../../shared/services/dialog.service';
 import { ModalExpenseReportClassification } from './components/modal-expense-report-classification/modal-expense-report-classification';
 import { ModalReassignExpenseClassification } from './components/modal-reassign-expense-classification/modal-reassign-expense-classification';
+import { ModalHomologationConfirmation, type HomologationConfirmationData } from './components/modal-homologation-confirmation/modal-homologation-confirmation';
 // =========================================================
 // HEADER
 // =========================================================
@@ -29,7 +33,8 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     items: [
       'Las clasificaciones inactivas no están disponibles para nuevas homologaciones; las existentes se conservan.',
       'Un grupo solo puede desactivarse si no tiene homologaciones activas asignadas.',
-      'Desactivar una homologación devuelve el concepto a los pendientes por homologar.',
+      'Desactivar una homologación devuelve el concepto a los pendientes si todavía tiene usos elegibles.',
+      'O.C. pendientes cuenta las órdenes en revisión o autorizadas con importe por convertir a gasto. No suma gastos ni modifica sus importes.',
     ],
     kind: 'info',
   },
@@ -68,6 +73,18 @@ const STATUS_OPTIONS: Catalog[] = [
 // =========================================================
 // COLUMNAS: PENDIENTES
 // =========================================================
+// El catálogo actual admite hasta 255 caracteres; no truncar conceptos
+// de O.C. (pueden tener hasta 500) ni bloquear una selección masiva.
+function pendingSelectionIssue(item: entity.ExpenseClassificationPendingItem): string | null {
+    if (item.sourceType !== 'concept') return null;
+    if (!item.normalizedConcept) return 'El concepto no contiene texto válido.';
+    if (Array.from(item.displayName).length > 255 ||
+        Array.from(item.normalizedConcept).length > 255) {
+        return 'El concepto excede los 255 caracteres admitidos por la homologación.';
+    }
+    return null;
+}
+
 const PENDING_COLUMNS: ColumnsConfig[] = [
     {
         key: 'selected',
@@ -76,9 +93,11 @@ const PENDING_COLUMNS: ColumnsConfig[] = [
         align: 'center',
         selectActionType: 'togglePendingSelection',
         selectedResolver: (row: entity.ExpenseClassificationPendingTableRow) => row.selected === true,
-        selectTooltip: (row: entity.ExpenseClassificationPendingTableRow) => row.selected
-            ? 'Quitar de la selección'
-            : 'Seleccionar para homologar',
+        selectDisabledResolver: (row: entity.ExpenseClassificationPendingTableRow) => !!pendingSelectionIssue(row),
+        selectTooltip: (row: entity.ExpenseClassificationPendingTableRow) =>
+            pendingSelectionIssue(row) ?? (row.selected
+                ? 'Quitar de la selección'
+                : 'Seleccionar para homologar'),
     },
     {
         key: 'displayName',
@@ -107,6 +126,13 @@ const PENDING_COLUMNS: ColumnsConfig[] = [
         align: 'right',
         sortable: true,
         sortKey: 'purchase_count',
+    },
+    {
+        key: 'pendingPurchaseOrderCount',
+        label: 'O.C. pendientes',
+        align: 'right',
+        sortable: true,
+        sortKey: 'pending_purchase_order_count',
     },
 ];
 const PENDING_DISPLAYED_COLUMNS = PENDING_COLUMNS.map((column) => column.key);
@@ -190,6 +216,8 @@ function resolveSourceTypeVariant(sourceType: entity.ExpenseClassificationSource
         CommonModule,
         ReactiveFormsModule,
         MatIconModule,
+        MatTooltipModule,
+        PageTabsComponent,
         MatPaginatorModule,
         ModuleHeader,
         DataTable,
@@ -208,6 +236,24 @@ export class ExpenseClassifications implements OnInit {
     private readonly service = inject(ExpenseClassificationsService);
     private readonly fb = inject(FormBuilder);
     private readonly dialogService = inject(DialogService);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly confirmationOpen = signal(false);
+
+    // El modal solo devuelve la decisión. El componente conserva las peticiones,
+    // sus estados de carga y la recarga posterior exclusivamente al confirmar.
+    private openHomologationConfirmation(data: HomologationConfirmationData, onConfirm: () => void): void {
+        if (this.confirmationOpen()) return;
+        const dialogRef = this.dialogService.open(ModalHomologationConfirmation, data, 'small');
+        this.confirmationOpen.set(true);
+        dialogRef.afterClosed()
+            .pipe(
+                takeUntilDestroyed(this.destroyRef),
+                finalize(() => this.confirmationOpen.set(false)),
+            )
+            .subscribe((confirmed: boolean | null | undefined) => {
+                if (confirmed === true) onConfirm();
+            });
+    }
     // =========================================================
     // UI
     // =========================================================
@@ -215,6 +261,19 @@ export class ExpenseClassifications implements OnInit {
     mappingSorts: entity.ExpenseClassificationSortItem[] = [];
     readonly headerConfig = HEADER_CONFIG;
     readonly activeTab = signal<entity.ExpenseClassificationsTab>('pending');
+
+    get pageTabs(): PageTab[] {
+        return [
+            { id: 'pending', label: 'Pendientes', icon: 'pending_actions', count: this.pendingResponse.meta.total },
+            { id: 'homologated', label: 'Homologados', icon: 'task_alt' },
+        ];
+    }
+
+    onPageTabChange(tab: string): void {
+        if (tab === 'pending' || tab === 'homologated') {
+            this.setActiveTab(tab);
+        }
+    }
     readonly pendingColumns = PENDING_COLUMNS;
     readonly pendingDisplayedColumns = PENDING_DISPLAYED_COLUMNS;
     readonly mappingColumns = MAPPING_COLUMNS;
@@ -276,6 +335,17 @@ export class ExpenseClassifications implements OnInit {
             ? this.activeClassifications
             : this.inactiveClassifications;
     }
+    get filteredClassifications(): entity.ExpenseReportClassification[] {
+        const normalize = (value: string): string => String(value ?? '').normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim()
+            .toLowerCase();
+        const search = normalize(this.classificationSearchControl.getRawValue());
+        return search
+            ? this.visibleClassifications.filter((item) => normalize(item.name).includes(search))
+            : this.visibleClassifications;
+    }
+
     get selectedClassificationName(): string {
         const classification = this.selectedClassification;
         if (!classification) {
@@ -309,6 +379,8 @@ export class ExpenseClassifications implements OnInit {
     get pendingVisibleRows(): entity.ExpenseClassificationPendingTableRow[] {
         return this.pendingRows;
     }
+    pendingSelectableCount = 0;
+
     readonly selectedPendingKeys = signal<Set<string>>(new Set<string>());
     /*
   
@@ -320,6 +392,15 @@ export class ExpenseClassifications implements OnInit {
     readonly selectedPendingItems = signal<Map<string, entity.ExpenseClassificationPendingItem>>(new Map<string, entity.ExpenseClassificationPendingItem>());
     readonly selectedPendingCount = computed(() => this.selectedPendingKeys()
         .size);
+
+    // La selección persiste al filtrar. Mostrar el subtotal fuera del resultado
+    // evita homologar elementos ocultos sin que el usuario conozca el alcance.
+    get selectedPendingOutsideResultsCount(): number {
+        const selected = this.selectedPendingKeys();
+        const inResults = this.pendingRows.reduce((count, row) =>
+            count + (selected.has(row.id) ? 1 : 0), 0);
+        return selected.size - inResults;
+    }
     // =========================================================
     // HOMOLOGADOS
     // =========================================================
@@ -418,6 +499,8 @@ export class ExpenseClassifications implements OnInit {
     // =========================================================
     // FORMULARIOS
     // =========================================================
+    // Filtro local del catálogo, independiente de los filtros de gastos.
+    readonly classificationSearchControl = this.fb.control<string>('', { nonNullable: true });
     readonly pendingFilterForm = this.fb.group({
         search: this.fb.control<string>('', {
             nonNullable: true,
@@ -601,7 +684,7 @@ export class ExpenseClassifications implements OnInit {
             mode: 'create',
         };
         this.dialogService
-            .open(ModalExpenseReportClassification, modalData, 'medium')
+            .open(ModalExpenseReportClassification, modalData, 'small')
             .afterClosed()
             .subscribe((classification: entity.ExpenseReportClassification | null) => {
                 if (!classification?.id) {
@@ -671,7 +754,7 @@ export class ExpenseClassifications implements OnInit {
             classification,
         };
         this.dialogService
-            .open(ModalExpenseReportClassification, modalData, 'medium')
+            .open(ModalExpenseReportClassification, modalData, 'small')
             .afterClosed()
             .subscribe((updatedClassification: entity.ExpenseReportClassification | null) => {
                 if (!updatedClassification?.id) {
@@ -711,21 +794,15 @@ export class ExpenseClassifications implements OnInit {
             this.loadingClassifications()) {
             return;
         }
-        this.dialogService
-            .confirm({
-                title: 'Desactivar clasificación',
-                message: `¿Deseas desactivar "${classification.name}"? ` +
-                    'Dejará de estar disponible para nuevas homologaciones. ' +
-                    'Las homologaciones existentes no se eliminan.',
-                confirmText: 'Desactivar',
-                cancelText: 'Cancelar',
-            })
-            .subscribe((confirmed: boolean) => {
-                if (!confirmed) {
-                    return;
-                }
-                this.deactivateSelectedClassification(classification.id);
-            });
+        this.openHomologationConfirmation({
+            kind: 'deactivate',
+            title: 'Desactivar clasificación',
+            subjectLabel: 'Clasificación',
+            subjectName: classification.name,
+            confirmLabel: 'Desactivar',
+            noteTitle: 'Dejará de estar disponible para nuevas homologaciones.',
+            note: 'Solo se puede desactivar si no tiene homologaciones activas. Se conserva el historial y no se modifican los importes.',
+        }, () => this.deactivateSelectedClassification(classification.id));
     }
     private deactivateSelectedClassification(classificationId: number): void {
         this.loadingClassifications
@@ -755,20 +832,15 @@ export class ExpenseClassifications implements OnInit {
             this.loadingClassifications()) {
             return;
         }
-        this.dialogService
-            .confirm({
-                title: 'Reactivar clasificación',
-                message: `¿Deseas reactivar "${classification.name}"? ` +
-                    'Volverá a estar disponible para nuevas homologaciones.',
-                confirmText: 'Reactivar',
-                cancelText: 'Cancelar',
-            })
-            .subscribe((confirmed: boolean) => {
-                if (!confirmed) {
-                    return;
-                }
-                this.reactivateSelectedClassification(classification.id);
-            });
+        this.openHomologationConfirmation({
+            kind: 'reactivate',
+            title: 'Reactivar clasificación',
+            subjectLabel: 'Clasificación',
+            subjectName: classification.name,
+            confirmLabel: 'Reactivar',
+            noteTitle: 'Volverá a estar disponible.',
+            note: 'Podrás asignarle conceptos nuevamente. No se reactivan automáticamente las homologaciones inactivas.',
+        }, () => this.reactivateSelectedClassification(classification.id));
     }
     private reactivateSelectedClassification(classificationId: number): void {
         this.loadingClassifications
@@ -798,6 +870,7 @@ export class ExpenseClassifications implements OnInit {
     private setPendingItems(items: entity.ExpenseClassificationPendingItem[]): void {
         this.pendingItems =
             items;
+        this.pendingSelectableCount = items.filter(item => !pendingSelectionIssue(item)).length;
         const selected = this.selectedPendingKeys();
         this.pendingRows =
             items.map((item) => {
@@ -805,6 +878,7 @@ export class ExpenseClassifications implements OnInit {
                 return {
                     ...item,
                     id,
+                    pendingPurchaseOrderCount: item.pendingPurchaseOrderCount ?? 0,
                     sourceTypeLabel: item.sourceType ===
                         'concept'
                         ? 'Concepto'
@@ -832,6 +906,7 @@ export class ExpenseClassifications implements OnInit {
         this.togglePendingSelection(event.row);
     }
     private togglePendingSelection(row: entity.ExpenseClassificationPendingTableRow): void {
+        if (pendingSelectionIssue(row)) return;
         const nextKeys = new Set(this.selectedPendingKeys());
         const nextItems = new Map(this.selectedPendingItems());
         if (nextKeys.has(row.id)) {
@@ -859,6 +934,7 @@ export class ExpenseClassifications implements OnInit {
         const nextKeys = new Set(this.selectedPendingKeys());
         const nextItems = new Map(this.selectedPendingItems());
         for (const row of this.pendingRows) {
+            if (pendingSelectionIssue(row)) continue;
             nextKeys.add(row.id);
             nextItems.set(row.id, row);
         }
@@ -1267,39 +1343,32 @@ export class ExpenseClassifications implements OnInit {
         if (!group || !group.isActive || this.savingGroup()) {
             return;
         }
-        this.dialogService
-            .confirm({
-                title: 'Desactivar grupo',
-                message: `¿Deseas desactivar "${group.name}"? ` +
-                    'Solo será posible si no tiene homologaciones activas asignadas.',
-                confirmText: 'Desactivar',
-                cancelText: 'Cancelar',
-            })
-            .subscribe((confirmed: boolean) => {
-                if (!confirmed) {
-                    return;
-                }
-                this.changeSelectedGroupStatus(group, false);
-            });
+        this.openHomologationConfirmation({
+            kind: 'deactivate',
+            title: 'Desactivar grupo',
+            subjectLabel: 'Grupo homologado',
+            subjectName: group.name,
+            fields: [{ label: 'Clasificación', value: group.classification.name }],
+            confirmLabel: 'Desactivar',
+            noteTitle: 'El grupo dejará de estar disponible.',
+            note: 'Solo se puede desactivar si no tiene homologaciones activas asignadas. Se conserva la clasificación y el historial.',
+        }, () => this.changeSelectedGroupStatus(group, false));
     }
     confirmReactivateSelectedGroup(): void {
         const group = this.selectedGroup;
         if (!group || group.isActive || this.savingGroup()) {
             return;
         }
-        this.dialogService
-            .confirm({
-                title: 'Reactivar grupo',
-                message: `¿Deseas reactivar "${group.name}"?`,
-                confirmText: 'Reactivar',
-                cancelText: 'Cancelar',
-            })
-            .subscribe((confirmed: boolean) => {
-                if (!confirmed) {
-                    return;
-                }
-                this.changeSelectedGroupStatus(group, true);
-            });
+        this.openHomologationConfirmation({
+            kind: 'reactivate',
+            title: 'Reactivar grupo',
+            subjectLabel: 'Grupo homologado',
+            subjectName: group.name,
+            fields: [{ label: 'Clasificación', value: group.classification.name }],
+            confirmLabel: 'Reactivar',
+            noteTitle: 'El grupo volverá a estar disponible.',
+            note: 'Podrás asignar homologaciones de la misma clasificación. No se reasignan automáticamente los conceptos.',
+        }, () => this.changeSelectedGroupStatus(group, true));
     }
     private changeSelectedGroupStatus(group: entity.ExpenseReportGroup, activate: boolean): void {
         const classificationId = group.classification.id;
@@ -1369,21 +1438,19 @@ export class ExpenseClassifications implements OnInit {
         if (this.changingMappingStatus()) {
             return;
         }
-        this.dialogService
-            .confirm({
-                title: 'Reactivar homologación',
-                message: `¿Deseas reactivar la homologación de "${mapping.displayName}"? ` +
-                    `Volverá a clasificarse como "${mapping.classification.name}" ` +
-                    `y dejará de aparecer entre los pendientes por homologar.`,
-                confirmText: 'Reactivar',
-                cancelText: 'Cancelar',
-            })
-            .subscribe((confirmed: boolean) => {
-                if (!confirmed) {
-                    return;
-                }
-                this.reactivateMapping(mapping);
-            });
+        this.openHomologationConfirmation({
+            kind: 'reactivate',
+            title: 'Reactivar homologación',
+            subjectLabel: mapping.sourceType === 'concept' ? 'Concepto' : 'Producto histórico',
+            subjectName: mapping.displayName,
+            fields: [
+                { label: 'Clasificación', value: mapping.classification.name },
+                { label: 'Grupo después de reactivar', value: 'Sin asignar' },
+            ],
+            confirmLabel: 'Reactivar',
+            noteTitle: 'Volverá a homologarse bajo su clasificación.',
+            note: 'La clasificación debe estar activa. El grupo quedará sin asignar y dejará de aparecer entre los pendientes. No cambian los importes.',
+        }, () => this.reactivateMapping(mapping));
     }
     // =========================================================
     // HOMOLOGADOS:
@@ -1437,21 +1504,19 @@ export class ExpenseClassifications implements OnInit {
         if (this.changingMappingStatus()) {
             return;
         }
-        this.dialogService
-            .confirm({
-                title: 'Desactivar homologación',
-                message: `¿Deseas desactivar la homologación de "${mapping.displayName}"? ` +
-                    `Dejará de clasificarse como "${mapping.classification.name}" ` +
-                    `y volverá a aparecer entre los pendientes por homologar.`,
-                confirmText: 'Desactivar',
-                cancelText: 'Cancelar',
-            })
-            .subscribe((confirmed: boolean) => {
-                if (!confirmed) {
-                    return;
-                }
-                this.deactivateMapping(mapping);
-            });
+        this.openHomologationConfirmation({
+            kind: 'deactivate',
+            title: 'Desactivar homologación',
+            subjectLabel: mapping.sourceType === 'concept' ? 'Concepto' : 'Producto histórico',
+            subjectName: mapping.displayName,
+            fields: [
+                { label: 'Clasificación actual', value: mapping.classification.name },
+                { label: 'Grupo actual', value: mapping.group?.name || 'Sin asignar' },
+            ],
+            confirmLabel: 'Desactivar',
+            noteTitle: 'Dejará de agruparse en esta clasificación.',
+            note: 'Volverá a pendientes si todavía tiene usos elegibles. Se conserva el historial y no se modifican gastos, órdenes de compra ni importes.',
+        }, () => this.deactivateMapping(mapping));
     }
     // =========================================================
     // HOMOLOGADOS:
@@ -1514,7 +1579,7 @@ export class ExpenseClassifications implements OnInit {
             classifications,
         };
         this.dialogService
-            .open(ModalReassignExpenseClassification, modalData, 'medium')
+            .open(ModalReassignExpenseClassification, modalData, 'small')
             .afterClosed()
             .subscribe((changed: boolean | null) => {
                 if (!changed) {
@@ -1598,68 +1663,43 @@ export class ExpenseClassifications implements OnInit {
     // HOMOLOGAR SELECCIONADOS
     // =========================================================
     classifySelectedPending(): void {
-        if (this.classifyingPending()) {
-            return;
-        }
-        const classificationId = this.selectedClassificationId();
-        if (!classificationId ||
-            !this.selectedClassificationIsActive) {
-            return;
-        }
-        const selectedItems = Array.from(this.selectedPendingItems()
-            .values());
-        if (selectedItems.length === 0) {
-            return;
-        }
-        /*
-    
-         * Convertimos cada pendiente al contrato
-    
-         * que espera POST /classify.
-    
-         *
-    
-         * CONCEPTO:
-    
-         * {
-    
-         *   sourceType: 'concept',
-    
-         *   conceptName: 'gasolina magna'
-    
-         * }
-    
-         *
-    
-         * PRODUCTO HISTÓRICO:
-    
-         * {
-    
-         *   sourceType: 'product',
-    
-         *   productId: 123
-    
-         * }
-    
-         */
-        const items: entity.ExpenseClassificationSelection[] = selectedItems
-            .map((item): entity.ExpenseClassificationSelection => {
-                if (item.sourceType ===
-                    'concept') {
-                    return {
-                        sourceType: 'concept',
-                        conceptName: item.displayName,
-                    };
-                }
-                return {
-                    sourceType: 'product',
-                    productId: item.productId,
-                };
-            });
+        if (this.classifyingPending() || this.confirmationOpen()) return;
+        const classification = this.selectedClassification;
+        if (!classification?.id || !classification.isActive) return;
+        const selectedItems = Array.from(this.selectedPendingItems().values());
+        if (!selectedItems.length || selectedItems.some(item => pendingSelectionIssue(item))) return;
+
+        // Capturar el destino y los registros exactos (incluidos los que están
+        // fuera del filtro). No se construye otro payload al cerrar el diálogo.
         const payload: entity.BulkClassifyExpensePendingPayload = {
-            classificationId,
-            items,
+            classificationId: classification.id,
+            items: selectedItems.map((item): entity.ExpenseClassificationSelection =>
+                item.sourceType === 'concept'
+                    ? { sourceType: 'concept', conceptName: item.displayName }
+                    : { sourceType: 'product', productId: item.productId }),
         };
+        this.openHomologationConfirmation({
+            kind: 'homologate',
+            title: 'Confirmar homologación',
+            subjectLabel: 'Clasificación de destino',
+            subjectName: classification.name,
+            confirmLabel: 'Homologar seleccionados',
+            noteTitle: 'Se asignarán los registros seleccionados a esta clasificación.',
+            note: 'Se agruparán en los reportes y dejarán de estar pendientes. No se modifican documentos, gastos, órdenes de compra ni importes.',
+            selection: {
+                items: selectedItems.map(item => ({
+                    key: this.getPendingKey(item),
+                    displayName: item.displayName,
+                    sourceType: item.sourceType,
+                    pendingPurchaseOrderCount: item.pendingPurchaseOrderCount ?? 0,
+                })),
+                outsideFilterCount: this.selectedPendingOutsideResultsCount,
+            },
+        }, () => this.executeClassifyPending(payload));
+    }
+
+    private executeClassifyPending(payload: entity.BulkClassifyExpensePendingPayload): void {
+        if (this.classifyingPending()) return;
         this.classifyingPending
             .set(true);
         this.service
