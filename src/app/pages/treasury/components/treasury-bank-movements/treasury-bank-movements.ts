@@ -13,7 +13,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 
 // UI compartidos
-import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
+import { TreasuryBankHeader } from '../treasury-bank-header/treasury-bank-header';
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { DataTable } from '../../../../shared/ui/data-table/data-table';
 import {
@@ -245,7 +245,7 @@ function resolveMovementStatusVariant(
     CommonModule,
 
     // UI
-    ModuleHeader,
+    TreasuryBankHeader,
     DataTable,
     BtnsSection,
     InputDate,

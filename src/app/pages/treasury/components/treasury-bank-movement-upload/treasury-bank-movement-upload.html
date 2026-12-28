@@ -1,6 +1,7 @@
 <div class="treasury-upload-page">
   <div class="card-content-form treasury-upload-header">
-    <app-module-header title="Cargar movimientos bancarios" [config]="headerConfig">
+    <app-module-header title="Cargar movimientos bancarios" [config]="headerConfig"
+      (action)="onHeaderAction($event)">
     </app-module-header>
 
     <p class="treasury-upload-header__desc">

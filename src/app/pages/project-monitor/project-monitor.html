@@ -1,1532 +1,235 @@
-<div class="project-monitor">
+<div class="project-monitor" [class.project-monitor--large]="size() === 'large'">
+  <section class="card-content-form shadow-md monitor-header">
+    <app-module-header title="Monitor de proyectos" [config]="headerConfig"></app-module-header>
 
-
-  <!-- ================================================== -->
-  <!-- CONTENEDOR PRINCIPAL -->
-  <!-- ================================================== -->
-
-  <div class="project-monitor__shell shadow-md">
-
-
-    <!-- ================================================== -->
-    <!-- HEADER GLOBAL MUDECPLAY -->
-    <!-- ================================================== -->
-
-    <app-module-header
-      title="Monitor de proyectos"
-      [config]="headerConfig">
-    </app-module-header>
-
-
-    <!-- ================================================== -->
-    <!-- SUBHEADER / ACTUALIZACIÓN -->
-    <!-- ================================================== -->
-
-    <div class="project-monitor__subheader">
-
-
-      <p class="project-monitor__description">
-
-        Resumen del desempeño financiero de los
-        proyectos activos en MUDECPLAY.
-
-      </p>
-
-
-      <div class="project-monitor__actions">
-
-
-        @if (
-          monitor()?.generatedAt
-        ) {
-
-          <div class="project-monitor__updated">
-
-            <mat-icon>
-              schedule
-            </mat-icon>
-
-
-            <span>
-
-              Última actualización:
-
-              <strong>
-
-                {{
-                  monitor()!.generatedAt
-                    | date:
-                      'dd MMM yyyy, hh:mm:ss a'
-                }}
-
-              </strong>
-
-            </span>
-
-          </div>
-
-        }
-
-
-        
-
+    <div class="monitor-toolbar">
+      <div class="monitor-description">
+        <span>Situación financiera de los proyectos activos.</span>
+        <span class="monitor-currency">Importes en MXN</span>
       </div>
-
+      <div class="monitor-toolbar__right">
+        <div class="monitor-update">
+          @if (monitor(); as current) {
+            <mat-icon aria-hidden="true">schedule</mat-icon>
+            <span>Última actualización:
+              <strong>{{ current.generatedAt | date:'dd/MM/yyyy, HH:mm:ss':undefined:'es-MX' }}</strong>
+            </span>
+          }
+          @if (error()) {
+            <span class="monitor-update__warning" role="status">
+              <mat-icon aria-hidden="true">warning_amber</mat-icon>
+              {{ monitor() ? 'Sin actualizar' : 'No disponible' }}
+            </span>
+          }
+        </div>
+        <div class="monitor-size" role="group" aria-label="Tamaño de lectura">
+          <button type="button" [class.monitor-size__selected]="size() === 'normal'"
+            [attr.aria-pressed]="size() === 'normal'" (click)="setSize('normal')">Normal</button>
+          <button type="button" [class.monitor-size__selected]="size() === 'large'"
+            [attr.aria-pressed]="size() === 'large'" (click)="setSize('large')">
+            <mat-icon aria-hidden="true">format_size</mat-icon> Grande
+          </button>
+        </div>
+      </div>
     </div>
 
-
-    <!-- ================================================== -->
-    <!-- ERROR -->
-    <!-- ================================================== -->
-
-    @if (
-      error()
-    ) {
-
-      <div class="project-monitor__error">
-
-        <mat-icon>
-          warning
-        </mat-icon>
-
-        <span>
-          {{ error() }}
-        </span>
-
-      </div>
-
-    }
-
-
-    <!-- ================================================== -->
-    <!-- CARGA INICIAL -->
-    <!-- ================================================== -->
-
-    @if (
-      loading() &&
-      !monitor()
-    ) {
-
-      <div class="project-monitor__initial-loading">
-
-        <mat-icon>
-          sync
-        </mat-icon>
-
-        <span>
-          Cargando monitor...
-        </span>
-
-      </div>
-
-    }
-
-
-    <!-- ================================================== -->
-    <!-- DATOS -->
-    <!-- ================================================== -->
-
-    @if (
-      monitor();
-      as data
-    ) {
-
-
-      <!-- ================================================ -->
-      <!-- RESUMEN SUPERIOR -->
-      <!-- ================================================ -->
-
+    @if (monitor(); as data) {
       <div class="monitor-summary">
-
-
-        <!-- ============================================== -->
-        <!-- FLUJO DISPONIBLE -->
-        <!-- ============================================== -->
-
         <article class="monitor-summary-card">
-
-
-          <header class="monitor-summary-card__header">
-
-            <span class="monitor-summary-card__icon">
-
-              <mat-icon>
-                account_balance_wallet
-              </mat-icon>
-
-            </span>
-
-
-            <h2>
-              Flujo disponible
-            </h2>
-
-          </header>
-
-
-          <div class="monitor-traffic">
-
-
-            <!-- VERDE -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--green
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .green
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .green
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                &gt; 20%
-              </small>
-
-            </div>
-
-
-            <!-- AMARILLO -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--yellow
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .yellow
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .yellow
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                0% a 20%
-              </small>
-
-            </div>
-
-
-            <!-- ROJO -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--red
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .red
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .red
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                &lt; 0%
-              </small>
-
-            </div>
-
-
-            <!-- SIN MONTO -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--neutral
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .neutral
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .availableFlowTrafficLight
-                    .neutral
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                Sin monto
-              </small>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- ============================================== -->
-        <!-- PROYECTOS ACTIVOS -->
-        <!-- ============================================== -->
-
-        <article
-          class="
-            monitor-summary-card
-            monitor-summary-card--projects
-          ">
-
-
-          <header class="monitor-summary-card__header">
-
-            <span class="monitor-summary-card__icon">
-
-              <mat-icon>
-                folder_open
-              </mat-icon>
-
-            </span>
-
-
-            <h2>
-              Proyectos activos
-            </h2>
-
-          </header>
-
-
-          <div class="monitor-active-projects">
-
-            <strong>
-
-              {{
-                data.activeProjects.count
-              }}
-
-            </strong>
-
-
-            <span>
-
-              {{
-                data.activeProjects.percent
-                  | number:'1.0-2'
-              }}%
-
-            </span>
-
-
-            <div class="monitor-active-projects__detail">
-
-              <span>
-
-                <b>
-                  {{
-                    data
-                      .activeProjects
-                      .withAmountCount
-                  }}
-                </b>
-
-                con monto
-
-              </span>
-
-
-              <span>
-
-                <b>
-                  {{
-                    data
-                      .activeProjects
-                      .withoutAmountCount
-                  }}
-                </b>
-
-                sin monto
-
-              </span>
-
-            </div>
-
-          </div>
-
-        </article>
-
-
-        <!-- ============================================== -->
-        <!-- UTILIDAD ESTIMADA -->
-        <!-- ============================================== -->
-
-        <article class="monitor-summary-card">
-
-
-          <header class="monitor-summary-card__header">
-
-            <span class="monitor-summary-card__icon">
-
-              <mat-icon>
-                monitoring
-              </mat-icon>
-
-            </span>
-
-
-            <h2>
-              Utilidad estimada
-            </h2>
-
-          </header>
-
-
-          <div class="monitor-traffic">
-
-
-            <!-- VERDE -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--green
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .green
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .green
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                &gt; 20%
-              </small>
-
-            </div>
-
-
-            <!-- AMARILLO -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--yellow
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .yellow
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .yellow
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                9% a 20%
-              </small>
-
-            </div>
-
-
-            <!-- ROJO -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--red
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .red
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .red
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                &lt; 9%
-              </small>
-
-            </div>
-
-
-            <!-- SIN MONTO -->
-
-            <div class="monitor-traffic__item">
-
-              <span
-                class="
-                  monitor-light
-                  monitor-light--neutral
-                ">
-              </span>
-
-
-              <strong>
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .neutral
-                    .count
-                }}
-
-              </strong>
-
-
-              <span class="monitor-traffic__percent">
-
-                {{
-                  data
-                    .estimatedProfitTrafficLight
-                    .neutral
-                    .percent
-                    | number:'1.0-2'
-                }}%
-
-              </span>
-
-
-              <small>
-                Sin monto
-              </small>
-
-            </div>
-
-          </div>
-
-        </article>
-
-      </div>
-
-
-      <!-- ================================================ -->
-      <!-- TABLA -->
-      <!-- ================================================ -->
-
-      <section class="monitor-table-card">
-
-
-        <div class="monitor-table-scroll">
-
-
-          <table class="monitor-table">
-
-
-            <!-- ========================================== -->
-            <!-- HEADER STICKY -->
-            <!-- ========================================== -->
-
-            <thead>
-
-              <tr>
-
-                <th>
-                  Proyecto
-                </th>
-
-                <th>
-                  Total de proyecto
-                </th>
-
-                <th>
-                  Facturado
-                </th>
-
-                <th>
-                  Cobrado
-                </th>
-
-                <th>
-                  Invertido
-                </th>
-
-                <th>
-                  Flujo disponible
-                </th>
-
-                <th>
-                  CxC
-                </th>
-
-                <th>
-                  Utilidad estimada
-                </th>
-
-              </tr>
-
-            </thead>
-
-
-            <!-- ========================================== -->
-            <!-- PROYECTOS -->
-            <!-- ========================================== -->
-
-            <tbody>
-
-
-              @for (
-                project
-                of data.projects;
-                track project.projectId
-              ) {
-
-                <tr
-                  [class.monitor-table__row--without-amount]="
-                    !project.hasProjectAmount
-                  ">
-
-
-                  <!-- ==================================== -->
-                  <!-- PROYECTO -->
-                  <!-- ==================================== -->
-
-                  <td class="monitor-table__project">
-
-                    <div class="monitor-project-name">
-
-                      <span>
-                        {{ project.projectName }}
-                      </span>
-
-
-                      @if (
-                        !project.hasProjectAmount
-                      ) {
-
-                        <!-- <span class="monitor-no-amount-badge">
-                          Sin monto
-                        </span> -->
-
-                      }
-
-                    </div>
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- TOTAL PROYECTO -->
-                  <!-- ==================================== -->
-
-                  <td>
-
-                    @if (
-                      project.hasProjectAmount
-                    ) {
-
-                      <strong>
-
-                        {{
-                          project
-                            .totalProject
-                            .amount
-                            | currency:
-                              'MXN':
-                              'symbol-narrow':
-                              '1.2-2'
-                        }}
-
-                      </strong>
-
-
-                      <small>
-                        100%
-                      </small>
-
-                    } @else {
-
-                      <strong class="monitor-table__undefined">
-                        Sin monto definido
-                      </strong>
-
-                      <small>
-                        —
-                      </small>
-
-                    }
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- FACTURADO -->
-                  <!-- ==================================== -->
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        project
-                          .invoiced
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      @if (
-                        project.invoiced.percent !==
-                        null
-                      ) {
-
-                        {{
-                          project
-                            .invoiced
-                            .percent
-                            | number:'1.0-2'
-                        }}%
-
-                      } @else {
-
-                        —
-
-                      }
-
-                    </small>
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- COBRADO -->
-                  <!-- ==================================== -->
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        project
-                          .collected
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      @if (
-                        project.collected.percent !==
-                        null
-                      ) {
-
-                        {{
-                          project
-                            .collected
-                            .percent
-                            | number:'1.0-2'
-                        }}%
-
-                      } @else {
-
-                        —
-
-                      }
-
-                    </small>
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- INVERTIDO -->
-                  <!-- ==================================== -->
-
-                  <td
-                    [class.monitor-table__danger]="
-                      project
-                        .invested
-                        .overBudget
-                    ">
-
-                    <strong>
-
-                      {{
-                        project
-                          .invested
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      @if (
-                        project.invested.percent !==
-                        null
-                      ) {
-
-                        {{
-                          project
-                            .invested
-                            .percent
-                            | number:'1.0-2'
-                        }}%
-
-                      } @else {
-
-                        —
-
-                      }
-
-                    </small>
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- FLUJO DISPONIBLE -->
-                  <!-- ==================================== -->
-
-                  <td>
-
-                    <div class="monitor-status-cell">
-
-
-                      <span
-                        class="
-                          monitor-light
-                          monitor-light--small
-                        "
-                        [class.monitor-light--green]="
-                          project
-                            .availableFlow
-                            .status ===
-                          'green'
-                        "
-                        [class.monitor-light--yellow]="
-                          project
-                            .availableFlow
-                            .status ===
-                          'yellow'
-                        "
-                        [class.monitor-light--red]="
-                          project
-                            .availableFlow
-                            .status ===
-                          'red'
-                        "
-                        [class.monitor-light--neutral]="
-                          project
-                            .availableFlow
-                            .status ===
-                          'neutral'
-                        ">
-                      </span>
-
-
-                      <div
-                        [class.monitor-table__danger]="
-                          project
-                            .availableFlow
-                            .status ===
-                          'red'
-                        ">
-
-                        <strong>
-
-                          {{
-                            project
-                              .availableFlow
-                              .amount
-                              | currency:
-                                'MXN':
-                                'symbol-narrow':
-                                '1.2-2'
-                          }}
-
-                        </strong>
-
-
-                        <small>
-
-                          @if (
-                            project
-                              .availableFlow
-                              .percent !==
-                            null
-                          ) {
-
-                            {{
-                              project
-                                .availableFlow
-                                .percent
-                                | number:'1.0-2'
-                            }}%
-
-                          } @else {
-
-                            —
-
-                          }
-
-                        </small>
-
-                      </div>
-
-                    </div>
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- CXC -->
-                  <!-- ==================================== -->
-
-                  <td>
-
-                    @if (
-                      project.hasProjectAmount
-                    ) {
-
-                      <strong>
-
-                        {{
-                          project
-                            .accountsReceivable
-                            .amount
-                            | currency:
-                              'MXN':
-                              'symbol-narrow':
-                              '1.2-2'
-                        }}
-
-                      </strong>
-
-
-                      <small>
-
-                        {{
-                          project
-                            .accountsReceivable
-                            .percent
-                            | number:'1.0-2'
-                        }}%
-
-                      </small>
-
-                    } @else {
-
-                      <strong class="monitor-table__undefined">
-                        —
-                      </strong>
-
-                      <small>
-                        Sin base
-                      </small>
-
-                    }
-
-                  </td>
-
-
-                  <!-- ==================================== -->
-                  <!-- UTILIDAD ESTIMADA -->
-                  <!-- ==================================== -->
-
-                  <td>
-
-                    @if (
-                      project.hasProjectAmount
-                    ) {
-
-                      <div class="monitor-status-cell">
-
-
-                        <span
-                          class="
-                            monitor-light
-                            monitor-light--small
-                          "
-                          [class.monitor-light--green]="
-                            project
-                              .estimatedProfit
-                              .status ===
-                            'green'
-                          "
-                          [class.monitor-light--yellow]="
-                            project
-                              .estimatedProfit
-                              .status ===
-                            'yellow'
-                          "
-                          [class.monitor-light--red]="
-                            project
-                              .estimatedProfit
-                              .status ===
-                            'red'
-                          ">
-                        </span>
-
-
-                        <div
-                          [class.monitor-table__danger]="
-                            project
-                              .estimatedProfit
-                              .status ===
-                            'red'
-                          ">
-
-                          <strong>
-
-                            {{
-                              project
-                                .estimatedProfit
-                                .amount
-                                | currency:
-                                  'MXN':
-                                  'symbol-narrow':
-                                  '1.2-2'
-                            }}
-
-                          </strong>
-
-
-                          <small>
-
-                            {{
-                              project
-                                .estimatedProfit
-                                .percent
-                                | number:'1.0-2'
-                            }}%
-
-                          </small>
-
-                        </div>
-
-                      </div>
-
-                    } @else {
-
-                      <div class="monitor-status-cell">
-
-
-                        <span
-                          class="
-                            monitor-light
-                            monitor-light--small
-                            monitor-light--neutral
-                          ">
-                        </span>
-
-
-                        <div>
-
-                          <strong class="monitor-table__undefined">
-                            —
-                          </strong>
-
-                          <small>
-                            Sin base
-                          </small>
-
-                        </div>
-
-                      </div>
-
-                    }
-
-                  </td>
-
-                </tr>
-
-              }
-
-
-              @empty {
-
-                <tr>
-
-                  <td
-                    colspan="8"
-                    class="monitor-table__empty">
-
-                    No hay proyectos activos para mostrar.
-
-                  </td>
-
-                </tr>
-
-              }
-
-            </tbody>
-
-
-            <!-- ========================================== -->
-            <!-- TOTAL STICKY -->
-            <!-- ========================================== -->
-
-            @if (
-              data.projects.length >
-              0
-            ) {
-
-              <tfoot>
-
-                <tr>
-
-
-                  <td>
-
-                    <strong>
-                      TOTAL
-                    </strong>
-
-                    <small>
-                      Proyectos con monto
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .totalProject
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .totalProject
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .invoiced
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .invoiced
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .collected
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .collected
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .invested
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .invested
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .availableFlow
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .availableFlow
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .accountsReceivable
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .accountsReceivable
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-
-                  <td>
-
-                    <strong>
-
-                      {{
-                        data
-                          .totals
-                          .estimatedProfit
-                          .amount
-                          | currency:
-                            'MXN':
-                            'symbol-narrow':
-                            '1.2-2'
-                      }}
-
-                    </strong>
-
-
-                    <small>
-
-                      {{
-                        data
-                          .totals
-                          .estimatedProfit
-                          .percent
-                          | number:'1.0-2'
-                      }}%
-
-                    </small>
-
-                  </td>
-
-                </tr>
-
-              </tfoot>
-
+          <header class="monitor-summary-card__header monitor-summary-card__header--flow">
+            <span class="monitor-summary-card__icon"><mat-icon aria-hidden="true">account_balance_wallet</mat-icon></span>
+            <h3>Flujo disponible</h3>
+            @if (data.totals.netAvailableFlow; as net) {
+              <div class="monitor-net-summary" role="group" aria-label="Flujo neto de proyectos con monto definido">
+                <span class="monitor-net-summary__caption">Flujo neto · @if (data.activeProjects.withAmountCount > 0) { {{ metricPercent(net) }} del monto } @else { Sin base }</span>
+                <strong class="monitor-money" [class.monitor-money--negative]="net.amount < 0">{{ net.amount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+              </div>
             }
-
-          </table>
-
-        </div>
-
-      </section>
-
-
-      <!-- ================================================ -->
-      <!-- INFORMACIÓN -->
-      <!-- ================================================ -->
-
-      <footer class="monitor-info">
-
-        <mat-icon>
-          info
-        </mat-icon>
-
-
-        <div>
-
-          <p>
-
-            Los proyectos abiertos sin monto definido
-            también aparecen en el monitor.
-
-            En estos proyectos no se calculan porcentajes,
-            CxC proyectada ni utilidad estimada hasta
-            capturar el monto total.
-
-          </p>
-
-
-          <p>
-
-            Flujo disponible =
-            Cobrado - Invertido.
-
-            Los totales financieros consideran
-            proyectos con monto definido.
-
-          </p>
-
-        </div>
-
-      </footer>
-
+          </header>
+          <div class="monitor-traffic" role="group" aria-label="Semáforo de flujo disponible">
+            @for (item of flowLegend; track item.status) {
+              <div class="monitor-traffic__item">
+                <span class="monitor-light" [ngClass]="'monitor-light--' + item.status" aria-hidden="true">
+                  <mat-icon>{{ item.icon }}</mat-icon>
+                </span>
+                <span class="monitor-traffic__label">{{ item.label }}</span>
+                <strong class="monitor-traffic__count">{{ data.availableFlowTrafficLight[item.status].count }}</strong>
+                <span class="monitor-traffic__percent">{{ data.availableFlowTrafficLight[item.status].percent | number:'1.0-2':'es-MX' }}%</span>
+                <small>{{ item.threshold }}</small>
+              </div>
+            }
+          </div>
+        </article>
+        <article class="monitor-summary-card monitor-summary-card--active">
+          <header class="monitor-summary-card__header">
+            <span class="monitor-summary-card__icon"><mat-icon aria-hidden="true">folder_open</mat-icon></span>
+            <h3>Proyectos activos</h3>
+          </header>
+          <div class="monitor-active">
+            <strong class="monitor-active__count">{{ data.activeProjects.count }}</strong>
+            <div class="monitor-active__breakdown">
+              <span><strong>{{ data.activeProjects.withAmountCount }}</strong> con monto</span>
+              <span><strong>{{ data.activeProjects.withoutAmountCount }}</strong> sin monto</span>
+            </div>
+          </div>
+        </article>
+        <article class="monitor-summary-card">
+          <header class="monitor-summary-card__header">
+            <span class="monitor-summary-card__icon"><mat-icon aria-hidden="true">analytics</mat-icon></span>
+            <h3>Utilidad estimada</h3>
+          </header>
+          <div class="monitor-traffic" role="group" aria-label="Semáforo de utilidad estimada">
+            @for (item of profitLegend; track item.status) {
+              <div class="monitor-traffic__item">
+                <span class="monitor-light" [ngClass]="'monitor-light--' + item.status" aria-hidden="true">
+                  <mat-icon>{{ item.icon }}</mat-icon>
+                </span>
+                <span class="monitor-traffic__label">{{ item.label }}</span>
+                <strong class="monitor-traffic__count">{{ data.estimatedProfitTrafficLight[item.status].count }}</strong>
+                <span class="monitor-traffic__percent">{{ data.estimatedProfitTrafficLight[item.status].percent | number:'1.0-2':'es-MX' }}%</span>
+                <small>{{ item.threshold }}</small>
+              </div>
+            }
+          </div>
+        </article>
+      </div>
+      @if (data.pendingLegacyCollections; as legacy) {
+        @if (legacy.invoiceCount > 0) {
+          <div class="c-modal-help c-modal-help--warning monitor-legacy-note" role="note">
+            <mat-icon class="c-modal-help__icon" aria-hidden="true">history</mat-icon>
+            <div class="c-modal-help__content">
+              <strong>Cobros históricos pendientes de migrar: {{ legacy.invoiceCount }} {{ legacy.invoiceCount === 1 ? 'factura' : 'facturas' }} · {{ legacy.amount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+              <span> No están incluidos en Cobrado ni en el flujo disponible.</span>
+            </div>
+          </div>
+        }
+      }
     }
+  </section>
 
-  </div>
+  <!-- Presentación común de importe y porcentaje; nunca recalcula el backend. -->
+  <ng-template #metricCell let-metric="metric" let-base="base" let-danger="danger">
+    <strong class="monitor-money" [class.monitor-money--negative]="danger || metric.amount < 0">
+      {{ metric.amount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}
+    </strong>
+    <span class="monitor-percent" [class.monitor-percent--negative]="danger || metric.amount < 0">
+      {{ metricPercent(metric, base) }}
+    </span>
+  </ng-template>
 
+  <ng-template #statusCell let-metric="metric" let-kind="kind" let-showAmount="showAmount">
+    @if (showAmount) {
+      <strong class="monitor-money" [class.monitor-money--negative]="metric.amount < 0">
+        {{ metric.amount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}
+      </strong>
+    } @else {
+      <strong class="monitor-money monitor-undefined">—</strong>
+    }
+    <div class="monitor-metric-meta">
+      @if (metric.percent !== null) {
+        <span class="monitor-percent" [class.monitor-percent--negative]="metric.amount < 0">{{ metricPercent(metric) }}</span>
+      }
+      <span class="monitor-state" [ngClass]="'monitor-state--' + metric.status">
+        <mat-icon aria-hidden="true">{{ statusLabel(kind, metric.status).icon }}</mat-icon>
+        {{ statusLabel(kind, metric.status).label }}
+      </span>
+    </div>
+  </ng-template>
+
+  @if (monitor(); as data) {
+    <section class="card-content-form shadow-md monitor-table-card" aria-label="Detalle financiero por proyecto">
+      <div class="monitor-table-scroll" role="region" aria-label="Tabla de proyectos con desplazamiento horizontal y vertical" tabindex="0">
+        <table class="monitor-table">
+          <thead>
+            <tr>
+              @for (column of columns; track column.label) {
+                <th scope="col">
+                  <div class="monitor-column-heading">
+                    <span>{{ column.label }}</span>
+                    @if (column.help) {
+                      <button type="button" class="monitor-help" [attr.aria-label]="'Información: ' + column.label"
+                        [matTooltip]="column.help" #columnHelp="matTooltip" (click)="columnHelp.show()">
+                        <mat-icon aria-hidden="true">info_outline</mat-icon>
+                      </button>
+                    }
+                  </div>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (project of data.projects; track project.projectId) {
+              <tr>
+                <th scope="row" class="monitor-project">
+                  <span class="monitor-project-name">{{ project.projectName }}</span>
+                </th>
+                <td>
+                  @if (project.hasProjectAmount) {
+                    <ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: project.totalProject, base: true }"></ng-container>
+                  } @else {
+                    <strong class="monitor-undefined">Sin monto definido</strong>
+                  }
+                </td>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: project.invoiced, base: project.hasProjectAmount }"></ng-container></td>
+                <td>
+                  <ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: project.collected, base: project.hasProjectAmount }"></ng-container>
+                  @if (project.pendingLegacyCollections; as legacy) {
+                    @if (legacy.invoiceCount > 0) {
+                      <span class="monitor-legacy-detail">Por migrar: {{ legacy.amount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</span>
+                    }
+                  }
+                </td>
+                <td>
+                  <ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: project.invested, base: project.hasProjectAmount, danger: project.invested.overBudget }"></ng-container>
+                </td>
+                <td><ng-container [ngTemplateOutlet]="statusCell" [ngTemplateOutletContext]="{ metric: project.availableFlow, kind: 'flow', showAmount: true }"></ng-container></td>
+                <td>
+                  @if (project.hasProjectAmount) {
+                    <ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: project.accountsReceivable, base: true }"></ng-container>
+                  } @else {
+                    <strong class="monitor-money monitor-undefined">—</strong>
+                    <span class="monitor-percent">Sin base</span>
+                  }
+                </td>
+                <td><ng-container [ngTemplateOutlet]="statusCell" [ngTemplateOutletContext]="{ metric: project.estimatedProfit, kind: 'profit', showAmount: project.hasProjectAmount }"></ng-container></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="8" class="monitor-empty">
+                <mat-icon aria-hidden="true">folder_open</mat-icon>
+                No hay proyectos activos.
+              </td></tr>
+            }
+          </tbody>
+          @if (data.projects.length > 0) {
+            <tfoot>
+              <tr>
+                <th scope="row" class="monitor-total-label">Totales <small>Con monto definido</small></th>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: data.totals.totalProject, base: data.activeProjects.withAmountCount > 0 }"></ng-container></td>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: data.totals.invoiced, base: data.activeProjects.withAmountCount > 0 }"></ng-container></td>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: data.totals.collected, base: data.activeProjects.withAmountCount > 0 }"></ng-container></td>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: data.totals.invested, base: data.activeProjects.withAmountCount > 0, danger: data.activeProjects.withAmountCount > 0 && data.totals.invested.amount > data.totals.totalProject.amount }"></ng-container></td>
+                <td>
+                  <div class="monitor-flow-total">
+                    <span class="monitor-total-caption">Solo positivos</span>
+                    <strong class="monitor-money">{{ data.totals.availableFlow.amount | currency:'MXN':'symbol-narrow':'1.2-2':'es-MX' }}</strong>
+                    <span class="monitor-percent">@if (data.totals.collected.amount > 0 && data.activeProjects.withAmountCount > 0) { {{ metricPercent(data.totals.availableFlow) }} del cobrado } @else { Sin base }</span>
+                  </div>
+                </td>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: data.totals.accountsReceivable, base: data.activeProjects.withAmountCount > 0 }"></ng-container></td>
+                <td><ng-container [ngTemplateOutlet]="metricCell" [ngTemplateOutletContext]="{ metric: data.totals.estimatedProfit, base: data.activeProjects.withAmountCount > 0 }"></ng-container></td>
+              </tr>
+            </tfoot>
+          }
+        </table>
+      </div>
+      <footer class="monitor-table-note">
+        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <span>Los totales excluyen proyectos sin monto definido. La CxC es proyectada; el flujo incluye costos comprometidos.</span>
+      </footer>
+    </section>
+  } @else {
+    <section class="card-content-form shadow-md monitor-initial" [attr.aria-busy]="loading()">
+      <app-loading-overlay [visible]="loading()" text="Cargando monitor..."></app-loading-overlay>
+    </section>
+  }
 </div>

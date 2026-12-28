@@ -8,7 +8,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 // UI compartidos
-import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
+import { TreasuryBankHeader } from '../treasury-bank-header/treasury-bank-header';
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { DataTable } from '../../../../shared/ui/data-table/data-table';
 import {
@@ -144,7 +144,7 @@ function resolveImportStatusVariant(
     CommonModule,
 
     // UI
-    ModuleHeader,
+    TreasuryBankHeader,
     DataTable,
     BtnsSection,
     InputSelect,

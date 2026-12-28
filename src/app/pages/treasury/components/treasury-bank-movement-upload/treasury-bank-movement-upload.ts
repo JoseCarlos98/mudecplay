@@ -8,7 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 // Angular Material
@@ -29,6 +29,7 @@ import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-ov
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { TreasuryService } from '../../services/treasury.service';
+import { treasuryBankReturnRoute } from '../../config/treasury-bank-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -42,6 +43,8 @@ import { TreasuryImportResultCard } from '../treasury-import-result-card/treasur
 // =========================================================
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  showBack: true,
+  backLabel: 'Volver a movimientos bancarios',
   help: {
     title: '¿Cómo funciona este módulo?',
     message: 'Importa movimientos desde archivos bancarios TXT o PDF.',
@@ -84,6 +87,7 @@ export class TreasuryBankMovementUpload implements OnInit {
 
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly catalogsService = inject(CatalogsService);
   private readonly treasuryService = inject(TreasuryService);
   private readonly dialogService = inject(DialogService);
@@ -360,6 +364,13 @@ export class TreasuryBankMovementUpload implements OnInit {
 
     this.removeSelectedFile();
     this.importResult = null;
+  }
+
+  onHeaderAction(action: string): void {
+    if (action !== 'back' || this.uploading()) return;
+
+    const origin = this.route.snapshot.queryParamMap.get('origen');
+    void this.router.navigateByUrl(treasuryBankReturnRoute(origin));
   }
 
   goToImportFiles(): void {

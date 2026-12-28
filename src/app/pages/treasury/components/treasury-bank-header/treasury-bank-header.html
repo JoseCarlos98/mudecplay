@@ -1,0 +1,13 @@
+<app-module-header title="Movimientos bancarios"
+  [config]="headerConfig()"
+  (action)="onHeaderAction($event)">
+</app-module-header>
+
+@if (visibleTabs().length > 1) {
+  <app-page-tabs variant="inline"
+    ariaLabel="Secciones de movimientos bancarios"
+    [tabs]="visibleTabs()"
+    [activeTab]="activeTab()"
+    (activeTabChange)="onTabChange($event)">
+  </app-page-tabs>
+}

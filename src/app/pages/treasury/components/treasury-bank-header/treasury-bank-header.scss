@@ -1,0 +1,21 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+app-page-tabs {
+  display: block;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+
+/* Aplicar únicamente a este encabezado: permitir que el botón de carga
+   baje a otra línea en una ventana estrecha, sin afectar otros módulos. */
+:host ::ng-deep .c-module-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+:host ::ng-deep .c-module-header > div {
+  min-width: 0;
+}
