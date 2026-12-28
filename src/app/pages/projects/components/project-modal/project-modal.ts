@@ -201,6 +201,10 @@ export class ProjectModal implements OnInit {
         {
           validators: [
             Validators.required,
+            (control) =>
+              typeof control.value === 'string' && control.value.trim()
+                ? null
+                : { required: true },
           ],
         },
       ),
@@ -703,40 +707,40 @@ export class ProjectModal implements OnInit {
       this.createdProjectId
 
         ? of(
-            this.createdProjectId,
-          )
+          this.createdProjectId,
+        )
 
         : this.projectService
-            .create(
-              this.buildCreatePayload(),
-            )
-            .pipe(
+          .create(
+            this.buildCreatePayload(),
+          )
+          .pipe(
 
-              map(
-                (response) => {
+            map(
+              (response) => {
 
-                  if (
-                    !response.success ||
-                    !response.id
-                  ) {
+                if (
+                  !response.success ||
+                  !response.id
+                ) {
 
-                    throw new Error(
-                      'El backend no devolvió el id del proyecto creado.',
-                    );
+                  throw new Error(
+                    'El backend no devolvió el id del proyecto creado.',
+                  );
 
-                  }
-
-
-                  this.createdProjectId =
-                    response.id;
+                }
 
 
-                  return response.id;
+                this.createdProjectId =
+                  response.id;
 
-                },
-              ),
 
-            );
+                return response.id;
+
+              },
+            ),
+
+          );
 
 
     projectId$
@@ -810,11 +814,11 @@ export class ProjectModal implements OnInit {
 
       area_id:
         raw.area_id !== null &&
-        raw.area_id !== undefined
+          raw.area_id !== undefined
 
           ? Number(
-              raw.area_id,
-            )
+            raw.area_id,
+          )
 
           : null,
 
@@ -834,11 +838,11 @@ export class ProjectModal implements OnInit {
 
       days_credit:
         raw.days_credit !== null &&
-        raw.days_credit !== undefined
+          raw.days_credit !== undefined
 
           ? Number(
-              raw.days_credit,
-            )
+            raw.days_credit,
+          )
 
           : null,
 
@@ -989,11 +993,11 @@ export class ProjectModal implements OnInit {
 
       area_id:
         raw.area_id !== null &&
-        raw.area_id !== undefined
+          raw.area_id !== undefined
 
           ? Number(
-              raw.area_id,
-            )
+            raw.area_id,
+          )
 
           : null,
 
@@ -1013,11 +1017,11 @@ export class ProjectModal implements OnInit {
 
       days_credit:
         raw.days_credit !== null &&
-        raw.days_credit !== undefined
+          raw.days_credit !== undefined
 
           ? Number(
-              raw.days_credit,
-            )
+            raw.days_credit,
+          )
 
           : null,
 
