@@ -57,7 +57,7 @@
       </section>
 
     <form
-      id="modal-authorize-purchase-order-form d-flex"
+      id="modal-authorize-purchase-order-form"
       class="c-form c-modal-record-action__form"
       [formGroup]="form"
       (ngSubmit)="authorizePurchaseOrder()">
@@ -82,7 +82,7 @@
   <app-btns-section
     type="save"
     form="modal-authorize-purchase-order-form"
-    saveMode="submit"
+    saveMode="action"
     cancelLabel="Volver"
     saveLabel="Autorizar O.C."
     saveVariant="primary"
