@@ -65,18 +65,17 @@
             mat-header-cell
             *matHeaderCellDef
             class="text-left"
+            [class.table-compact-select-column]="col.type === 'select' && col.compactSelectHeader"
+            [class.table-compact-select-column--text]="col.type === 'select' && col.compactSelectHeader && !!col.compactSelectText"
           >
             <div class="table-header-content">
 
               <!--
                 Ayuda global del ordenamiento.
-                Solo aparece una vez, al inicio de la primera columna,
-                y únicamente si la tabla tiene columnas ordenables.
+                Solo aparece una vez. Si la primera columna es un selector
+                compacto, pasa a la primera columna ordenable visible.
               -->
-              @if (
-                isFirst &&
-                hasSortableColumns()
-              ) {
+              @if (isSortInfoColumn(col, isFirst)) {
                 <button
                   type="button"
                   class="table-sort-info-btn"
@@ -91,7 +90,25 @@
                 </button>
               }
 
-              @if (col.sortable) {
+              @if (col.type === 'select' && col.compactSelectHeader) {
+
+                <span
+                  class="table-compact-select-heading"
+                  [class.table-compact-select-heading--text]="!!col.compactSelectText"
+                  [matTooltip]="col.label"
+                  matTooltipPosition="above"
+                  [attr.role]="col.compactSelectText ? null : 'img'"
+                  tabindex="0"
+                  [attr.aria-label]="col.label"
+                >
+                  @if (col.compactSelectText; as shortLabel) {
+                    {{ shortLabel }}
+                  } @else {
+                    <mat-icon aria-hidden="true">checklist</mat-icon>
+                  }
+                </span>
+
+              } @else if (col.sortable) {
 
                 <div
                   class="table-sort-header"
@@ -180,6 +197,8 @@
           <td
             mat-cell
             *matCellDef="let element"
+            [class.table-compact-select-column]="col.type === 'select' && col.compactSelectHeader"
+            [class.table-compact-select-column--text]="col.type === 'select' && col.compactSelectHeader && !!col.compactSelectText"
             [class.text-right]="
               col.align === 'right'
             "
@@ -222,6 +241,10 @@
                           relationVariant ===
                           'chip-warning',
 
+                        'table-chip-closed':
+                          relationVariant ===
+                          'chip-closed',
+
                         'table-chip-neutral':
                           relationVariant ===
                           'chip-neutral',
@@ -254,6 +277,10 @@
                         'table-chip-warning':
                           col.fallbackVariant ===
                           'chip-warning',
+
+                        'table-chip-closed':
+                          col.fallbackVariant ===
+                          'chip-closed',
 
                         'table-chip-neutral':
                           col.fallbackVariant ===
@@ -496,6 +523,10 @@
                               chipVariant ===
                               'chip-warning',
 
+                            'table-chip-closed':
+                              chipVariant ===
+                              'chip-closed',
+
                             'table-chip-danger':
                               chipVariant ===
                               'chip-danger',
@@ -527,6 +558,10 @@
                         'table-chip-warning':
                           chipVariant ===
                           'chip-warning',
+
+                        'table-chip-closed':
+                          chipVariant ===
+                          'chip-closed',
 
                         'table-chip-danger':
                           chipVariant ===
@@ -563,6 +598,10 @@
                         'table-chip-warning':
                           col.fallbackVariant ===
                           'chip-warning',
+
+                        'table-chip-closed':
+                          col.fallbackVariant ===
+                          'chip-closed',
 
                         'table-chip-neutral':
                           col.fallbackVariant ===
@@ -617,6 +656,9 @@
                     type="button"
                     mat-icon-button
                     class="table-select-btn"
+                    [class.table-select-btn--checkbox]="col.selectStyle === 'checkbox'"
+                    [attr.aria-label]="getSelectTooltip(col, element) || col.label"
+                    [attr.aria-pressed]="isRowSelected(col, element)"
                     [class.table-select-btn--selected]="
                       isRowSelected(
                         col,
@@ -642,8 +684,8 @@
                           col,
                           element
                         )
-                          ? 'check_circle'
-                          : 'radio_button_unchecked'
+                          ? (col.selectStyle === 'checkbox' ? 'check_box' : 'check_circle')
+                          : (col.selectStyle === 'checkbox' ? 'check_box_outline_blank' : 'radio_button_unchecked')
                       }}
                     </mat-icon>
                   </button>
@@ -937,6 +979,8 @@
         [class.table-data-row--expanded]="
           isRowExpanded(row)
         "
+        [class.table-data-row--primary]="rowHighlightResolver(row) === 'primary'"
+        [class.table-data-row--secondary]="rowHighlightResolver(row) === 'secondary'"
       >
       </tr>
 

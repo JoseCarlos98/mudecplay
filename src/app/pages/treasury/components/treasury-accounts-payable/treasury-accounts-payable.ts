@@ -1,3 +1,4 @@
+import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -169,8 +170,10 @@ const MISSING_PAYMENT_DATE_OPTIONS: Catalog[] = [
 const AVAILABLE_OUTFLOW_COLUMNS: ColumnsConfig[] = [
   {
     key: 'classification_selected',
-    label: 'Elegir',
+    label: 'Seleccionar movimientos para clasificación masiva',
     type: 'select',
+    selectStyle: 'checkbox',
+    compactSelectHeader: true,
     align: 'center',
 
     selectActionType:
@@ -201,8 +204,8 @@ const AVAILABLE_OUTFLOW_COLUMNS: ColumnsConfig[] = [
       }
 
       return row.classification_selected
-        ? 'Quitar de la selección'
-        : 'Seleccionar para revisión';
+        ? 'Quitar de la selección para clasificación masiva'
+        : 'Seleccionar para clasificación masiva (no selecciona para pago)';
     },
   },
 
@@ -215,15 +218,6 @@ const AVAILABLE_OUTFLOW_COLUMNS: ColumnsConfig[] = [
   },
 
   {
-    key: 'amount',
-    label: 'Monto original',
-    type: 'money',
-    align: 'right',
-    sortable: true,
-    sortKey: 'amount',
-  },
-
-  {
     key: 'available_amount',
     label: 'Disponible',
     type: 'money',
@@ -233,10 +227,18 @@ const AVAILABLE_OUTFLOW_COLUMNS: ColumnsConfig[] = [
   },
 
   {
-    key: 'description_display',
-    label: 'Descripción',
+    key: 'amount',
+    label: 'Monto original',
+    type: 'money',
+    align: 'right',
     sortable: true,
-    sortKey: 'description',
+    sortKey: 'amount',
+  },
+
+  {
+    key: 'reconciliation_percent',
+    label: 'Conciliado',
+    align: 'center',
   },
 
   {
@@ -272,6 +274,22 @@ const AVAILABLE_OUTFLOW_COLUMNS: ColumnsConfig[] = [
   },
 
   {
+    key: 'status_label',
+    label: 'Estatus',
+    type: 'chip',
+    sortable: true,
+    sortKey: 'status',
+
+    variantResolver: (
+      row:
+        entity.TreasuryAvailableOutflowTableRow,
+    ) =>
+      resolveAvailableOutflowStatusVariant(
+        row,
+      ),
+  },
+
+  {
     key: 'company_name',
     label: 'Empresa',
     sortable: true,
@@ -293,19 +311,10 @@ const AVAILABLE_OUTFLOW_COLUMNS: ColumnsConfig[] = [
   },
 
   {
-    key: 'status_label',
-    label: 'Estatus',
-    type: 'chip',
+    key: 'description_display',
+    label: 'Descripción',
     sortable: true,
-    sortKey: 'status',
-
-    variantResolver: (
-      row:
-        entity.TreasuryAvailableOutflowTableRow,
-    ) =>
-      resolveAvailableOutflowStatusVariant(
-        row,
-      ),
+    sortKey: 'description',
   },
 ];
 
@@ -323,8 +332,11 @@ const AVAILABLE_OUTFLOW_DISPLAYED_COLUMNS = [
 const PENDING_EXPENSE_ITEM_COLUMNS: ColumnsConfig[] = [
   {
     key: 'cash_selected',
-    label: 'Efectivo',
+    label: 'Seleccionar conceptos para pago en efectivo',
     type: 'select',
+    selectStyle: 'checkbox',
+    compactSelectHeader: true,
+    compactSelectText: 'Efectivo',
     align: 'center',
 
     selectActionType:
@@ -346,11 +358,10 @@ const PENDING_EXPENSE_ITEM_COLUMNS: ColumnsConfig[] = [
   },
 
   {
-    key: 'expense_date',
-    label: 'Fecha',
-    type: 'date',
+    key: 'internal_folio',
+    label: 'Folio',
     sortable: true,
-    sortKey: 'expense_date',
+    sortKey: 'internal_folio',
   },
 
   {
@@ -363,12 +374,41 @@ const PENDING_EXPENSE_ITEM_COLUMNS: ColumnsConfig[] = [
   },
 
   {
-    key: 'amount',
-    label: 'Monto',
-    type: 'money',
-    align: 'right',
+    key: 'concept',
+    label: 'Concepto',
     sortable: true,
-    sortKey: 'amount',
+    sortKey: 'concept',
+  },
+
+  {
+    key: 'expense_date',
+    label: 'Fecha',
+    type: 'date',
+    sortable: true,
+    sortKey: 'expense_date',
+  },
+
+  {
+    key: 'supplier_display_name',
+    label: 'Proveedor',
+    sortable: true,
+    sortKey: 'supplier',
+  },
+
+  {
+    key: 'payment_status_label',
+    label: 'Estatus',
+    type: 'chip',
+    sortable: true,
+    sortKey: 'payment_status',
+
+    variantResolver: (
+      row:
+        entity.TreasuryPendingExpenseItemTableRow,
+    ) =>
+      resolvePendingPaymentStatusVariant(
+        row,
+      ),
   },
 
   {
@@ -381,24 +421,12 @@ const PENDING_EXPENSE_ITEM_COLUMNS: ColumnsConfig[] = [
   },
 
   {
-    key: 'internal_folio',
-    label: 'Folio',
+    key: 'amount',
+    label: 'Monto original',
+    type: 'money',
+    align: 'right',
     sortable: true,
-    sortKey: 'internal_folio',
-  },
-
-  {
-    key: 'concept',
-    label: 'Concepto',
-    sortable: true,
-    sortKey: 'concept',
-  },
-
-  {
-    key: 'supplier_display_name',
-    label: 'Proveedor',
-    sortable: true,
-    sortKey: 'supplier',
+    sortKey: 'amount',
   },
 
   {
@@ -420,22 +448,6 @@ const PENDING_EXPENSE_ITEM_COLUMNS: ColumnsConfig[] = [
         entity.TreasuryPendingExpenseItemTableRow,
     ) =>
       resolveExpenseItemTypeVariant(
-        row,
-      ),
-  },
-
-  {
-    key: 'payment_status_label',
-    label: 'Estatus',
-    type: 'chip',
-    sortable: true,
-    sortKey: 'payment_status',
-
-    variantResolver: (
-      row:
-        entity.TreasuryPendingExpenseItemTableRow,
-    ) =>
-      resolvePendingPaymentStatusVariant(
         row,
       ),
   },
@@ -462,38 +474,14 @@ const REGISTERED_PAYMENT_COLUMNS: ColumnsConfig[] = [
     sortable: true,
     sortKey: 'internal_folio',
   },
-  {
-    key: 'expense_item_id',
-    label: 'ID concepto',
-    sortable: true,
-    sortKey: 'expense_item_id',
-  },
+
   {
     key: 'concept',
     label: 'Concepto',
     sortable: true,
     sortKey: 'concept',
   },
-  {
-    key: 'supplier_display_name',
-    label: 'Proveedor',
-    sortable: true,
-    sortKey: 'supplier_display_name',
-  },
-  {
-    key: 'project_name',
-    label: 'Proyecto',
-    sortable: true,
-    sortKey: 'project_name',
-  },
-  {
-    key: 'amount',
-    label: 'Importe',
-    type: 'money',
-    align: 'right',
-    sortable: true,
-    sortKey: 'amount',
-  },
+
   {
     key: 'paid_amount',
     label: 'Pagado',
@@ -502,6 +490,7 @@ const REGISTERED_PAYMENT_COLUMNS: ColumnsConfig[] = [
     sortable: true,
     sortKey: 'paid_amount',
   },
+
   {
     key: 'pending_amount',
     label: 'Pendiente',
@@ -510,6 +499,7 @@ const REGISTERED_PAYMENT_COLUMNS: ColumnsConfig[] = [
     sortable: true,
     sortKey: 'pending_amount',
   },
+
   {
     key: 'payment_status_label',
     label: 'Estado',
@@ -522,6 +512,36 @@ const REGISTERED_PAYMENT_COLUMNS: ColumnsConfig[] = [
         : row.payment_status === 'partial'
           ? 'chip-warning'
           : 'chip-neutral',
+  },
+
+  {
+    key: 'supplier_display_name',
+    label: 'Proveedor',
+    sortable: true,
+    sortKey: 'supplier_display_name',
+  },
+
+  {
+    key: 'amount',
+    label: 'Monto original',
+    type: 'money',
+    align: 'right',
+    sortable: true,
+    sortKey: 'amount',
+  },
+
+  {
+    key: 'project_name',
+    label: 'Proyecto',
+    sortable: true,
+    sortKey: 'project_name',
+  },
+
+  {
+    key: 'expense_item_id',
+    label: 'ID concepto',
+    sortable: true,
+    sortKey: 'expense_item_id',
   },
 ];
 
@@ -683,21 +703,7 @@ const HISTORICAL_REGULARIZED_DISPLAYED_COLUMNS = [
 function resolveAvailableOutflowStatusVariant(
   row: entity.TreasuryAvailableOutflowTableRow,
 ): ColumnVariant {
-  switch (row.status) {
-    case 'matched':
-    case 'manually_closed':
-      return 'chip-success';
-
-    case 'unmatched':
-    case 'partially_matched':
-      return 'chip-warning';
-
-    case 'cancelled':
-      return 'chip-danger';
-
-    default:
-      return 'chip-neutral';
-  }
+  return treasuryMovementStatusVariant(row.status);
 }
 
 function resolveAvailableOutflowClassificationVariant(
@@ -746,7 +752,7 @@ function resolvePendingPaymentStatusVariant(
 ): ColumnVariant {
   return row.payment_status === 'partial'
     ? 'chip-warning'
-    : 'chip-danger';
+    : 'chip-neutral';
 }
 
 function resolveHistoricalPaymentMethodVariant(
@@ -770,7 +776,7 @@ function resolveRegularizationStatusVariant(
 ): ColumnVariant {
   return row.regularization_status === 'regularized'
     ? 'chip-success'
-    : 'chip-warning';
+    : 'chip-neutral';
 }
 
 type AccountsPayableTab =
@@ -1427,6 +1433,29 @@ export class TreasuryAccountsPayable
       null,
     );
 
+  private movementChangeConfirmationOpen = false;
+
+  readonly outflowRowHighlight = (
+    row: entity.TreasuryAvailableOutflowTableRow,
+  ): 'primary' | 'secondary' | null => {
+    if (this.selectedMovement()?.id === row.id) return 'primary';
+    if (row.classification_selected) return 'secondary';
+    return null;
+  };
+
+  // Mide únicamente lo aplicado a pagos, no el saldo cerrado manualmente.
+  reconciliationPercent(row: entity.TreasuryAvailableOutflowTableRow): number {
+    const amount = Number(row.amount);
+    const applied = Number(row.applied_amount);
+
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(applied) || applied <= 0) {
+      return 0;
+    }
+    if (applied >= amount) return 100;
+
+    return applied / amount * 100;
+  }
+
   readonly selectedApplications =
     signal<Map<number, number>>(
       new Map<number, number>(),
@@ -1589,7 +1618,7 @@ export class TreasuryAccountsPayable
 
       {
         type: 'selectMovement',
-        icon: 'check_circle',
+        icon: 'payments',
 
         tooltip: (row) => {
           if (
@@ -1602,12 +1631,14 @@ export class TreasuryAccountsPayable
             return 'Esta clasificación no es conciliable';
           }
 
-          return 'Seleccionar movimiento para pago';
+          if (!this.canSelectMovementForPayment(row)) {
+            return 'El movimiento no tiene saldo disponible para pago';
+          }
+
+          return 'Seleccionar movimiento para pago bancario';
         },
 
-        disabled: (row) =>
-          row.requires_classification_review ||
-          !row.is_payable,
+        disabled: (row) => !this.canSelectMovementForPayment(row),
 
         visible: (row) =>
           this.selectedMovement()?.id !==
@@ -1616,11 +1647,10 @@ export class TreasuryAccountsPayable
 
       {
         type: 'clearMovementSelection',
-        icon: 'cancel',
-        tooltip: 'Deseleccionar movimiento',
+        icon: 'check_circle',
+        tooltip: 'Seleccionado para pago bancario · Quitar selección',
 
-        iconClass:
-          'table-action-icon--danger',
+        iconClass: 'table-action-icon--selected',
 
         visible: (row) =>
           this.selectedMovement()?.id ===
@@ -1926,8 +1956,17 @@ export class TreasuryAccountsPayable
           const selected =
             this.selectedMovement();
 
+          // La confirmación de otra clasificación puede cambiar el orden
+          // o la página de resultados. No descartar un pago preparado antes
+          // de que el usuario decida si quiere cambiar de movimiento.
+          const preservePreparedPayment = !!selectAfterConfirmationId &&
+            !!selected &&
+            String(selected.id) !== String(selectAfterConfirmationId) &&
+            this.hasPreparedBankPayment();
+
           if (
             selected &&
+            !preservePreparedPayment &&
             !this.availableOutflowRows.some(
               (row) =>
                 row.id === selected.id,
@@ -3184,37 +3223,76 @@ export class TreasuryAccountsPayable
       });
   }
 
-  private selectMovement(
-    row:
-      entity.TreasuryAvailableOutflowTableRow,
-  ): void {
+  private hasPreparedBankPayment(): boolean {
+    return this.selectedApplications().size > 0 ||
+      this.selectedExpenseItems().size > 0 ||
+      this.selectedPurchaseOrderItems().length > 0;
+  }
 
-    if (
-      !row.is_payable ||
-      row.requires_classification_review
-    ) {
+  private canSelectMovementForPayment(
+    row: entity.TreasuryAvailableOutflowTableRow,
+  ): boolean {
+    const available = Number(row.available_amount);
+    return row.is_payable &&
+      !row.requires_classification_review &&
+      Number.isFinite(available) &&
+      available > 0;
+  }
+
+  private selectMovement(row: entity.TreasuryAvailableOutflowTableRow): void {
+    if (this.movementChangeConfirmationOpen || !this.canSelectMovementForPayment(row)) return;
+
+    const current = this.selectedMovement();
+    const hasIndividualConcepts =
+      this.selectedApplications().size > 0 || this.selectedExpenseItems().size > 0;
+    const hasPurchaseOrderConcepts = this.selectedPurchaseOrderItems().length > 0;
+
+    if (!current || current.id === row.id || (!hasIndividualConcepts && !hasPurchaseOrderConcepts)) {
+      this.applyMovementSelection(row);
       return;
     }
 
-    const current =
-      this.selectedMovement();
-
-    if (
-      current &&
-      current.id !== row.id
-    ) {
-      this.selectedApplications.set(
-        new Map<number, number>(),
-      );
-
-      this.selectedExpenseItems.set(
-        new Map<
-          number,
-          entity.TreasuryPendingExpenseItemTableRow
-        >(),
-      );
+    // Tanto el botón de pago como la selección automática tras confirmar
+    // clasificación pasan por esta protección. No se altera el borrador al cancelar.
+    const previousId = current.id;
+    const nextId = row.id;
+    const consequences: string[] = [];
+    if (hasIndividualConcepts) {
+      consequences.push('Se limpiará la selección bancaria de conceptos individuales.');
+    }
+    if (hasPurchaseOrderConcepts) {
+      consequences.push('Los conceptos de órdenes de compra seguirán seleccionados para el nuevo movimiento; revisa su saldo antes de aplicar el pago.');
     }
 
+    this.movementChangeConfirmationOpen = true;
+    this.dialogService.confirm({
+      title: 'Cambiar movimiento para pago',
+      message: 'Tienes un pago bancario preparado. ' + consequences.join(' ') +
+        ' No se registrará ningún pago al cambiar de movimiento.',
+      confirmText: 'Cambiar movimiento',
+      cancelText: 'Cancelar',
+      variant: 'primary',
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.movementChangeConfirmationOpen = false; }),
+    ).subscribe((confirmed) => {
+      if (confirmed !== true || this.selectedMovement()?.id !== previousId) return;
+
+      // Usar la fila vigente por si la tabla se actualizó mientras estaba abierto el aviso.
+      const fresh = this.availableOutflowRows.find((item) => item.id === nextId);
+      if (!fresh || !this.canSelectMovementForPayment(fresh)) return;
+      this.applyMovementSelection(fresh);
+    });
+  }
+
+  private applyMovementSelection(row: entity.TreasuryAvailableOutflowTableRow): void {
+    const current = this.selectedMovement();
+    if (current && current.id !== row.id) {
+      // Mantener la lógica anterior: la selección individual pertenece al
+      // movimiento; las O.C. y las selecciones de efectivo son independientes.
+      this.selectedApplications.set(new Map<number, number>());
+      this.selectedExpenseItems.set(new Map<number, entity.TreasuryPendingExpenseItemTableRow>());
+    }
     this.selectedMovement.set(row);
   }
 

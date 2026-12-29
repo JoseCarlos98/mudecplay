@@ -1,4 +1,7 @@
+@use "../treasury-history-ui" as history;
+
 :host {
+  @include history.table-status-palette;
   display: block;
   min-width: 0;
   height: 100%;

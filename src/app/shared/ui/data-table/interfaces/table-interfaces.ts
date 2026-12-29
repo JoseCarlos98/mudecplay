@@ -3,6 +3,7 @@ import { RoleCode } from '../../../../auth/interfaces/auth.interface';
 export type DataTableActionType = 'edit' | 'delete' | 'showItems' | string;
 export type ActionPopoverKind = 'warning' | 'info' | 'success' | 'error';
 export type DataTableRowKey = string | number;
+export type DataTableRowHighlight = 'primary' | 'secondary';
 export type DataTableSortDirection =
   | 'asc'
   | 'desc';
@@ -53,7 +54,8 @@ export type ColumnVariant =
   | 'chip-success'
   | 'chip-warning'
   | 'chip-neutral'
-  | 'chip-danger';
+  | 'chip-danger'
+  | 'chip-closed';
 
 export interface ColumnsConfig {
   key: string;
@@ -75,6 +77,12 @@ export interface ColumnsConfig {
 
   // Para type: 'select'
   selectActionType?: string;
+  /** Checkbox para selecciones múltiples; por defecto conserva el icono circular. */
+  selectStyle?: 'checkbox';
+  /** Encabezado compacto con icono y tooltip; solo para columnas de selección. */
+  compactSelectHeader?: boolean;
+  /** Etiqueta breve opcional; si no se indica se conserva el icono checklist. */
+  compactSelectText?: string;
   selectedResolver?: (row: any) => boolean;
   selectDisabledResolver?: (row: any) => boolean;
   selectTooltip?: string | ((row: any) => string | null);

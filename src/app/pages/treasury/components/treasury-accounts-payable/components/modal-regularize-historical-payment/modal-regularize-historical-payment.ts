@@ -1,3 +1,4 @@
+import { treasuryMovementStatusVariant } from '../../../../config/treasury-status-variants';
 import { SearchMultiSelect } from '../../../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { CommonModule } from '@angular/common';
 
@@ -194,21 +195,7 @@ function resolveMovementStatusVariant(
   row:
     entity.TreasuryAvailableOutflowTableRow,
 ): ColumnVariant {
-  switch (row.status) {
-    case 'matched':
-    case 'manually_closed':
-      return 'chip-success';
-
-    case 'unmatched':
-    case 'partially_matched':
-      return 'chip-warning';
-
-    case 'cancelled':
-      return 'chip-danger';
-
-    default:
-      return 'chip-neutral';
-  }
+  return treasuryMovementStatusVariant(row.status);
 }
 
 @Component({

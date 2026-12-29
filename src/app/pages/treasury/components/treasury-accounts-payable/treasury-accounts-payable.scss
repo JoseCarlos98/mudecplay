@@ -1,4 +1,7 @@
+@use "../treasury-history-ui" as history;
+
 :host {
+  @include history.table-status-palette;
   display: block;
 
   width: 100%;
@@ -1766,6 +1769,67 @@
   }
 }
 
+// La mitad izquierda del espacio de conciliación tiene menos ancho
+// que una tabla completa. Compactar solo sus datos prioritarios.
+:host ::ng-deep .available-outflow-table .table-container {
+  .mat-column-movement_date,
+  .mat-column-available_amount,
+  .mat-column-amount,
+  .mat-column-reconciliation_percent {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+}
+
+// Tablas de conceptos: dar espacio a folio, concepto y saldo, no a márgenes
+// grandes ni a una descripción que empuje el resto fuera de la vista.
+:host ::ng-deep .cxp-priority-table .table-container {
+  .mat-column-internal_folio,
+  .mat-column-expense_date,
+  .mat-column-concept,
+  .mat-column-pending_amount,
+  .mat-column-paid_amount,
+  .mat-column-amount,
+  .mat-column-payment_status_label,
+  .mat-column-supplier_display_name {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+
+  td.mat-column-pending_amount,
+  td.mat-column-paid_amount,
+  td.mat-column-amount {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+:host ::ng-deep .cxp-registered-payments-table .table-container td.mat-column-paid_amount,
+:host ::ng-deep .cxp-pending-concepts-table .table-container td.mat-column-pending_amount {
+  font-weight: 700;
+}
+
+:host ::ng-deep .cxp-pending-concepts-table .table-container {
+  .table-select-btn--checkbox.table-select-btn--selected {
+    color: #15803d;
+  }
+}
+
+.cxp-priority-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &--concept { max-width: 13.5rem; }
+  &--supplier { max-width: 11rem; }
+  &--empty { color: #9ca3af; font-size: 13px; font-style: italic; }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-strong);
+    outline-offset: 2px;
+  }
+}
+
 .accounts-payable-inline-error {
   margin: 0;
   color: #b42318;
@@ -1843,9 +1907,9 @@
   gap: .35rem .6rem;
   min-width: 0;
   padding: .45rem .6rem;
-  border: 1px solid rgba(30, 134, 177, .28);
+  border: 1px solid #cbd5e1;
   border-radius: .65rem;
-  background: rgba(30, 134, 177, .07);
+  background: #f1f5f9;
 
   &__summary {
     flex: 1 1 12rem;
@@ -1859,7 +1923,7 @@
       height: 20px;
       font-size: 20px;
       line-height: 20px;
-      color: var(--color-primary-strong);
+      color: #475569;
     }
     > div {
       min-width: 0;
@@ -1902,4 +1966,38 @@
     &__summary { flex-basis: 100%; }
     &__actions { flex-basis: 100%; }
   }
+}
+
+
+// Indicador por salida: conserva las alturas mínimas y permite desplazamiento horizontal.
+.outflow-reconciliation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  color: #475569;
+  font-size: .75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &__track {
+    display: block;
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+    height: .35rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #cbd5e1;
+
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: currentColor;
+    }
+  }
+
+  &--partial { color: #92400e; }
+  &--complete { color: #166534; }
 }

@@ -1,6 +1,8 @@
 @use "../../../treasury-history-ui" as history;
 @use "../treasury-payment-history-layout" as *;
 
+:host { @include history.table-status-palette; }
+
 /* =========================================================
  * PAGO HISTÓRICO
  * ========================================================= */

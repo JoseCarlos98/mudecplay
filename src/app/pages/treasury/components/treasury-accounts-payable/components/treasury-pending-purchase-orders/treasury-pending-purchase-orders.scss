@@ -1,3 +1,5 @@
+@use "../../../treasury-history-ui" as history;
+
 :host { display: block; min-width: 0; }
 
 .treasury-pending-purchase-orders {
@@ -243,7 +245,12 @@
 
   &__detail-row > td { padding: 0.45rem 0.35rem 0.6rem; background: #f8fafc; }
 
-  &__detail-table { background: #fff; }
+  &__detail-table {
+    background: #fff;
+
+    th, td { padding-inline: 0.4rem; }
+    .treasury-pending-purchase-orders__check-cell { padding-inline: 0.25rem; }
+  }
 
   &__check-cell { width: 3.25rem; min-width: 3.25rem; text-align: center !important;
 
@@ -257,7 +264,34 @@
 
   }
 
-  &__numeric { text-align: right !important; white-space: nowrap; }
+  // El DataTable asigna un ancho compacto al selector; el contenido personalizado no debe
+  // volver a ensanchar esa columna con el ancho mínimo de la tabla de detalle.
+  div.treasury-pending-purchase-orders__check-cell {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  &__check-cell--cash input[type='checkbox'] { accent-color: #15803d; }
+
+  &__numeric { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  &__pending-amount { font-weight: 700; }
+
+  &__concept-counts { white-space: nowrap; }
+
+  &__long-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &--concept { max-width: 13.5rem; }
+    &--project { max-width: 12rem; }
+    &:focus-visible { outline: 2px solid var(--po-primary); outline-offset: 2px; }
+  }
 
   &__expand { display: inline-flex; align-items: center; gap: 0.15rem; padding: 0;
 
@@ -275,19 +309,19 @@
 
   &__paid { color: #94a3b8; background: #f8fafc; }
 
-  &__status { display: inline-flex; align-items: center; gap: 0.18rem;
-
-    padding: 0.18rem 0.37rem; border-radius: 0.35rem;
-
-    background: #dcfce7; color: #166534; font-size: 0.7rem; white-space: nowrap;
+  &__status {
+    @include history.status-badge(true);
+    @include history.status-tone(neutral);
+    gap: 0.18rem;
+    white-space: nowrap;
 
     mat-icon { font-size: 0.75rem; height: 0.75rem; width: 0.75rem; }
 
   }
 
-  &__status--partial { background: #fef3c7; color: #92400e; }
+  &__status--partial { @include history.status-tone(partial); }
 
-  &__status--paid { background: #e2e8f0; color: #475569; }
+  &__status--paid { @include history.status-tone(success); }
 
   &__bottom-summary { margin-top: 0.8rem; display: flex; justify-content: space-between;
 
@@ -443,6 +477,17 @@
   height: 100%;
   min-height: 0;
   max-height: none;
+  .mat-column-folio,
+  .mat-column-pending_amount,
+  .mat-column-concepts_count,
+  .mat-column-created_at,
+  .mat-column-project {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+
+  td.mat-column-pending_amount { font-weight: 700; }
+
   .table-scroll, .overflow-x-auto {
     flex: 1 1 auto;
     min-height: 0;

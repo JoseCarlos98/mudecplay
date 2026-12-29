@@ -18,6 +18,16 @@ $history-tones: (
   color: list.nth($colors, 2);
 }
 
+// Las tablas y los historiales comparten una única fuente de colores.
+@mixin table-status-palette {
+  $variants: (neutral: neutral, success: success, warning: partial, closed: closed, danger: danger);
+  @each $variant, $tone in $variants {
+    $colors: map.get($history-tones, $tone);
+    --table-chip-#{$variant}-bg: #{list.nth($colors, 1)};
+    --table-chip-#{$variant}-fg: #{list.nth($colors, 2)};
+  }
+}
+
 @mixin status-badge($compact: false) {
   display: inline-flex;
   flex: 0 0 auto;

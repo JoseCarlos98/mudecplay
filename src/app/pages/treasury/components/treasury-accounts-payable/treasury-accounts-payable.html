@@ -1,5 +1,25 @@
 <div class="treasury-accounts-payable">
 
+  <!-- Texto largo: una sola línea en tablas de conciliación, sin perder el valor completo. -->
+  <ng-template #cxpConceptCell let-row>
+    @let concept = row.concept?.trim();
+    <span class="cxp-priority-text cxp-priority-text--concept"
+      [class.cxp-priority-text--empty]="!concept"
+      [matTooltip]="concept || ''" [matTooltipDisabled]="!concept"
+      [attr.tabindex]="concept ? 0 : null">
+      {{ concept || 'Sin dato' }}
+    </span>
+  </ng-template>
+  <ng-template #cxpSupplierCell let-row>
+    @let supplier = row.supplier_display_name?.trim();
+    <span class="cxp-priority-text cxp-priority-text--supplier"
+      [class.cxp-priority-text--empty]="!supplier"
+      [matTooltip]="supplier || ''" [matTooltipDisabled]="!supplier"
+      [attr.tabindex]="supplier ? 0 : null">
+      {{ supplier || 'Sin dato' }}
+    </span>
+  </ng-template>
+
   <!-- =====================================================
        HEADER + RESUMEN + TABS PRINCIPALES
        ===================================================== -->
@@ -372,7 +392,32 @@
             accounts-payable-table-shell
           ">
 
-        <app-data-table [data]="availableOutflowRows" [columnsConfig]="availableOutflowColumns"
+        <ng-template #reconciliationCell let-row>
+          @let percent = reconciliationPercent(row);
+          <div class="outflow-reconciliation"
+            [class.outflow-reconciliation--complete]="percent === 100"
+            [class.outflow-reconciliation--partial]="percent > 0 && percent < 100"
+            matTooltip="Porcentaje del monto original aplicado a pagos; no incluye cierres manuales."
+            role="progressbar" aria-label="Porcentaje conciliado" aria-valuemin="0" aria-valuemax="100"
+            [attr.aria-valuenow]="percent">
+            <span class="outflow-reconciliation__track" aria-hidden="true">
+              <span [style.width.%]="percent"></span>
+            </span>
+            <span>
+              @if (percent > 0 && percent < 0.01) {
+                &lt;0.01%
+              } @else if (percent > 99.99 && percent < 100) {
+                &gt;99.99%
+              } @else {
+                {{ percent | number:'1.0-2' }}%
+              }
+            </span>
+          </div>
+        </ng-template>
+
+        <app-data-table class="available-outflow-table" [data]="availableOutflowRows" [columnsConfig]="availableOutflowColumns"
+          [cellTemplates]="{ reconciliation_percent: reconciliationCell }"
+          [rowHighlightResolver]="outflowRowHighlight"
           [displayedColumns]="availableOutflowDisplayedColumns" [extraActions]="outflowExtraActions"
           [sorts]="availableOutflowSorts" [actionPermissions]="tableActionPermissions"
           (sortChange)="onAvailableOutflowSortChange($event)" (action)="onOutflowTableAction($event)">
@@ -450,7 +495,7 @@
           <div>
 
             <span>
-              Movimiento seleccionado
+              Movimiento seleccionado para pago
             </span>
 
             <strong>
@@ -711,7 +756,9 @@
             <p class="accounts-payable-inline-status" role="status">Cargando pagos registrados…</p>
           } @else {
 
-          <app-data-table [data]="registeredTableRows()" [columnsConfig]="registeredPaymentColumns"
+          <app-data-table class="cxp-priority-table cxp-registered-payments-table"
+            [data]="registeredTableRows()" [columnsConfig]="registeredPaymentColumns"
+            [cellTemplates]="{ concept: cxpConceptCell, supplier_display_name: cxpSupplierCell }"
             [displayedColumns]="registeredPaymentDisplayedColumns" [extraActions]="registeredExtraActions"
             [sorts]="registeredSorts()" [actionPermissions]="tableActionPermissions"
             (sortChange)="onRegisteredSortChange($event)" (action)="onRegisteredTableAction($event)">
@@ -1055,7 +1102,9 @@
               accounts-payable-table-shell
             ">
 
-        <app-data-table [data]="pendingExpenseItemRows" [columnsConfig]="pendingExpenseItemColumns"
+        <app-data-table class="cxp-priority-table cxp-pending-concepts-table"
+          [data]="pendingExpenseItemRows" [columnsConfig]="pendingExpenseItemColumns"
+          [cellTemplates]="{ concept: cxpConceptCell, supplier_display_name: cxpSupplierCell }"
           [displayedColumns]="pendingExpenseItemDisplayedColumns" [extraActions]="pendingItemExtraActions"
           [sorts]="pendingExpenseItemSorts" [actionPermissions]="tableActionPermissions"
           (sortChange)="onPendingExpenseItemSortChange($event)" (action)="onPendingItemTableAction($event)">

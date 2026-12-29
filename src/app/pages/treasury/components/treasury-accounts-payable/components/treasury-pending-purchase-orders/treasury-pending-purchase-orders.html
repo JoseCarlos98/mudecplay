@@ -113,7 +113,9 @@
     </p>
     } @else {
       <ng-template #bankCheckCell let-order>
-        <div class="treasury-pending-purchase-orders__check-cell">
+        <div class="treasury-pending-purchase-orders__check-cell"
+          [matTooltip]="isOrderDisabled(order, 'bank') ? 'No hay conceptos disponibles para seleccionar por banco' :
+            (isOrderSelected(order, 'bank') ? 'Quitar selección bancaria' : 'Seleccionar conceptos disponibles para banco')">
           <input type="checkbox" [attr.aria-label]="'Seleccionar ' + order.folio + ' para banco'"
             [checked]="isOrderSelected(order, 'bank')" [indeterminate]="isOrderPartial(order, 'bank')"
             [disabled]="isOrderDisabled(order, 'bank')"
@@ -121,7 +123,9 @@
         </div>
       </ng-template>
       <ng-template #cashCheckCell let-order>
-        <div class="treasury-pending-purchase-orders__check-cell">
+        <div class="treasury-pending-purchase-orders__check-cell treasury-pending-purchase-orders__check-cell--cash"
+          [matTooltip]="isOrderDisabled(order, 'cash') ? 'No hay conceptos disponibles para seleccionar en efectivo' :
+            (isOrderSelected(order, 'cash') ? 'Quitar selección de efectivo' : 'Seleccionar conceptos disponibles para efectivo')">
           <input type="checkbox" [attr.aria-label]="'Seleccionar ' + order.folio + ' para efectivo'"
             [checked]="isOrderSelected(order, 'cash')" [indeterminate]="isOrderPartial(order, 'cash')"
             [disabled]="isOrderDisabled(order, 'cash')"
@@ -129,9 +133,18 @@
         </div>
       </ng-template>
       <ng-template #dateCell let-order>{{ order.created_at | date:'dd/MM/yyyy' }}</ng-template>
-      <ng-template #projectCell let-order>{{ order.project?.name || 'Sin proyecto' }}</ng-template>
+      <ng-template #projectCell let-order>
+        <span class="treasury-pending-purchase-orders__long-text treasury-pending-purchase-orders__long-text--project"
+          [matTooltip]="order.project?.name || ''" [matTooltipDisabled]="!order.project?.name"
+          [attr.tabindex]="order.project?.name ? 0 : null">
+          {{ order.project?.name || 'Sin proyecto' }}
+        </span>
+      </ng-template>
       <ng-template #conceptsCell let-order>
-        {{ order.pending_items_count }} pendiente(s) · {{ order.paid_items_count }} pagado(s)
+        <span class="treasury-pending-purchase-orders__concept-counts">
+          {{ order.pending_items_count }} {{ order.pending_items_count === 1 ? 'pendiente' : 'pendientes' }}
+          · {{ order.paid_items_count }} {{ order.paid_items_count === 1 ? 'pagado' : 'pagados' }}
+        </span>
         @if (getOrderSelectedCount(order, 'bank') > 0) {
           <span class="treasury-pending-purchase-orders__selected-count">
             {{ getOrderSelectedCount(order, 'bank') }} para banco
@@ -158,12 +171,12 @@
                     <tr>
                       <th class="treasury-pending-purchase-orders__check-cell" scope="col">Banco</th>
                       <th class="treasury-pending-purchase-orders__check-cell" scope="col">Efectivo</th>
-                      <th scope="col">Concepto</th>
                       <th scope="col">Gasto</th>
-                      <th scope="col" class="treasury-pending-purchase-orders__numeric">Original</th>
-                      <th scope="col" class="treasury-pending-purchase-orders__numeric">Abonado</th>
                       <th scope="col" class="treasury-pending-purchase-orders__numeric">Pendiente</th>
+                      <th scope="col">Concepto</th>
                       <th scope="col">Estado</th>
+                      <th scope="col" class="treasury-pending-purchase-orders__numeric">Abonado</th>
+                      <th scope="col" class="treasury-pending-purchase-orders__numeric">Original</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -176,21 +189,24 @@
                           [disabled]="!item.is_selectable || item.pending_amount <= 0 || isItemDisabled(item.expense_item_id, 'bank')"
                           (change)="onItemSelectionChange(order, item, 'bank', $event)" />
                       </td>
-                      <td class="treasury-pending-purchase-orders__check-cell">
+                      <td class="treasury-pending-purchase-orders__check-cell treasury-pending-purchase-orders__check-cell--cash">
                         <input type="checkbox"
                           [attr.aria-label]="'Efectivo: ' + (item.product_name || item.concept || 'Concepto')"
                           [checked]="isItemSelected(item.expense_item_id, 'cash')"
                           [disabled]="!item.is_selectable || item.pending_amount <= 0 || isItemDisabled(item.expense_item_id, 'cash')"
                           (change)="onItemSelectionChange(order, item, 'cash', $event)" />
                       </td>
-                      <td>{{ item.product_name || item.concept || 'Sin concepto' }}</td>
                       <td>{{ item.internal_folio }}</td>
-                      <td class="treasury-pending-purchase-orders__numeric">{{ item.amount |
+                      <td class="treasury-pending-purchase-orders__numeric treasury-pending-purchase-orders__pending-amount">{{ item.pending_amount |
                         currency:'MXN':'symbol':'1.2-2' }}</td>
-                      <td class="treasury-pending-purchase-orders__numeric">{{ item.paid_amount |
-                        currency:'MXN':'symbol':'1.2-2' }}</td>
-                      <td class="treasury-pending-purchase-orders__numeric">{{ item.pending_amount |
-                        currency:'MXN':'symbol':'1.2-2' }}</td>
+                      <td>
+                        <span class="treasury-pending-purchase-orders__long-text treasury-pending-purchase-orders__long-text--concept"
+                          [matTooltip]="item.product_name || item.concept || ''"
+                          [matTooltipDisabled]="!(item.product_name || item.concept)"
+                          [attr.tabindex]="(item.product_name || item.concept) ? 0 : null">
+                          {{ item.product_name || item.concept || 'Sin concepto' }}
+                        </span>
+                      </td>
                       <td>
                         <span class="treasury-pending-purchase-orders__status"
                           [class.treasury-pending-purchase-orders__status--paid]="item.payment_status === 'paid'"
@@ -201,6 +217,10 @@
 
                         </span>
                       </td>
+                      <td class="treasury-pending-purchase-orders__numeric">{{ item.paid_amount |
+                        currency:'MXN':'symbol':'1.2-2' }}</td>
+                      <td class="treasury-pending-purchase-orders__numeric">{{ item.amount |
+                        currency:'MXN':'symbol':'1.2-2' }}</td>
                     </tr>
                     }
 

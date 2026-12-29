@@ -1,3 +1,4 @@
+import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import {
   CommonModule,
 } from '@angular/common';
@@ -157,18 +158,7 @@ const PENDING_RECEIVABLES_FILTERS_KEY =
 // =========================================================
 
 const HEADER_CONFIG:
-  ModuleHeaderConfig = {
-  help: {
-    title: '¿Cómo funciona este módulo?',
-    message: 'Relaciona entradas bancarias con cuentas por cobrar pendientes.',
-    items: [
-      'Puedes aplicar cobros parciales sin superar el saldo disponible del movimiento.',
-      'Al confirmar el cobro se reduce el saldo pendiente de las cuentas relacionadas.',
-      'Los cobros aplicados pueden consultarse en el historial.',
-    ],
-    kind: 'info',
-  },
-};
+  ModuleHeaderConfig = {};
 
 
 // =========================================================
@@ -199,22 +189,7 @@ function resolveInflowStatusVariant(
     TreasuryAvailableInflowTableRow,
 ): ColumnVariant {
 
-  switch (row.status) {
-
-    case 'matched':
-    case 'manually_closed':
-      return 'chip-success';
-
-    case 'unmatched':
-    case 'partially_matched':
-      return 'chip-warning';
-
-    case 'cancelled':
-      return 'chip-danger';
-
-    default:
-      return 'chip-neutral';
-  }
+  return treasuryMovementStatusVariant(row.status);
 }
 
 
@@ -259,7 +234,7 @@ function resolveReceivableStatusVariant(
 
     case 'pending':
     default:
-      return 'chip-danger';
+      return 'chip-neutral';
   }
 }
 

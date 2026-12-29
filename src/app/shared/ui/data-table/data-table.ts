@@ -38,6 +38,7 @@ import {
 
 import type {
   ColumnVariant,
+  DataTableRowHighlight,
   TableActionPermissions,
 } from './interfaces/table-interfaces';
 
@@ -128,6 +129,10 @@ export class DataTable<T>
   @Input()
   columnsConfig:
     ColumnsConfig[] = [];
+
+  /** Resaltado contextual opcional; no implica seleccionar ni emitir acciones. */
+  @Input()
+  rowHighlightResolver: (row: T) => DataTableRowHighlight | null = () => null;
 
   /** Plantillas de celda opcionales por columna, sin afectar usos existentes. */
   @Input()
@@ -418,6 +423,20 @@ export class DataTable<T>
       ) =>
         col.sortable === true,
     );
+  }
+
+  /** Mantiene la ayuda de ordenamiento fuera de un selector compacto inicial. */
+  isSortInfoColumn(col: ColumnsConfig, isFirst: boolean): boolean {
+    const first = this.columnsConfig[0];
+
+    if (first?.type === 'select' && first.compactSelectHeader) {
+      const firstSortable = this.columnsConfig.find((candidate) =>
+        candidate.sortable && this.renderedColumns.includes(candidate.key),
+      );
+      return col.key === firstSortable?.key;
+    }
+
+    return isFirst && this.hasSortableColumns();
   }
 
   /**

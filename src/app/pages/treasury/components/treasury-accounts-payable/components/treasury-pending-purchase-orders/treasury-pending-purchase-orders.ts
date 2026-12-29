@@ -61,13 +61,19 @@ type SelectionMode = 'bank' | 'cash';
 const PURCHASE_ORDER_FILTERS_KEY = 'mp_treasury_accounts_payable_purchase_orders_v1';
 
 const ORDER_COLUMNS: ColumnsConfig[] = [
-  { key: 'bank_check', label: 'Banco', align: 'center' },
-  { key: 'cash_check', label: 'Efectivo', align: 'center' },
+  {
+    key: 'bank_check', label: 'Banco: seleccionar conceptos de la O.C. para pago bancario',
+    type: 'select', align: 'center', compactSelectHeader: true, compactSelectText: 'Banco',
+  },
+  {
+    key: 'cash_check', label: 'Efectivo: seleccionar conceptos de la O.C. para pago en efectivo',
+    type: 'select', align: 'center', compactSelectHeader: true, compactSelectText: 'Efectivo',
+  },
   { key: 'folio', label: 'O.C.', sortable: true, sortKey: 'folio' },
+  { key: 'pending_amount', label: 'Pendiente', align: 'right', sortable: true, sortKey: 'pending_amount' },
+  { key: 'concepts_count', label: 'Conceptos' },
   { key: 'created_at', label: 'Fecha', sortable: true, sortKey: 'created_at' },
   { key: 'project', label: 'Proyecto' },
-  { key: 'concepts_count', label: 'Conceptos' },
-  { key: 'pending_amount', label: 'Pendiente', align: 'right', sortable: true, sortKey: 'pending_amount' },
 ];
 
 const ORDER_DISPLAYED_COLUMNS = ORDER_COLUMNS.map((column) => column.key);

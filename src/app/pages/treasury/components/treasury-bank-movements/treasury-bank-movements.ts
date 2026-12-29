@@ -1,3 +1,4 @@
+import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import { CommonModule } from '@angular/common';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
 import { Component, inject, OnInit, signal } from '@angular/core';
@@ -221,24 +222,7 @@ function resolveMovementTypeVariant(
 function resolveMovementStatusVariant(
   row: entity.TreasuryBankMovementTableRow,
 ): ColumnVariant {
-  switch (row.status) {
-    case 'matched':
-    case 'manually_closed':
-      return 'chip-success';
-
-    case 'partially_matched':
-    case 'unmatched':
-      return 'chip-warning';
-
-    case 'cancelled':
-      return 'chip-danger';
-
-    case 'classified':
-    case 'ignored':
-    case 'internal_transfer':
-    default:
-      return 'chip-neutral';
-  }
+  return treasuryMovementStatusVariant(row.status);
 }
 
 // Compatibilidad con los filtros singulares guardados antes de TES 03.
