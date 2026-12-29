@@ -1,41 +1,10 @@
-:host {
-  display: block;
-}
+@use "../treasury-payment-history-layout" as *;
 
 /* =========================================================
  * MODAL
  * ========================================================= */
 
-.reverse-payment-modal {
-  position: relative;
 
-  max-height: 90vh;
-
-  display: grid;
-  grid-template-rows:
-    auto
-    minmax(0, 1fr)
-    auto;
-
-  overflow: hidden;
-
-  &__body {
-    min-height: 0;
-
-    padding: 0.85rem 1rem 0;
-
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  &__footer {
-    flex-shrink: 0;
-  }
-}
 
 /* =========================================================
  * INFORMACIÓN DEL PAGO
@@ -476,7 +445,7 @@
  * RESPONSIVE
  * ========================================================= */
 
-@media screen and (max-width: 760px) {
+@container treasury-history (max-width: 760px) {
   .reverse-payment-card__grid {
     grid-template-columns:
       repeat(2, minmax(0, 1fr));
@@ -488,14 +457,8 @@
   }
 }
 
-@media screen and (max-width: 580px) {
-  .reverse-payment-modal {
-    max-height: 94vh;
+@container treasury-history (max-width: 580px) {
 
-    &__body {
-      padding-inline: 0.75rem;
-    }
-  }
 
   .reverse-payment-card {
     &__header {
@@ -517,3 +480,15 @@
       minmax(0, 1fr);
   }
 }
+.treasury-history-layout .reverse-payment-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 0 0 2px;
+  > * { min-width: 0; width: 100%; }
+}
+
+.reverse-payment-concept, .reverse-payment-warning { padding: 10px; }
+.reverse-payment-card__header, .reverse-payment-concept__header { flex-wrap: wrap; gap: 6px 10px; }
+.reverse-payment-amounts { gap: 8px; }

@@ -15,8 +15,8 @@ import {
   MatDialogRef,
 } from '@angular/material/dialog';
 
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { finalize } from 'rxjs';
 
@@ -73,7 +73,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     CommonModule,
 
     MatIconModule,
-    MatButtonModule,
+    MatTooltipModule,
 
     ModuleHeader,
     LoadingOverlay,
@@ -394,7 +394,7 @@ export class ModalAccountsPayableHistory
       .open(
         ModalAccountsPayableReversePayment,
         modalData,
-        'large',
+        'medium',
       )
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))

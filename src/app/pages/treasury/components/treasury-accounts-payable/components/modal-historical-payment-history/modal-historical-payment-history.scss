@@ -1,31 +1,5 @@
-.historical-payment-history-modal {
-  position: relative;
-
-  max-height: 90vh;
-
-  display: grid;
-  grid-template-rows:
-    auto
-    minmax(0, 1fr)
-    auto;
-
-  overflow: hidden;
-
-  &__body {
-    min-height: 0;
-
-    padding:
-      0.85rem
-      1rem
-      0.85rem
-      1rem;
-
-    display: grid;
-    gap: 0.9rem;
-
-    overflow-y: auto;
-  }
-}
+@use "../../../treasury-history-ui" as history;
+@use "../treasury-payment-history-layout" as *;
 
 /* =========================================================
  * RESUMEN DEL PAGO
@@ -37,8 +11,8 @@
   display: grid;
   gap: 0.8rem;
 
-  border: 1px solid #d9e2ec;
-  border-radius: 0.75rem;
+  border: 1px solid #dbe4ee;
+  border-radius: 0.85rem;
 
   background: #f8fafc;
 
@@ -46,8 +20,7 @@
     display: flex;
     justify-content:
       space-between;
-    align-items:
-      flex-start;
+    align-items: center;
     gap: 1rem;
   }
 
@@ -69,35 +42,20 @@
     span {
       color: #64748b;
       font-size: 0.72rem;
+      line-height: 1.25;
     }
 
     strong {
       color: #172033;
-      font-size: 0.9rem;
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1.25;
       overflow-wrap: anywhere;
     }
   }
 
   &__icon {
-    width: 2.35rem;
-    height: 2.35rem;
-
-    flex-shrink: 0;
-
-    display: grid;
-    place-items: center;
-
-    border-radius: 0.65rem;
-
-    background: #ede9fe;
-    color: #7c3aed;
-
-    mat-icon {
-      width: 1.25rem;
-      height: 1.25rem;
-
-      font-size: 1.25rem;
-    }
+    @include history.summary-icon(#ede9fe, #7c3aed);
   }
 
   &__grid {
@@ -119,12 +77,15 @@
 
     span {
       color: #64748b;
-      font-size: 0.67rem;
+      font-size: 0.7rem;
+      line-height: 1.25;
     }
 
     strong {
       color: #172033;
-      font-size: 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.3;
       overflow-wrap: anywhere;
     }
   }
@@ -136,26 +97,9 @@
 }
 
 .historical-payment-status {
-  flex-shrink: 0;
-
-  padding:
-    0.3rem
-    0.65rem;
-
-  border-radius: 999px;
-
-  font-size: 0.68rem;
-  font-weight: 700;
-
-  &--success {
-    background: #dcfce7;
-    color: #047857;
-  }
-
-  &--warning {
-    background: #fef3c7;
-    color: #b45309;
-  }
+  @include history.status-badge(false);
+  &--success { @include history.status-tone(success); }
+  &--pending { @include history.status-tone(neutral); }
 }
 
 /* =========================================================
@@ -167,28 +111,7 @@
   gap: 0.7rem;
 
   &__header {
-    display: flex;
-    justify-content:
-      space-between;
-    align-items: center;
-
-    h3 {
-      margin: 0;
-
-      color: #111827;
-      font-size: 0.9rem;
-      font-weight: 800;
-    }
-
-    p {
-      margin:
-        0.12rem
-        0
-        0;
-
-      color: #64748b;
-      font-size: 0.72rem;
-    }
+    @include history.section-heading;
   }
 }
 
@@ -202,57 +125,12 @@
   gap: 0.65rem;
 
   article {
-    min-width: 0;
-
-    padding:
-      0.7rem
-      0.75rem;
-
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-
-    border: 1px solid #dbe4ee;
-    border-radius: 0.7rem;
-
-    background: #ffffff;
-
+    @include history.metric-card;
     > mat-icon {
-      width: 1.9rem;
-      height: 1.9rem;
-
-      flex-shrink: 0;
-
-      display: grid;
-      place-items: center;
-
-      border-radius: 0.5rem;
-
-      background: #eff6ff;
-      color: #2563eb;
-
-      font-size: 1.05rem;
-      line-height: 1.9rem;
+      @include history.metric-icon;
+      font-size: 1rem;
+      line-height: 2rem;
       text-align: center;
-    }
-
-    > div {
-      min-width: 0;
-
-      display: flex;
-      flex-direction: column;
-      gap: 0.1rem;
-    }
-
-    span {
-      color: #64748b;
-      font-size: 0.64rem;
-    }
-
-    strong {
-      color: #172033;
-      font-size: 0.72rem;
-      overflow-wrap: anywhere;
     }
   }
 }
@@ -312,45 +190,11 @@
   gap: 0.75rem;
 
   &__header {
-    display: flex;
-    align-items: center;
-    justify-content:
-      space-between;
-    gap: 1rem;
-
-    h3 {
-      margin: 0;
-
-      color: #111827;
-      font-size: 0.9rem;
-      font-weight: 800;
-    }
-
-    p {
-      margin:
-        0.12rem
-        0
-        0;
-
-      color: #64748b;
-      font-size: 0.72rem;
-    }
+    @include history.section-heading;
   }
 
   &__total {
-    min-width: 1.8rem;
-    height: 1.8rem;
-
-    display: grid;
-    place-items: center;
-
-    border-radius: 999px;
-
-    background: #e0f2fe;
-    color: #0369a1;
-
-    font-size: 0.75rem;
-    font-weight: 800;
+    @include history.count-badge;
   }
 }
 
@@ -598,22 +442,19 @@
 
   &--success {
     .history-event__marker {
-      background: #dcfce7;
-      color: #15803d;
+      @include history.status-tone(success);
     }
   }
 
   &--warning {
     .history-event__marker {
-      background: #fef3c7;
-      color: #d97706;
+      @include history.status-tone(info);
     }
   }
 
   &--neutral {
     .history-event__marker {
-      background: #e2e8f0;
-      color: #475569;
+      @include history.status-tone(neutral);
     }
   }
 }
@@ -623,41 +464,14 @@
  * ========================================================= */
 
 .history-empty-state {
-  min-height: 8rem;
-
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 0.25rem;
-
-  padding: 1rem;
-
-  border: 1px dashed #cbd5e1;
-  border-radius: 0.7rem;
-
-  background: #f8fafc;
-
-  mat-icon {
-    color: #94a3b8;
-  }
-
-  strong {
-    color: #334155;
-    font-size: 0.82rem;
-  }
-
-  span {
-    color: #64748b;
-    font-size: 0.72rem;
-    text-align: center;
-  }
+  @include history.compact-history-empty;
 }
 
 /* =========================================================
  * RESPONSIVE
  * ========================================================= */
 
-@media screen and (max-width: 1100px) {
+@container treasury-history (max-width: 1100px) {
   .historical-payment-summary {
     &__grid {
       grid-template-columns:
@@ -677,7 +491,7 @@
   }
 }
 
-@media screen and (max-width: 850px) {
+@container treasury-history (max-width: 850px) {
   .current-regularization-grid {
     grid-template-columns:
       repeat(
@@ -706,14 +520,8 @@
   }
 }
 
-@media screen and (max-width: 620px) {
-  .historical-payment-history-modal {
-    max-height: 94vh;
+@container treasury-history (max-width: 620px) {
 
-    &__body {
-      padding-inline: 0.75rem;
-    }
-  }
 
   .historical-payment-summary {
     &__header {
@@ -748,3 +556,10 @@
     }
   }
 }
+.historical-payment-summary__header, .history-section__header, .history-event__header {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.historical-payment-summary__grid, .current-regularization-grid { gap: 8px; }
+.current-regularization-grid article { padding: 9px 10px; }
+.history-event__content { padding: 10px; gap: 8px; }

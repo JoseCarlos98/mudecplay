@@ -1,8 +1,7 @@
-:host {
-  display: block;
-  min-width: 0;
-  container: bank-history / inline-size;
-}
+@use "../../../treasury-history-ui" as history;
+
+
+@include history.layout;
 
 .movement-history-modal {
   .c-modal-record-action__body > * {
@@ -39,67 +38,30 @@
 
   .movement-summary__header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-
-    > div {
-      display: grid;
-      gap: 0.15rem;
+    gap: 6px 10px;
+    .movement-summary__identity {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      min-width: 0;
+      > div { display: grid; gap: .12rem; min-width: 0; }
+      > div > span { color: #64748b; font-size: .72rem; line-height: 1.25; }
+      strong { color: #0f172a; font-size: 1rem; font-weight: 800; line-height: 1.25; }
     }
-
-    span {
-      color: #64748b;
-      font-size: 0.75rem;
-    }
-
-    strong {
-      color: #0f172a;
-      font-size: 1rem;
-    }
+    .movement-summary__icon { @include history.summary-icon; }
   }
 
 
   .movement-status {
-    flex: 0 0 auto;
-
-    padding: 0.3rem 0.65rem;
-
-    border-radius: 999px;
-
-    font-size: 0.72rem;
-    font-weight: 800;
-
-
-    &--success {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-
-    &--warning {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-
-    &--closed {
-      background: #ffedd5;
-      color: #9a3412;
-    }
-
-
-    &--danger {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-
-    &--neutral {
-      background: #e2e8f0;
-      color: #475569;
-    }
+    @include history.status-badge(false);
+    &--success { @include history.status-tone(success); }
+    &--warning { @include history.status-tone(partial); }
+    &--closed { @include history.status-tone(closed); }
+    &--danger { @include history.status-tone(danger); }
+    &--neutral { @include history.status-tone(neutral); }
   }
 
 
@@ -145,59 +107,14 @@
 
   .movement-summary__amounts {
     display: grid;
-    grid-template-columns:
-      repeat(4, minmax(0, 1fr));
-
-    gap: 0.65rem;
-
-
-    article {
-      min-width: 0;
-
-      padding: 0.7rem;
-
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-
-      border: 1px solid #e2e8f0;
-      border-radius: 0.65rem;
-
-      background: #ffffff;
-    }
-
-
-    mat-icon {
-      flex: 0 0 auto;
-
-      width: 1.2rem;
-      height: 1.2rem;
-
-      color: #0284c7;
-      font-size: 1.2rem;
-    }
-
-
-    div {
-      min-width: 0;
-
-      display: grid;
-      gap: 0.1rem;
-    }
-
-
-    span {
-      color: #64748b;
-      font-size: 0.68rem;
-    }
-
-
-    strong {
-      color: #0f172a;
-      font-size: 0.82rem;
-
-      overflow-wrap: anywhere;
-      font-variant-numeric: tabular-nums;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    article { @include history.metric-card; }
+    article > mat-icon {
+      @include history.metric-icon;
+      font-size: 1rem;
+      line-height: 2rem;
+      text-align: center;
     }
   }
 
@@ -223,64 +140,25 @@
 
 
   .history-section__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-
-
-    h3 {
-      margin: 0;
-
-      color: #111827;
-      font-size: 0.95rem;
-      font-weight: 800;
-    }
-
-
-    p {
-      margin: 0.15rem 0 0;
-
-      color: #6b7280;
-      font-size: 0.78rem;
-    }
+    @include history.section-heading;
   }
 
 
   .history-section__counters {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-
-
-    span {
-      padding: 0.3rem 0.55rem;
-
-      border-radius: 999px;
-
-      background: #e0f2fe;
-      color: #075985;
-
-      font-size: 0.7rem;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: .4rem;
+    > span {
+      @include history.count-badge;
+      font-weight: 600;
     }
   }
 
 
   .history-section__total {
-    min-width: 1.8rem;
-    height: 1.8rem;
-
-    display: grid;
-    place-items: center;
-
-    border-radius: 999px;
-
-    background: #e0f2fe;
-    color: #0369a1;
-
-    font-size: 0.75rem;
-    font-weight: 800;
+    @include history.count-badge;
   }
 
 
@@ -336,7 +214,7 @@
     }
 
 
-    span {
+    > div > span {
       color: #6b7280;
       font-size: 0.72rem;
     }
@@ -352,8 +230,7 @@
 
     border-radius: 999px;
 
-    background: #dcfce7;
-    color: #15803d;
+    @include history.status-tone(success);
 
 
     mat-icon {
@@ -366,48 +243,21 @@
 
 
   .collection-history-card__amount {
-    display: grid;
-    justify-items: end;
-    gap: 0.2rem;
-
-
-    > strong {
-      color: #047857;
-      font-size: 0.95rem;
-    }
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px 9px;
+    > strong { color: #047857; font-size: .95rem; font-variant-numeric: tabular-nums; }
   }
 
 
   .collection-status {
-    padding: 0.2rem 0.5rem;
-
-    border-radius: 999px;
-
-    font-size: 0.68rem;
-    font-weight: 700;
-
-
-    &--success {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-
-    &--danger {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-
-    &--neutral {
-      background: #e5e7eb;
-      color: #4b5563;
-    }
-
-
-    &--inline {
-      width: max-content;
-    }
+    @include history.status-badge(true);
+    &--success { @include history.status-tone(success); }
+    &--danger { @include history.status-tone(danger); }
+    &--neutral { @include history.status-tone(neutral); }
+    &--inline { width: max-content; }
   }
 
 
@@ -588,8 +438,7 @@
 
     border-radius: 999px;
 
-    background: #e2e8f0;
-    color: #475569;
+    @include history.status-tone(neutral);
 
 
     mat-icon {
@@ -722,40 +571,35 @@
 
   .history-event--success {
     .history-event__marker {
-      background: #dcfce7;
-      color: #15803d;
+      @include history.status-tone(success);
     }
   }
 
 
   .history-event--danger {
     .history-event__marker {
-      background: #fee2e2;
-      color: #dc2626;
+      @include history.status-tone(danger);
     }
   }
 
 
   .history-event--warning {
     .history-event__marker {
-      background: #fef3c7;
-      color: #d97706;
+      @include history.status-tone(closed);
     }
   }
 
 
   .history-event--info {
     .history-event__marker {
-      background: #dbeafe;
-      color: #2563eb;
+      @include history.status-tone(info);
     }
   }
 
 
   .history-event--neutral {
     .history-event__marker {
-      background: #e2e8f0;
-      color: #475569;
+      @include history.status-tone(neutral);
     }
   }
 
@@ -765,44 +609,11 @@
   // =====================================================
 
   .history-empty-state {
-    min-height: 0;
-
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    justify-items: start;
-    gap: 0.15rem 0.6rem;
-
-    padding: 0.65rem 0.8rem;
-
-    border: 1px dashed #cbd5e1;
-    border-radius: 0.7rem;
-
-    background: #f8fafc;
-
-
-    mat-icon {
-      grid-row: 1 / span 2;
-      color: #94a3b8;
-    }
-
-
-    strong {
-      color: #334155;
-      font-size: 0.82rem;
-    }
-
-
-    span {
-      color: #64748b;
-      font-size: 0.74rem;
-      text-align: start;
-    }
+    @include history.compact-history-empty;
   }
 
 
   .movement-summary__header > div,
-  .movement-status,
   .history-section,
   .history-section__header > div,
   .collection-history-list,
@@ -820,8 +631,7 @@
   }
 
   .movement-status {
-    white-space: normal;
-    flex: 0 1 auto;
+    max-width: 100%;
   }
 
   .history-event__amounts strong {
@@ -833,7 +643,7 @@
   // RESPONSIVE
   // =====================================================
 
-  @container bank-history (max-width: 850px) {
+  @container treasury-history (max-width: 850px) {
 
     .movement-summary__information,
     .movement-summary__amounts {
@@ -849,7 +659,7 @@
   }
 
 
-  @container bank-history (max-width: 480px) {
+  @container treasury-history (max-width: 480px) {
 
 
     .movement-summary__header,
@@ -884,5 +694,23 @@
       flex-direction: column;
       gap: 0.15rem;
     }
+  }
+}
+
+.movement-history-modal {
+  .movement-summary { border-color: #dbe4ee; border-radius: .85rem; }
+  .movement-summary__information { gap: 8px; }
+  .collection-history-card { padding: 10px; gap: 8px; }
+  .collection-history-card__icon { flex: 0 0 2rem; @include history.status-tone(success); }
+  .collection-history-card--reversed .collection-history-card__icon { @include history.status-tone(danger); }
+  .collection-history-card--reversed .collection-history-card__amount > strong { color: #991b1b; }
+  .history-event__content { padding: 10px; gap: 8px; min-width: 0; }
+  .history-event__marker { flex: 0 0 2rem; }
+  .collection-applications-table { min-width: 0; max-width: 100%; overflow-x: auto; }
+  .collection-applications-table:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
+  .collection-applications-table__row > * { min-width: 0; overflow-wrap: anywhere; }
+  @container treasury-history (max-width: 480px) {
+    .collection-history-card__amount { justify-content: flex-start; }
+    .movement-summary__header { align-items: flex-start; }
   }
 }

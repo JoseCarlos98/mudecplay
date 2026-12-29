@@ -11,6 +11,7 @@ import {
   FormControl,
   ReactiveFormsModule,
   Validators,
+  ValidatorFn,
 } from '@angular/forms';
 import {
   MAT_DIALOG_DATA,
@@ -19,6 +20,7 @@ import {
 import {
   MatIconModule,
 } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   takeUntilDestroyed,
 } from '@angular/core/rxjs-interop';
@@ -78,6 +80,12 @@ import * as entity
 import {
   TreasuryAccountsPayableService,
 } from '../../services/treasury-accounts-payable.service';
+// Mismo mínimo que exige el servicio después de eliminar espacios.
+const trimmedNoteMinLength: ValidatorFn = control => {
+  const length = String(control.value ?? '').trim().length;
+  return length >= 5 ? null : { minlength: { requiredLength: 5, actualLength: length } };
+};
+
 // =========================================================
 // CONFIGURACIÓN
 // =========================================================
@@ -93,6 +101,7 @@ const HEADER_CONFIG:
     CommonModule,
     ReactiveFormsModule,
     MatIconModule,
+    MatTooltipModule,
     ModuleHeader,
     BtnsSection,
     InputField,
@@ -226,6 +235,19 @@ export class ModalCashPayment
       ? this.data.historical_payments
       : [];
   }
+  // Presentación del lote; las reglas y el payload permanecen en saveBulkCash.
+  get isHistoricalCashOnly(): boolean {
+    return this.isBulk && this.bulkHistoricalPayments.length > 0 && this.bulkExpenseItems.length === 0;
+  }
+
+  get isMixedCashSelection(): boolean {
+    return this.isBulk && this.bulkHistoricalPayments.length > 0 && this.bulkExpenseItems.length > 0;
+  }
+
+  get bulkHistoricalWithoutDate(): number {
+    return this.bulkHistoricalPayments.filter(payment => !payment.payment_date).length;
+  }
+
   get bulkSelectedCount(): number {
     return (
       this.bulkExpenseItems.length +
@@ -273,15 +295,15 @@ export class ModalCashPayment
   // =========================================================
   get modalTitle(): string {
     if (this.isPurchaseOrders) return 'Registrar efectivo por órdenes de compra';
-    return this.isBulk
-      ? 'Registrar efectivo masivo'
-      : 'Registrar pago en efectivo';
+    if (this.isHistoricalCashOnly) return 'Regularizar pagos históricos en efectivo';
+    if (this.isMixedCashSelection) return 'Procesar pagos en efectivo';
+    return this.isBulk ? 'Registrar efectivo masivo' : 'Registrar pago en efectivo';
   }
   get saveLabel(): string {
     if (this.isPurchaseOrders) return 'Registrar abonos';
-    return this.isBulk
-      ? 'Registrar seleccionados'
-      : 'Registrar pago';
+    if (this.isHistoricalCashOnly) return 'Regularizar pagos';
+    if (this.isMixedCashSelection) return 'Procesar seleccionados';
+    return this.isBulk ? 'Registrar pagos' : 'Registrar pago';
   }
   get amountLabel(): string {
     if (this.isPurchaseOrders) return 'Total a pagar';
@@ -295,16 +317,56 @@ export class ModalCashPayment
       : 'Fecha del pago';
   }
   get notesLabel(): string {
-    if (this.isPurchaseOrders) return 'Motivo / descripción común';
-    return this.isBulk
-      ? 'Motivo / descripción común'
-      : 'Notas';
+    if (this.isHistoricalCashOnly) return 'Motivo de la regularización';
+    if (this.isPurchaseOrders || this.isBulk) return 'Motivo / descripción común';
+    return this.companyWasIdentified ? 'Notas (opcional)' : 'Motivo de empresa no identificada';
   }
+  get notesMaxLength(): number {
+    return this.isBulk || this.isPurchaseOrders ? 500 : 1000;
+  }
+
+  get notesInfoTooltip(): string {
+    return this.isBulk || this.isPurchaseOrders
+      ? 'Motivo obligatorio de 5 a 500 caracteres para todos los registros.'
+      : this.companyWasIdentified
+        ? 'Notas opcionales de hasta 1000 caracteres.'
+        : 'Explica por qué no se identificó la empresa. De 5 a 1000 caracteres.';
+  }
+
+  get notesErrorMessage(): string {
+    return this.isBulk || this.isPurchaseOrders
+      ? 'Escribe un motivo de 5 a 500 caracteres.'
+      : this.companyWasIdentified
+        ? 'Las notas no pueden superar 1000 caracteres.'
+        : 'Escribe un motivo de 5 a 1000 caracteres.';
+  }
+
+  get hasInvalidPaymentAmounts(): boolean {
+    return this.isPurchaseOrders
+      ? this.purchaseOrderAmounts.controls.some(control => control.invalid)
+      : !this.isBulk && this.form.controls.amount.invalid;
+  }
+
+  getPurchaseOrderPendingAfter(index: number): number {
+    return roundMoney(Math.max(0,
+      Number(this.purchaseOrderSelections[index].item.pending_amount) -
+      Number(this.purchaseOrderAmounts.at(index).value ?? 0),
+    ));
+  }
+
+  get savingLabel(): string {
+    if (this.isHistoricalCashOnly) return 'Regularizando…';
+    if (this.isMixedCashSelection) return 'Procesando…';
+    return 'Registrando…';
+  }
+
   get loadingText(): string {
     if (
       this.saving()
     ) {
-      return this.isBulk
+      if (this.isHistoricalCashOnly) return 'Regularizando pagos históricos…';
+      if (this.isMixedCashSelection) return 'Procesando pagos en efectivo…';
+      return this.isBulk || this.isPurchaseOrders
         ? 'Registrando pagos en efectivo...'
         : 'Registrando pago en efectivo...';
     }
@@ -362,7 +424,10 @@ export class ModalCashPayment
     );
   }
   get folioDisplay(): string {
-    if (this.isPurchaseOrders) return `${this.purchaseOrderCount} O.C. · ${this.purchaseOrderSelections.length} conceptos`;
+    if (this.isPurchaseOrders) {
+      const count = this.purchaseOrderSelections.length;
+      return `${this.purchaseOrderCount} O.C. · ${count} concepto${count === 1 ? '' : 's'}`;
+    }
     if (
       this.isBulk
     ) {
@@ -474,9 +539,7 @@ export class ModalCashPayment
               true,
             validators: [
               Validators.required,
-              Validators.minLength(
-                5,
-              ),
+              trimmedNoteMinLength,
               Validators.maxLength(
                 1000,
               ),
@@ -639,7 +702,7 @@ export class ModalCashPayment
   // VALIDACIÓN
   // =========================================================
   get canSave(): boolean {
-    if (this.saving() || this.form.invalid) return false;
+    if (this.saving() || this.loadingCatalogs() || this.form.invalid) return false;
     if (this.isPurchaseOrders) {
       return this.purchaseOrderAmountsValid &&
         Number.isFinite(this.amountToPay) && this.amountToPay > 0 &&
@@ -746,9 +809,7 @@ export class ModalCashPayment
       notesControl
         .setValidators([
           Validators.required,
-          Validators.minLength(
-            5,
-          ),
+          trimmedNoteMinLength,
           Validators.maxLength(
             500,
           ),
@@ -795,9 +856,7 @@ export class ModalCashPayment
       notesControl
         .setValidators([
           Validators.required,
-          Validators.minLength(
-            5,
-          ),
+          trimmedNoteMinLength,
           Validators.maxLength(
             1000,
           ),
@@ -861,6 +920,7 @@ export class ModalCashPayment
     ) {
       this.form
         .markAllAsTouched();
+      this.purchaseOrderAmounts.markAllAsTouched();
       return;
     }
     if (this.isPurchaseOrders) {
@@ -1230,9 +1290,13 @@ export class ModalCashPayment
     this.dialogService
       .confirm({
         title:
-          this.isBulk
-            ? 'No se pudieron registrar los pagos'
-            : 'No se pudo registrar el pago',
+          this.isHistoricalCashOnly
+            ? 'No se pudieron regularizar los pagos históricos'
+            : this.isMixedCashSelection
+              ? 'No se pudo procesar la selección'
+              : this.isBulk || this.isPurchaseOrders
+                ? 'No se pudieron registrar los pagos'
+                : 'No se pudo registrar el pago',
         message,
         confirmText:
           'Aceptar',
@@ -1285,7 +1349,7 @@ export class ModalCashPayment
     ) {
       return httpError.message;
     }
-    return this.isBulk
+    return this.isBulk || this.isPurchaseOrders
       ? 'No fue posible procesar la selección en efectivo. Alguno de los registros pudo cambiar mientras realizabas la operación.'
       : 'No se pudo registrar el pago en efectivo. Revisa que el concepto todavía tenga saldo pendiente.';
   }

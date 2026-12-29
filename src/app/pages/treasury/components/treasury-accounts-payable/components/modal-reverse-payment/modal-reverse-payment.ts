@@ -171,9 +171,12 @@ export class ModalReversePayment {
 
             validators: [
               Validators.required,
-              Validators.minLength(
-                5,
-              ),
+              (control) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
               Validators.maxLength(
                 500,
               ),

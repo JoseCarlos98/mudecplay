@@ -1,8 +1,8 @@
-:host {
-  display: block;
-  min-width: 0;
-  container: bank-history / inline-size;
-}
+@use "../../../treasury-history-ui" as history;
+@use "../treasury-reverse-action" as *;
+
+
+@include history.layout;
 
 .accounts-payable-history-modal {
   .c-modal-record-action__body > * {
@@ -38,61 +38,29 @@
 
   .movement-summary__header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-
-    > div {
-      display: grid;
-      gap: 0.15rem;
+    gap: 6px 10px;
+    .movement-summary__identity {
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      min-width: 0;
+      > div { display: grid; gap: .12rem; min-width: 0; }
+      > div > span { color: #64748b; font-size: .72rem; line-height: 1.25; }
+      strong { color: #0f172a; font-size: 1rem; font-weight: 800; line-height: 1.25; }
     }
-
-    span {
-      color: #64748b;
-      font-size: 0.75rem;
-    }
-
-    strong {
-      color: #0f172a;
-      font-size: 1rem;
-    }
+    .movement-summary__icon { @include history.summary-icon; }
   }
 
   .movement-status {
-    flex: 0 0 auto;
-
-    padding: 0.3rem 0.65rem;
-
-    border-radius: 999px;
-
-    font-size: 0.72rem;
-    font-weight: 800;
-
-    &--success {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    &--warning {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    &--closed {
-      background: #ffedd5;
-      color: #9a3412;
-    }
-
-    &--danger {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    &--neutral {
-      background: #e2e8f0;
-      color: #475569;
-    }
+    @include history.status-badge(false);
+    &--success { @include history.status-tone(success); }
+    &--warning { @include history.status-tone(partial); }
+    &--closed { @include history.status-tone(closed); }
+    &--danger { @include history.status-tone(danger); }
+    &--neutral { @include history.status-tone(neutral); }
   }
 
   .movement-summary__information {
@@ -130,52 +98,14 @@
 
   .movement-summary__amounts {
     display: grid;
-    grid-template-columns:
-      repeat(4, minmax(0, 1fr));
-    gap: 0.65rem;
-
-    article {
-      min-width: 0;
-
-      padding: 0.7rem;
-
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-
-      border: 1px solid #e2e8f0;
-      border-radius: 0.65rem;
-
-      background: #fff;
-    }
-
-    mat-icon {
-      flex: 0 0 auto;
-
-      width: 1.2rem;
-      height: 1.2rem;
-
-      color: #0284c7;
-      font-size: 1.2rem;
-    }
-
-    div {
-      min-width: 0;
-
-      display: grid;
-      gap: 0.1rem;
-    }
-
-    span {
-      color: #64748b;
-      font-size: 0.68rem;
-    }
-
-    strong {
-      color: #0f172a;
-      font-size: 0.82rem;
-      overflow-wrap: anywhere;
-      font-variant-numeric: tabular-nums;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    article { @include history.metric-card; }
+    article > mat-icon {
+      @include history.metric-icon;
+      font-size: 1rem;
+      line-height: 2rem;
+      text-align: center;
     }
   }
 
@@ -197,59 +127,23 @@
   }
 
   .history-section__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-
-    h3 {
-      margin: 0;
-
-      color: #111827;
-      font-size: 0.95rem;
-      font-weight: 800;
-    }
-
-    p {
-      margin: 0.15rem 0 0;
-
-      color: #6b7280;
-      font-size: 0.78rem;
-    }
+    @include history.section-heading;
   }
 
   .history-section__counters {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-
-    span {
-      padding: 0.3rem 0.55rem;
-
-      border-radius: 999px;
-
-      background: #e0f2fe;
-      color: #075985;
-
-      font-size: 0.7rem;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: .4rem;
+    > span {
+      @include history.count-badge;
+      font-weight: 600;
     }
   }
 
   .history-section__total {
-    min-width: 1.8rem;
-    height: 1.8rem;
-
-    display: grid;
-    place-items: center;
-
-    border-radius: 999px;
-
-    background: #e0f2fe;
-    color: #0369a1;
-
-    font-size: 0.75rem;
-    font-weight: 800;
+    @include history.count-badge;
   }
 
   // =====================================================
@@ -296,7 +190,7 @@
       font-size: 0.85rem;
     }
 
-    span {
+    > div > span {
       color: #6b7280;
       font-size: 0.72rem;
     }
@@ -311,8 +205,7 @@
 
     border-radius: 999px;
 
-    background: #dcfce7;
-    color: #15803d;
+    @include history.status-tone(success);
 
     mat-icon {
       width: 1.05rem;
@@ -333,27 +226,10 @@
   }
 
   .payment-status {
-    padding: 0.2rem 0.5rem;
-
-    border-radius: 999px;
-
-    font-size: 0.68rem;
-    font-weight: 700;
-
-    &--success {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    &--danger {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    &--neutral {
-      background: #e5e7eb;
-      color: #4b5563;
-    }
+    @include history.status-badge(true);
+    &--success { @include history.status-tone(success); }
+    &--danger { @include history.status-tone(danger); }
+    &--neutral { @include history.status-tone(neutral); }
   }
 
   .payment-history-card__details {
@@ -479,8 +355,7 @@
 
     border-radius: 999px;
 
-    background: #e2e8f0;
-    color: #475569;
+    @include history.status-tone(neutral);
 
     mat-icon {
       width: 1rem;
@@ -578,29 +453,25 @@
 
   .history-event--success {
     .history-event__marker {
-      background: #dcfce7;
-      color: #15803d;
+      @include history.status-tone(success);
     }
   }
 
   .history-event--danger {
     .history-event__marker {
-      background: #fee2e2;
-      color: #dc2626;
+      @include history.status-tone(danger);
     }
   }
 
   .history-event--warning {
     .history-event__marker {
-      background: #fef3c7;
-      color: #d97706;
+      @include history.status-tone(closed);
     }
   }
 
   .history-event--info {
     .history-event__marker {
-      background: #dbeafe;
-      color: #2563eb;
+      @include history.status-tone(info);
     }
   }
 
@@ -609,40 +480,10 @@
   // =====================================================
 
   .history-empty-state {
-    min-height: 0;
-
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    justify-items: start;
-    gap: 0.15rem 0.6rem;
-
-    padding: 0.65rem 0.8rem;
-
-    border: 1px dashed #cbd5e1;
-    border-radius: 0.7rem;
-
-    background: #f8fafc;
-
-    mat-icon {
-      grid-row: 1 / span 2;
-      color: #94a3b8;
-    }
-
-    strong {
-      color: #334155;
-      font-size: 0.82rem;
-    }
-
-    span {
-      color: #64748b;
-      font-size: 0.74rem;
-      text-align: start;
-    }
+    @include history.compact-history-empty;
   }
 
   .movement-summary__header > div,
-  .movement-status,
   .history-section,
   .history-section__header > div,
   .payment-history-list,
@@ -660,8 +501,7 @@
   }
 
   .movement-status {
-    white-space: normal;
-    flex: 0 1 auto;
+    max-width: 100%;
   }
 
   .history-event__amounts strong {
@@ -673,7 +513,7 @@
   // RESPONSIVE
   // =====================================================
 
-  @container bank-history (max-width: 850px) {
+  @container treasury-history (max-width: 850px) {
     .movement-summary__information,
     .movement-summary__amounts {
       grid-template-columns:
@@ -686,7 +526,7 @@
     }
   }
 
-  @container bank-history (max-width: 480px) {
+  @container treasury-history (max-width: 480px) {
 
     .movement-summary__header,
     .history-section__header,
@@ -714,46 +554,45 @@
 }
 
 /* =========================================================
- * ACCIÓN: REVERTIR PAGO
+ * ACCIÓN: REVERTIR PAGO (mismo patrón que el historial del concepto)
  * ========================================================= */
-
-.payment-history-card {
-  &__amount {
+.accounts-payable-history-modal {
+  .payment-history-card__amount {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.35rem;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 9px;
+    > strong { font-variant-numeric: tabular-nums; }
   }
 
-  &__reverse-button {
-    min-height: 2rem;
-    padding-inline: 0.65rem;
+  .payment-history-card__reverse-button {
+    @include treasury-reverse-action;
+    flex: 0 0 auto;
+  }
 
-    border-color: #fecaca;
-    color: #b91c1c;
-
-    font-size: 0.7rem;
-    line-height: 1;
-
-    mat-icon {
-      width: 1rem;
-      height: 1rem;
-
-      margin-right: 0.25rem;
-
-      font-size: 1rem;
-    }
-
-    &:hover:not(:disabled) {
-      background: #fef2f2;
-    }
+  @container treasury-history (max-width: 480px) {
+    .payment-history-card__amount { justify-content: flex-start; }
   }
 }
 
-@container bank-history (max-width: 480px) {
-  .payment-history-card {
-    &__amount {
-      align-items: flex-start;
-    }
+
+.accounts-payable-history-modal {
+  .movement-summary { border-color: #dbe4ee; border-radius: .85rem; }
+  .movement-summary__information { gap: 8px; }
+  .payment-history-card { padding: 10px; gap: 8px; }
+  .payment-history-card__icon { flex: 0 0 2rem; @include history.status-tone(success); }
+  .payment-history-card--reversed .payment-history-card__icon,
+  .payment-history-card--cancelled .payment-history-card__icon { @include history.status-tone(danger); }
+  .payment-history-card--reversed .payment-history-card__amount > strong,
+  .payment-history-card--cancelled .payment-history-card__amount > strong { color: #991b1b; }
+  .history-event__content { padding: 10px; gap: 8px; min-width: 0; }
+  .history-event__marker { flex: 0 0 2rem; }
+  .payment-applications-table { min-width: 0; max-width: 100%; overflow-x: auto; }
+  .payment-applications-table:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
+  .payment-applications-table__row > * { min-width: 0; overflow-wrap: anywhere; }
+  @container treasury-history (max-width: 480px) {
+    .payment-history-card__amount { justify-content: flex-start; }
+    .movement-summary__header { align-items: flex-start; }
   }
 }

@@ -1,36 +1,5 @@
-.reopen-historical-regularization-modal {
-  position: relative;
-
-  max-height: 90vh;
-
-  display: grid;
-  grid-template-rows:
-    auto
-    minmax(0, 1fr)
-    auto;
-
-  overflow: hidden;
-
-  &__body {
-    min-height: 0;
-
-    padding:
-      0.85rem
-      1rem
-      0
-      1rem;
-
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-
-    overflow-y: auto;
-  }
-
-  &__footer {
-    flex-shrink: 0;
-  }
-}
+@use "../../../treasury-history-ui" as history;
+@use "../treasury-payment-history-layout" as *;
 
 /* =========================================================
  * PAGO HISTÓRICO
@@ -165,19 +134,8 @@
 }
 
 .reopen-historical-status {
-  flex-shrink: 0;
-
-  padding:
-    0.3rem
-    0.65rem;
-
-  border-radius: 999px;
-
-  background: #dcfce7;
-  color: #047857;
-
-  font-size: 0.68rem;
-  font-weight: 700;
+  @include history.status-badge;
+  @include history.status-tone(success);
 }
 
 /* =========================================================
@@ -486,7 +444,7 @@
  * RESPONSIVE
  * ========================================================= */
 
-@media screen and (max-width: 900px) {
+@container treasury-history (max-width: 900px) {
   .reopen-regularization-summary {
     grid-template-columns:
       repeat(
@@ -496,7 +454,7 @@
   }
 }
 
-@media screen and (max-width: 780px) {
+@container treasury-history (max-width: 780px) {
   .reopen-historical-payment-card {
     &__grid {
       grid-template-columns:
@@ -522,14 +480,8 @@
   }
 }
 
-@media screen and (max-width: 520px) {
-  .reopen-historical-regularization-modal {
-    max-height: 94vh;
+@container treasury-history (max-width: 520px) {
 
-    &__body {
-      padding-inline: 0.75rem;
-    }
-  }
 
   .reopen-historical-payment-card {
     &__header {
@@ -547,3 +499,15 @@
       minmax(0, 1fr);
   }
 }
+.treasury-history-layout .reopen-historical-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 0 0 2px;
+  > * { min-width: 0; width: 100%; }
+}
+
+.reopen-bank-movement-section, .reopen-historical-warning { padding: 10px; gap: 8px; }
+.reopen-historical-payment-card__header, .reopen-bank-movement-section__header { flex-wrap: wrap; gap: 6px 10px; }
+.reopen-regularization-summary, .reopen-bank-movement-amounts { gap: 8px; }

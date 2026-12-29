@@ -1,32 +1,5 @@
-.regularize-historical-payment-modal {
-  position: relative;
-
-  max-height: 92vh;
-
-  display: grid;
-  grid-template-rows:
-    auto
-    minmax(0, 1fr)
-    auto;
-
-  overflow: hidden;
-
-  &__body {
-    min-height: 0;
-
-    padding: 0.85rem 1rem 0 1rem;
-
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-
-    overflow-y: auto;
-  }
-
-  &__footer {
-    flex-shrink: 0;
-  }
-}
+@use "../../../treasury-history-ui" as history;
+@use "../treasury-payment-history-layout" as *;
 
 /* =========================================================
  * PAGO HISTÓRICO
@@ -149,17 +122,8 @@
 }
 
 .historical-payment-status {
-  flex-shrink: 0;
-
-  padding: 0.3rem 0.65rem;
-
-  border-radius: 999px;
-
-  background: #fef3c7;
-  color: #b45309;
-
-  font-size: 0.68rem;
-  font-weight: 700;
+  @include history.status-badge;
+  @include history.status-tone(neutral);
 }
 
 .historical-payment-amount {
@@ -298,26 +262,11 @@
 
 .movement-selection-filters {
   display: grid;
-grid-template-columns:
-  minmax(10rem, 0.8fr)
-  minmax(10rem, 1.1fr)
-  minmax(10rem, 1fr)
-  minmax(9rem, 0.8fr)
-  minmax(10rem, 1fr)
-  auto;
-  gap: 0.65rem;
-  align-items: end;
-
-  ::ng-deep .btns-action-filters {
-    gap: 10px;
-    display: flex;
-    margin-bottom: 25px!important;
-  }
-
-
-  .movement-filter--date {
-    margin-bottom: 25px;
-  }
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  align-items: start;
+  > * { min-width: 0; width: 100%; }
+  .movement-filter--actions { grid-column: 1 / -1; width: auto; }
 }
 
 /* =========================================================
@@ -627,14 +576,9 @@ grid-template-columns:
  * RESPONSIVE
  * ========================================================= */
 
-@media screen and (max-width: 1180px) {
-  .movement-selection-filters {
-    grid-template-columns:
-      repeat(3, minmax(0, 1fr));
-  }
-}
 
-@media screen and (max-width: 780px) {
+
+@container treasury-history (max-width: 780px) {
   .historical-payment-card {
     &__grid {
       grid-template-columns:
@@ -671,14 +615,8 @@ grid-template-columns:
   }
 }
 
-@media screen and (max-width: 520px) {
-  .regularize-historical-payment-modal {
-    max-height: 95vh;
+@container treasury-history (max-width: 520px) {
 
-    &__body {
-      padding-inline: 0.75rem;
-    }
-  }
   .movement-selection-table {
   &__summary {
     flex-direction: column;
@@ -724,3 +662,34 @@ grid-template-columns:
     }
   }
 }
+.treasury-history-layout .regularization-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 0 0 2px;
+  > * { min-width: 0; width: 100%; }
+}
+
+.regularization-information, .regularization-dynamic-section, .selected-regularization-movement { padding: 10px; gap: 8px; }
+.movement-selection-table__summary, .selected-regularization-movement__title { flex-wrap: wrap; gap: 6px 10px; }
+.movement-selection-table__viewport {
+  // Una sola zona de desplazamiento: la tabla compartida, no el contenedor.
+  min-height: 12rem;
+  height: clamp(12rem, 36dvh, 22rem);
+  max-height: none;
+  overflow: hidden;
+  > app-data-table { display: block; height: 100%; min-height: 0; }
+  ::ng-deep .table-container {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    .table-scroll, .overflow-x-auto {
+      min-height: 0;
+      max-height: none !important;
+      overflow: auto;
+    }
+  }
+}
+.treasury-history-layout .movement-selection-filters ::ng-deep .btns-action-filters { margin: 0 !important; gap: 10px; }
+.treasury-history-layout .movement-selection-filters .movement-filter--date { margin: 0; }

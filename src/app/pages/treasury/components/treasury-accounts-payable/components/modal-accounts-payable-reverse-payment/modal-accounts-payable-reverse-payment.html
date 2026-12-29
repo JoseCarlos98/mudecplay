@@ -1,368 +1,154 @@
-<div class="c-modal accounts-payable-reverse-payment-modal">
+<div class="c-modal c-modal--record-action treasury-history-layout accounts-payable-reverse-payment-modal"
+  [attr.aria-busy]="saving()">
 
-  <app-module-header
-    title="Revertir pago aplicado"
-    [config]="headerConfig"
-    (action)="closeModal()">
+  <app-module-header title="Revertir pago aplicado" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-  <div class="accounts-payable-reverse-payment-modal__body">
-
-    <!-- ===================================================
-         PAGO
-         =================================================== -->
-
-    <section class="reverse-payment-card">
-
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record reverse-payment-card">
       <div class="reverse-payment-card__header">
-
         <div class="reverse-payment-card__identity">
-
-          <div class="reverse-payment-card__icon">
-            <mat-icon>undo</mat-icon>
-          </div>
-
+          <span class="reverse-payment-card__icon"><mat-icon aria-hidden="true">undo</mat-icon></span>
           <div>
             <span>Referencia del pago</span>
-
-            <strong>
-              {{ referenceDisplay }}
-            </strong>
+            <strong>{{ referenceDisplay }}</strong>
           </div>
-
         </div>
-
-        <span class="reverse-payment-status">
-          Pago activo
-        </span>
-
+        <span class="reverse-payment-status">Pago activo</span>
       </div>
 
       <div class="reverse-payment-card__grid">
-
         <div>
           <span>Pago</span>
-
-          <strong>
-            #{{ payment.payment_id }}
-          </strong>
+          <strong>#{{ payment.payment_id }}</strong>
         </div>
-
         <div>
           <span>Empresa</span>
-
-          <strong>
-            {{
-              movement.company?.name ||
-              'Empresa no identificada'
-            }}
-          </strong>
+          <strong>{{ movement.company?.name || 'Empresa no identificada' }}</strong>
         </div>
-
         <div>
           <span>Banco</span>
-
-          <strong>
-            {{
-              movement.bank?.name ||
-              'Sin banco'
-            }}
-          </strong>
+          <strong>{{ movement.bank?.name || 'Sin banco' }}</strong>
         </div>
-
         <div>
           <span>Cuenta</span>
-
-          <strong>
-            {{ accountDisplay }}
-          </strong>
+          <strong>{{ accountDisplay }}</strong>
         </div>
-
         <div>
           <span>Fecha del pago</span>
-
-          <strong>
-            {{
-              formatDate(
-                payment.payment_date
-              )
-            }}
-          </strong>
+          <strong>{{ formatDate(payment.payment_date) }}</strong>
         </div>
-
         <div>
           <span>Método</span>
-
-          <strong>
-            {{
-              payment.payment_method ===
-                'transfer'
-                ? 'Transferencia'
-                : payment.payment_method
-            }}
-          </strong>
+          <strong>{{ payment.payment_method === 'transfer' ? 'Transferencia' : payment.payment_method }}</strong>
         </div>
-
       </div>
-
     </section>
 
-    <!-- ===================================================
-         IMPACTO
-         =================================================== -->
-
-    <section class="reverse-payment-amounts">
-
-      <article class="reverse-payment-amount-card">
-
-        <div class="reverse-payment-amount-card__icon">
-          <mat-icon>payments</mat-icon>
-        </div>
-
+    <section class="reverse-payment-amounts" aria-label="Impacto en el movimiento bancario">
+      <article matTooltip="Importe del pago completo que se revertirá.">
+        <span class="reverse-payment-amounts__icon reverse-payment-amounts__icon--danger">
+          <mat-icon aria-hidden="true">payments</mat-icon>
+        </span>
         <div>
           <span>Pago a revertir</span>
-
-          <strong class="reverse-payment-amount--danger">
-            {{
-              paymentAmount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
+          <strong class="reverse-payment-amount--danger">{{ paymentAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </article>
-
-      <article class="reverse-payment-amount-card">
-
-        <div class="reverse-payment-amount-card__icon">
-          <mat-icon>account_balance_wallet</mat-icon>
-        </div>
-
+      <article matTooltip="Saldo disponible del movimiento antes de la reversión.">
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">account_balance_wallet</mat-icon></span>
         <div>
           <span>Disponible actual</span>
-
-          <strong>
-            {{
-              currentAvailableAmount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
+          <strong>{{ currentAvailableAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </article>
-
-      <article class="reverse-payment-amount-card reverse-payment-amount-card--restored">
-
-        <div class="reverse-payment-amount-card__icon">
-          <mat-icon>restore</mat-icon>
-        </div>
-
+      <article matTooltip="Saldo disponible del movimiento después de revertir el pago.">
+        <span class="reverse-payment-amounts__icon reverse-payment-amounts__icon--success">
+          <mat-icon aria-hidden="true">restore</mat-icon>
+        </span>
         <div>
           <span>Disponible después</span>
-
-          <strong class="reverse-payment-amount--success">
-            {{
-              availableAfterReverse
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
+          <strong class="reverse-payment-amount--success">{{ availableAfterReverse | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </article>
-
-      <article class="reverse-payment-amount-card">
-
-        <div class="reverse-payment-amount-card__icon">
-          <mat-icon>receipt_long</mat-icon>
-        </div>
-
+      <article matTooltip="Importe que permanecerá aplicado al movimiento después de la reversión.">
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">receipt_long</mat-icon></span>
         <div>
           <span>Aplicado después</span>
-
-          <strong>
-            {{
-              appliedAfterReverse
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
+          <strong>{{ appliedAfterReverse | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </article>
-
     </section>
-
-    <!-- ===================================================
-         CONCEPTOS AFECTADOS
-         =================================================== -->
 
     <section class="reverse-payment-applications">
-
-      <div class="reverse-payment-applications__header">
-
-        <div>
-          <mat-icon>list_alt</mat-icon>
-
+      <header class="reverse-payment-applications__header">
+        <div class="reverse-payment-applications__identity">
+          <mat-icon aria-hidden="true">list_alt</mat-icon>
           <div>
-            <strong>
-              Conceptos que recuperarán saldo
-            </strong>
-
-            <span>
-              {{ activeApplications.length }}
-              {{
-                activeApplications.length === 1
-                  ? 'aplicación'
-                  : 'aplicaciones'
-              }}
-            </span>
+            <h3>Conceptos que recuperarán saldo</h3>
+            <span>{{ activeApplications.length }} {{ activeApplications.length === 1 ? 'aplicación activa' : 'aplicaciones activas' }}</span>
           </div>
         </div>
-
-        <strong class="reverse-payment-applications__total">
-          {{
-            restoredApplicationsAmount
-              | currency:
-                'MXN':
-                'symbol':
-                '1.2-2'
-          }}
+        <strong class="reverse-payment-applications__total" matTooltip="Importe total de las aplicaciones activas.">
+          {{ restoredApplicationsAmount | currency:'MXN':'symbol':'1.2-2' }}
         </strong>
-
+      </header>
+      <div class="reverse-payment-applications__viewport" tabindex="0"
+        role="region" aria-label="Detalle de las aplicaciones activas">
+        <table class="reverse-payment-applications__table" aria-label="Conceptos afectados por la reversión">
+          <colgroup>
+            <col class="reverse-payment-applications__expense-col">
+            <col class="reverse-payment-applications__concept-col">
+            <col class="reverse-payment-applications__supplier-col">
+            <col class="reverse-payment-applications__amount-col">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Gasto</th>
+              <th scope="col">Concepto</th>
+              <th scope="col">Proveedor</th>
+              <th scope="col">Importe</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (application of activeApplications; track application.application_id) {
+              <tr>
+                <td><strong>{{ application.expense?.internal_folio || ('Gasto ' + application.expense_id) }}</strong></td>
+                <td>{{ application.expense_item?.concept || 'Sin concepto' }}</td>
+                <td>{{ application.supplier?.display_name || 'Sin proveedor' }}</td>
+                <td class="reverse-payment-applications__amount">
+                  <strong>{{ application.applied_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="reverse-payment-applications__empty">No hay aplicaciones activas para revertir.</td></tr>
+            }
+          </tbody>
+        </table>
       </div>
-
-      <div class="reverse-payment-applications__table">
-
-        <div class="reverse-payment-applications__row reverse-payment-applications__row--header">
-          <span>Gasto</span>
-          <span>Concepto</span>
-          <span>Proveedor</span>
-          <span>Importe</span>
-        </div>
-
-        @for (
-          application of activeApplications;
-          track application.application_id
-        ) {
-          <div class="reverse-payment-applications__row">
-
-            <strong>
-              {{
-                application.expense
-                  ?.internal_folio ||
-                `Gasto ${application.expense_id}`
-              }}
-            </strong>
-
-            <span>
-              {{
-                application.expense_item
-                  ?.concept ||
-                'Sin concepto'
-              }}
-            </span>
-
-            <span>
-              {{
-                application.supplier
-                  ?.display_name ||
-                'Sin proveedor'
-              }}
-            </span>
-
-            <strong class="reverse-payment-applications__amount">
-              {{
-                application.applied_amount
-                  | currency:
-                    'MXN':
-                    'symbol':
-                    '1.2-2'
-              }}
-            </strong>
-
-          </div>
-        }
-
-      </div>
-
     </section>
-
-    <!-- ===================================================
-         ADVERTENCIA
-         =================================================== -->
 
     <section class="reverse-payment-warning">
-
-      <mat-icon>
-        warning
-      </mat-icon>
-
+      <mat-icon aria-hidden="true">warning</mat-icon>
       <div>
-        <strong>
-          Esta acción revertirá el pago completo
-        </strong>
-
-        <p>
-          El importe regresará al saldo disponible del
-          movimiento bancario y los conceptos relacionados
-          volverán a quedar pendientes de pago. El registro
-          permanecerá en el historial como revertido.
-        </p>
+        <strong>Esta acción revertirá el pago completo</strong>
+        <p>El importe regresará al saldo disponible del movimiento bancario y los conceptos relacionados recuperarán el saldo pendiente correspondiente a sus aplicaciones activas. El pago se conservará en el historial como revertido.</p>
       </div>
-
     </section>
 
-    <!-- ===================================================
-         FORMULARIO
-         =================================================== -->
-
-    <form
-      id="form"
-      class="reverse-payment-form"
-      [formGroup]="form"
-      (ngSubmit)="saveData()">
-
-      <app-input-field
-        formControlName="reason"
-        label="Motivo de la reversión"
-        type="text">
+    <form id="treasury-reverse-bank-payment-form" class="c-modal-record-action__form reverse-payment-form"
+      autocomplete="off" [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-field formControlName="reason" label="Motivo de la reversión" type="text"
+        [maxLength]="500" [showInfo]="true"
+        infoTooltip="Escribe un motivo claro de al menos 5 caracteres (máximo 500). Se guardará en la bitácora.">
       </app-input-field>
-
     </form>
-
   </div>
 
-  <!-- =====================================================
-       FOOTER
-       ===================================================== -->
-
-  <app-btns-section
-    class="accounts-payable-reverse-payment-modal__footer"
-    type="save"
-    form="form"
-    cancelLabel="Cerrar"
-    saveLabel="Revertir pago"
-    saveVariant="danger"
-    [cancelDisabled]="saving()"
-    [saveDisabled]="!canSave"
-    (action)="onBtnsSectionAction($event)">
+  <app-btns-section type="save" saveMode="action" form="treasury-reverse-bank-payment-form"
+    cancelLabel="Cerrar" [saveLabel]="saving() ? 'Revirtiendo…' : 'Revertir pago'" saveVariant="danger"
+    [cancelDisabled]="saving()" [saveDisabled]="!canSave" (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    text="Revirtiendo pago...">
+  <app-loading-overlay [visible]="saving()" [fullscreen]="false" text="Revirtiendo pago...">
   </app-loading-overlay>
-
 </div>

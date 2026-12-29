@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 
 import {
+  AbstractControl,
   FormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -241,7 +242,10 @@ export class ModalAccountsPayableBulkClassification {
 
             validators: [
               Validators.required,
-              Validators.minLength(5),
+              (control: AbstractControl) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : { minlength: { requiredLength: 5, actualLength: length } };
+              },
               Validators.maxLength(500),
             ],
           },
@@ -411,6 +415,10 @@ export class ModalAccountsPayableBulkClassification {
   ): void {
 
     switch (action) {
+      case 'save':
+        this.saveData();
+        break;
+
       case 'cancel':
         this.closeModal();
         break;

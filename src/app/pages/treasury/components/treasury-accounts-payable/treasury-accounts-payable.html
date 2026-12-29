@@ -364,123 +364,6 @@
 
 
       <!-- ===============================================
-             CLASIFICACIÓN MASIVA
-             =============================================== -->
-
-      @if (
-      selectedClassificationCount() >
-      0
-      ) {
-
-      <div class="classification-bulk-selection">
-
-        <div class="classification-bulk-selection__summary">
-
-          <mat-icon>
-            checklist
-          </mat-icon>
-
-          <div>
-
-            <strong>
-              {{
-              selectedClassificationCount()
-              }}
-
-              movimiento{{
-              selectedClassificationCount() === 1
-              ? ''
-              : 's'
-              }}
-
-              seleccionado{{
-              selectedClassificationCount() === 1
-              ? ''
-              : 's'
-              }}
-            </strong>
-
-            <span>
-              Disponible:
-              {{
-              selectedClassificationAmount()
-              | currency:
-              'MXN':
-              'symbol':
-              '1.2-2'
-              }}
-            </span>
-
-          </div>
-
-        </div>
-
-
-        <div class="classification-bulk-selection__actions">
-
-          <button type="button" class="
-                  accounts-payable-button
-                  accounts-payable-button--primary
-                " [disabled]="
-                  !canConfirmSelectedClassifications() ||
-                  loadingClassification()
-                " (click)="
-                  confirmSelectedClassifications()
-                " matTooltip="Confirma la clasificación actual de los movimientos seleccionados; no registra pagos.">
-
-            <mat-icon>
-              task_alt
-            </mat-icon>
-
-            Confirmar seleccionados
-
-          </button>
-
-
-          <button type="button" class="
-                  accounts-payable-button
-                  accounts-payable-button--info
-                " [disabled]="
-                  selectedClassificationCount() === 0 ||
-                  loadingClassification()
-                " (click)="
-                  openBulkClassificationModal()
-                " matTooltip="Reclasifica los movimientos seleccionados sin aplicar pagos.">
-
-            <mat-icon>
-              edit
-            </mat-icon>
-
-            Cambiar clasificación
-
-          </button>
-
-
-          <button type="button" class="
-                  accounts-payable-button
-                  accounts-payable-button--neutral
-                " [disabled]="
-                  loadingClassification()
-                " (click)="
-                  clearClassificationSelection()
-                " matTooltip="Quita la selección de clasificación sin modificar los movimientos.">
-
-            <mat-icon>
-              close
-            </mat-icon>
-
-            Limpiar selección
-
-          </button>
-
-        </div>
-
-      </div>
-
-      }
-
-
-      <!-- ===============================================
              TABLA MOVIMIENTOS
              =============================================== -->
 
@@ -503,6 +386,53 @@
 
       </div>
 
+
+      <!-- Acciones de clasificación, después de la tabla y su paginador. -->
+      @if (selectedClassificationCount() > 0) {
+        <div class="classification-bulk-selection" role="group" aria-label="Clasificación de movimientos seleccionados">
+          <div class="classification-bulk-selection__summary" aria-live="polite">
+            <mat-icon aria-hidden="true">checklist</mat-icon>
+            <div>
+              <strong>{{ selectedClassificationCount() }} movimiento{{ selectedClassificationCount() === 1 ? '' : 's' }} para clasificación</strong>
+              <span>Disponible: {{ selectedClassificationAmount() | currency:'MXN':'symbol':'1.2-2' }}</span>
+              @if (classificationSelectionOutsidePageCount > 0) {
+                <span class="classification-bulk-selection__outside">
+                  {{ classificationSelectionOutsidePageCount }} fuera de esta página
+                </span>
+              }
+            </div>
+          </div>
+          <div class="classification-bulk-selection__actions">
+            <span class="classification-bulk-selection__action"
+              [matTooltip]="canConfirmSelectedClassifications()
+                ? 'Confirma la clasificación actual de todos los movimientos seleccionados; no registra pagos.'
+                : 'Para confirmar, todos deben estar pendientes de revisión y tener una clasificación válida.'">
+              <button type="button" class="accounts-payable-button accounts-payable-button--primary"
+                aria-label="Confirmar clasificaciones seleccionadas"
+                [disabled]="!canConfirmSelectedClassifications() || loadingClassification() || loadingOutflows()"
+                (click)="confirmSelectedClassifications()">
+                <mat-icon aria-hidden="true">task_alt</mat-icon>
+                Confirmar
+              </button>
+            </span>
+            <button type="button" class="accounts-payable-button accounts-payable-button--info"
+              aria-label="Cambiar clasificación de los movimientos seleccionados"
+              [disabled]="loadingClassification() || loadingOutflows()"
+              (click)="openBulkClassificationModal()"
+              matTooltip="Cambia la clasificación de los movimientos seleccionados sin registrar pagos.">
+              <mat-icon aria-hidden="true">edit</mat-icon>
+              Clasificar
+            </button>
+            <button type="button" class="accounts-payable-button accounts-payable-button--neutral classification-bulk-selection__clear"
+              aria-label="Limpiar selección de clasificación"
+              [disabled]="loadingClassification()"
+              (click)="clearClassificationSelection()"
+              matTooltip="Quita todas las selecciones de clasificación, incluidas las de otras páginas.">
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+        </div>
+      }
 
       <!-- ===============================================
              MOVIMIENTO SELECCIONADO

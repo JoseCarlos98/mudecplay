@@ -1,3 +1,4 @@
+import { SearchMultiSelect } from '../../../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -227,6 +228,7 @@ function resolveMovementStatusVariant(
     BtnsSection,
     InputField,
     InputSelect,
+    SearchMultiSelect,
     InputDate,
     DataTable,
     LoadingOverlay,
@@ -307,6 +309,7 @@ export class ModalRegularizeHistoricalPayment
   // =========================================================
 
   companyOptions: Catalog[] = [];
+  movementCompanyOptions: Catalog[] = [];
   bankOptions: Catalog[] = [];
   bankAccountOptions: Catalog[] = [];
 
@@ -359,7 +362,12 @@ export class ModalRegularizeHistoricalPayment
 
             validators: [
               Validators.required,
-              Validators.minLength(5),
+              (control) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
               Validators.maxLength(500),
             ],
           },
@@ -390,29 +398,11 @@ export class ModalRegularizeHistoricalPayment
           },
         ),
 
-      company_id:
-        this.fb.control<
-          | Catalog
-          | number
-          | string
-          | null
-        >(null),
+      companies: this.fb.nonNullable.control<Catalog[]>([]),
 
-      bank_id:
-        this.fb.control<
-          | Catalog
-          | number
-          | string
-          | null
-        >(null),
+      banks: this.fb.nonNullable.control<Catalog[]>([]),
 
-      bank_account_id:
-        this.fb.control<
-          | Catalog
-          | number
-          | string
-          | null
-        >(null),
+      bankAccounts: this.fb.nonNullable.control<Catalog[]>([]),
     });
 
   movementFilters:
@@ -423,9 +413,9 @@ export class ModalRegularizeHistoricalPayment
       search: '',
       amount: null,
 
-      company_id: null,
-      bank_id: null,
-      bank_account_id: null,
+      company_ids: [],
+      bank_ids: [],
+      bank_account_ids: [],
 
       minimum_available_amount: null,
 
@@ -697,6 +687,8 @@ export class ModalRegularizeHistoricalPayment
   get canSave(): boolean {
     if (
       this.saving() ||
+      this.loadingCatalogs() ||
+      this.loadingMovements() ||
       this.form.invalid ||
       !this.payment?.payment_id
     ) {
@@ -767,6 +759,7 @@ export class ModalRegularizeHistoricalPayment
           banks,
           bankAccounts,
         }) => {
+          this.movementCompanyOptions = companies ?? [];
           this.companyOptions = [
             UNIDENTIFIED_COMPANY_OPTION,
             ...(companies ?? []),
@@ -867,6 +860,7 @@ export class ModalRegularizeHistoricalPayment
   // =========================================================
 
   searchAvailableMovements(): void {
+    if (this.loadingMovements()) return;
     const value =
       this.movementFilterForm
         .getRawValue();
@@ -885,20 +879,11 @@ export class ModalRegularizeHistoricalPayment
           value.amount,
         ),
 
-      company_id:
-        this.getNumberId(
-          value.company_id,
-        ),
+      company_ids: this.normalizeFilterIds(value.companies),
 
-      bank_id:
-        this.getNumberId(
-          value.bank_id,
-        ),
+      bank_ids: this.normalizeFilterIds(value.banks),
 
-      bank_account_id:
-        this.getNumberId(
-          value.bank_account_id,
-        ),
+      bank_account_ids: this.normalizeFilterIds(value.bankAccounts),
 
       minimum_available_amount:
         this.paymentAmount,
@@ -918,14 +903,15 @@ export class ModalRegularizeHistoricalPayment
   }
 
   clearAvailableMovementFilters(): void {
+    if (this.loadingMovements()) return;
     this.movementFilterForm.reset(
       {
         dateRange: null,
         search: '',
-        company_id: null,
+        companies: [],
         amount: null,
-        bank_id: null,
-        bank_account_id: null,
+        banks: [],
+        bankAccounts: [],
       },
       {
         emitEvent: false,
@@ -940,9 +926,9 @@ export class ModalRegularizeHistoricalPayment
 
       search: '',
       amount: null,
-      company_id: null,
-      bank_id: null,
-      bank_account_id: null,
+      company_ids: [],
+      bank_ids: [],
+      bank_account_ids: [],
 
       minimum_available_amount:
         this.paymentAmount,
@@ -974,6 +960,7 @@ export class ModalRegularizeHistoricalPayment
   onMovementPageChange(
     event: PageEvent,
   ): void {
+    if (this.loadingMovements()) return;
     this.movementFilters = {
       ...this.movementFilters,
 
@@ -1001,18 +988,12 @@ export class ModalRegularizeHistoricalPayment
       value.dateRange
         ?.endDate ||
       value.search.trim() ||
-      this.getCatalogValue(
-        value.company_id,
-      ) ||
+      this.normalizeFilterIds(value.companies).length ||
       this.normalizeAmountFilter(
         value.amount,
       ) !== null ||
-      this.getCatalogValue(
-        value.bank_id,
-      ) ||
-      this.getCatalogValue(
-        value.bank_account_id,
-      ),
+      this.normalizeFilterIds(value.banks).length ||
+      this.normalizeFilterIds(value.bankAccounts).length,
     );
   }
 
@@ -1258,6 +1239,9 @@ export class ModalRegularizeHistoricalPayment
       ModuleFooterAction,
   ): void {
     switch (action) {
+      case 'save':
+        this.saveData();
+        break;
       case 'cancel':
         this.closeModal();
         break;
@@ -1500,6 +1484,11 @@ export class ModalRegularizeHistoricalPayment
     }
 
     return value.id;
+  }
+
+  private normalizeFilterIds(values: Catalog[]): number[] {
+    return [...new Set((values ?? []).map(value => this.getNumberId(value))
+      .filter((id): id is number => id !== null && id <= 4294967295))];
   }
 
   private getNumberId(

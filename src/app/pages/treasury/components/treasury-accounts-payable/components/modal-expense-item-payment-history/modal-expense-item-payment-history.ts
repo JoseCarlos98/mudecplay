@@ -1,3 +1,4 @@
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -75,6 +76,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     CommonModule,
 
     MatIconModule,
+    MatTooltipModule,
 
     ModuleHeader,
     BtnsSection,

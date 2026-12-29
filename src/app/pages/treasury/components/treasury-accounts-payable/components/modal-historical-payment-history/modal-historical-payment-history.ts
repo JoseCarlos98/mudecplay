@@ -277,7 +277,7 @@ export class ModalHistoricalPaymentHistory
       case 'pending':
       default:
         return (
-          'historical-payment-status--warning'
+          'historical-payment-status--pending'
         );
     }
   }

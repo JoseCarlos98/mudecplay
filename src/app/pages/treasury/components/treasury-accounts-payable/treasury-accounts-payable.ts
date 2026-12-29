@@ -1564,7 +1564,9 @@ export class TreasuryAccountsPayable
 
         tooltip: (row) =>
           row.classification
-            ? `Confirmar: ${row.classification_label}`
+            ? row.is_payable && Number(row.available_amount) > 0
+              ? `Confirmar y seleccionar para pago: ${row.classification_label}`
+              : `Confirmar: ${row.classification_label}`
             : 'El movimiento no tiene clasificación',
 
         iconClass:
@@ -1886,7 +1888,7 @@ export class TreasuryAccountsPayable
   // CARGAS
   // =========================================================
 
-  loadAvailableOutflows(): void {
+  loadAvailableOutflows(selectAfterConfirmationId?: string): void {
     if (this.loadingOutflows()) return;
 
     this.loadingOutflows.set(true);
@@ -1919,6 +1921,8 @@ export class TreasuryAccountsPayable
                 ),
             );
 
+          this.syncClassificationSelectionWithVisibleRows();
+
           const selected =
             this.selectedMovement();
 
@@ -1930,6 +1934,26 @@ export class TreasuryAccountsPayable
             )
           ) {
             this.clearPaymentSelection();
+          }
+
+          // La confirmación individual selecciona para pago únicamente
+          // la fila actualizada por el backend. No reutiliza la fila
+          // anterior (todavía pendiente de revisión).
+          if (selectAfterConfirmationId) {
+            const confirmedRow = this.availableOutflowRows.find(
+              (row) => String(row.id) === String(selectAfterConfirmationId),
+            );
+
+            if (
+              confirmedRow &&
+              confirmedRow.classification_reviewed &&
+              !confirmedRow.requires_classification_review &&
+              confirmedRow.is_payable &&
+              Number.isFinite(Number(confirmedRow.available_amount)) &&
+              Number(confirmedRow.available_amount) > 0
+            ) {
+              this.selectMovement(confirmedRow);
+            }
           }
         },
         error: (error: unknown) => {
@@ -2076,7 +2100,9 @@ export class TreasuryAccountsPayable
         row.company?.name ??
         'Empresa no identificada',
 
-      classification_selected: false,
+      classification_selected:
+        row.status === 'unmatched' &&
+        this.selectedClassificationMovements().has(String(row.id)),
 
       bank_name:
         row.bank?.name ??
@@ -2163,9 +2189,7 @@ export class TreasuryAccountsPayable
       id:
         row.payment_id,
 
-      payment_date_display:
-        row.payment_date ||
-        'Sin fecha',
+      payment_date_display: this.formatHistoricalPaymentDate(row.payment_date),
 
       internal_folio:
         row.expense?.internal_folio ||
@@ -2937,9 +2961,47 @@ export class TreasuryAccountsPayable
            * permanecerán y mostrarán
            * el nuevo estado de revisión.
            */
+          this.removeClassificationSelection(movement.id);
           this.loadAvailableOutflows();
         },
       );
+  }
+
+  get classificationSelectionOutsidePageCount(): number {
+    const visibleIds = new Set(this.availableOutflowRows.map(row => String(row.id)));
+    return this.selectedClassificationRows().filter(row => !visibleIds.has(String(row.id))).length;
+  }
+
+  // Conserva selecciones entre páginas y actualiza los datos de las filas visibles.
+  private syncClassificationSelectionWithVisibleRows(): void {
+    const current = this.selectedClassificationMovements();
+    if (!current.size) return;
+
+    const next = new Map(current);
+    for (const row of this.availableOutflowRows) {
+      const id = String(row.id);
+      if (!next.has(id)) continue;
+      if (row.status !== 'unmatched') {
+        next.delete(id);
+      } else {
+        next.set(id, row);
+      }
+    }
+    this.selectedClassificationMovements.set(next);
+  }
+
+  // Una operación individual finalizada no debe dejar una selección anterior activa.
+  private removeClassificationSelection(movementId: string): void {
+    const id = String(movementId);
+    const current = this.selectedClassificationMovements();
+    if (!current.has(id)) return;
+
+    const next = new Map(current);
+    next.delete(id);
+    this.selectedClassificationMovements.set(next);
+    this.availableOutflowRows = this.availableOutflowRows.map(row =>
+      String(row.id) === id ? { ...row, classification_selected: false } : row,
+    );
   }
 
   private toggleClassificationSelection(
@@ -3054,6 +3116,7 @@ export class TreasuryAccountsPayable
   ): void {
     if (
       this.loadingClassification() ||
+      this.loadingOutflows() ||
       !row?.id ||
       row.status !== 'unmatched' ||
       !row.classification ||
@@ -3108,7 +3171,8 @@ export class TreasuryAccountsPayable
            * El interceptor global utiliza el mensaje
            * retornado por backend.
            */
-          this.loadAvailableOutflows();
+          this.removeClassificationSelection(row.id);
+          this.loadAvailableOutflows(row.id);
         },
 
         error: (error: unknown) => {
@@ -3235,6 +3299,7 @@ export class TreasuryAccountsPayable
            * Se actualizan ambos paneles para conservar
            * el mismo comportamiento general del módulo.
            */
+          this.removeClassificationSelection(movement.id);
           this.loadAvailableOutflows();
           this.loadPendingExpenseItems();
         },
@@ -4568,6 +4633,15 @@ export class TreasuryAccountsPayable
     return value.id;
   }
 
+  private formatHistoricalPaymentDate(value: string | null | undefined): string {
+    if (!value) return 'Sin fecha';
+    const dateOnly = value.slice(0, 10);
+    const date = new Date(dateOnly + 'T00:00:00Z');
+    return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('es-MX', {
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+    }).format(date);
+  }
+
   private normalizeFilterIds(value: unknown): number[] {
     const list = Array.isArray(value) ? value : [value];
     return [...new Set(list.map(item => this.getNumberId(item))
@@ -5401,7 +5475,7 @@ export class TreasuryAccountsPayable
       .open(
         ModalCashPayment,
         modalData,
-        'small',
+        'medium',
       )
       .afterClosed()
       .subscribe(

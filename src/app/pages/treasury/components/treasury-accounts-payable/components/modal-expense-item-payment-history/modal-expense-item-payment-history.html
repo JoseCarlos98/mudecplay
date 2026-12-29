@@ -1,14 +1,14 @@
-<div class="c-modal expense-payment-history-modal">
+<div class="c-modal c-modal--record-action treasury-history-layout expense-payment-history-modal" [attr.aria-busy]="loading()">
   <app-module-header title="Historial de pagos del concepto" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-  <div class="expense-payment-history-modal__body">
+  <div class="c-modal-record-action__body expense-payment-history-modal__body" [class.history-loading]="loading()">
     @if (historyResponse; as response) {
     <!-- =============================================
            CONCEPTO
            ============================================= -->
 
-    <section class="concept-summary-card">
+    <section class="c-modal-summary c-modal-summary--record concept-summary-card">
       <div class="concept-summary-card__header">
         <div class="concept-summary-card__identity">
           <span class="concept-summary-card__icon">
@@ -82,7 +82,7 @@
           <strong>
             {{
             response.expense_item.expense_date
-            | date: 'dd/MM/yyyy'
+            | date: 'dd/MM/yyyy' : 'UTC'
             }}
           </strong>
         </div>
@@ -124,7 +124,7 @@
            ============================================= -->
 
     <section class="current-balances">
-      <article>
+      <article matTooltip="Importe original del concepto del gasto.">
         <span class="current-balances__icon">
           <mat-icon>
             request_quote
@@ -145,7 +145,7 @@
         </div>
       </article>
 
-      <article>
+      <article matTooltip="Total de aplicaciones activas registradas en el concepto.">
         <span class="current-balances__icon">
           <mat-icon>
             payments
@@ -166,7 +166,7 @@
         </div>
       </article>
 
-      <article>
+      <article matTooltip="Saldo del concepto que aún falta pagar.">
         <span class="current-balances__icon">
           <mat-icon>
             account_balance_wallet
@@ -187,7 +187,7 @@
         </div>
       </article>
 
-      <article>
+      <article matTooltip="Aplicaciones registradas, incluidas las revertidas.">
         <span class="current-balances__icon">
           <mat-icon>
             format_list_numbered
@@ -270,7 +270,7 @@
                 @if (
                 canReverseEvent(event)
                 ) {
-                <button type="button" class="payment-event__reverse-button" title="Revertir pago"
+                <button type="button" class="payment-event__reverse-button" matTooltip="Revertir esta aplicación de pago" aria-label="Revertir esta aplicación de pago"
                   (click)="openReversePayment(event)">
 
                   <mat-icon>
@@ -446,14 +446,16 @@
         <mat-icon>
           history
         </mat-icon>
+          <div class="history-empty-copy">
 
         <strong>
           Sin pagos registrados
         </strong>
 
         <span>
-          Este concepto todavía no cuenta con aplicaciones bancarias.
+          Este concepto todavía no tiene aplicaciones de pago registradas.
         </span>
+          </div>
       </div>
       }
     </section>
@@ -462,6 +464,7 @@
       <mat-icon>
         history
       </mat-icon>
+          <div class="history-empty-copy">
 
       <strong>
         No fue posible mostrar el historial
@@ -470,6 +473,7 @@
       <span>
         No se encontraron datos para el concepto seleccionado.
       </span>
+          </div>
     </div>
     }
   </div>

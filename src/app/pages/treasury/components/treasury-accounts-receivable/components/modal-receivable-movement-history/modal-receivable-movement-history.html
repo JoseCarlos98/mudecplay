@@ -1,4 +1,4 @@
-<div class="c-modal c-modal--record-action movement-history-modal" [attr.aria-busy]="loading()">
+<div class="c-modal c-modal--record-action treasury-history-layout movement-history-modal" [attr.aria-busy]="loading()">
 
   <app-module-header
     title="Historial del movimiento"
@@ -22,14 +22,17 @@
 
         <div class="movement-summary__header">
 
-          <div>
-            <span>
-              Referencia bancaria
-            </span>
+          <div class="movement-summary__identity">
+            <div class="movement-summary__icon"><mat-icon aria-hidden="true">account_balance</mat-icon></div>
+            <div>
+              <span>
+                Referencia bancaria
+              </span>
 
-            <strong>
-              {{ referenceDisplay }}
-            </strong>
+              <strong>
+                {{ referenceDisplay }}
+              </strong>
+            </div>
           </div>
 
 
@@ -119,7 +122,9 @@
         </div>
 
 
-        <div class="movement-summary__amounts">
+      </section>
+
+      <section class="movement-summary__amounts" aria-label="Saldos del movimiento">
 
           <article>
 
@@ -220,9 +225,9 @@
 
           </article>
 
-        </div>
 
-      </section>
+
+        </section>
 
 
       <!-- =================================================
@@ -411,7 +416,7 @@
                   collection.applications.length > 0
                 ) {
 
-                  <div class="collection-applications-table">
+                  <div class="collection-applications-table" tabindex="0" role="region" aria-label="Aplicaciones del cobro">
 
                     <div class="collection-applications-table__header">
 
@@ -506,13 +511,10 @@
               payments
             </mat-icon>
 
-            <strong>
-              Sin cobros relacionados
-            </strong>
-
-            <span>
-              Este movimiento todavía no tiene cobros registrados.
-            </span>
+            <div class="history-empty-copy">
+              <strong>Sin cobros relacionados</strong>
+              <span>Este movimiento todavía no tiene cobros registrados.</span>
+            </div>
 
           </div>
 
@@ -845,13 +847,10 @@
               history
             </mat-icon>
 
-            <strong>
-              Sin eventos de auditoría
-            </strong>
-
-            <span>
-              No hay acciones adicionales registradas para este movimiento.
-            </span>
+            <div class="history-empty-copy">
+              <strong>Sin eventos de auditoría</strong>
+              <span>No hay acciones adicionales registradas para este movimiento.</span>
+            </div>
 
           </div>
 
@@ -860,7 +859,7 @@
       </section>
 
     } @else if (!loading()) {
-      <div class="history-unavailable">Historial no disponible.</div>
+      <div class="history-unavailable" role="status">Historial no disponible.</div>
     }
 
   </div>

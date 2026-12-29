@@ -1148,151 +1148,6 @@
 // SELECCIÓN MÚLTIPLE DE CLASIFICACIÓN
 // =========================================================
 
-.classification-bulk-selection {
-  padding:
-    0.65rem
-    0.75rem;
-
-  display:
-    flex;
-
-  align-items:
-    center;
-
-  justify-content:
-    space-between;
-
-  gap:
-    0.75rem;
-
-  border:
-    1px solid
-    rgba(
-      30,
-      134,
-      177,
-      0.28
-    );
-
-  border-radius:
-    0.65rem;
-
-  background:
-    rgba(
-      30,
-      134,
-      177,
-      0.07
-    );
-
-
-  &__summary {
-    min-width:
-      0;
-
-    display:
-      flex;
-
-    align-items:
-      center;
-
-    gap:
-      0.55rem;
-
-
-    > mat-icon {
-      width:
-        1.2rem;
-
-      height:
-        1.2rem;
-
-      flex:
-        0 0 auto;
-
-      color:
-        var(
-          --color-primary-strong
-        );
-
-      font-size:
-        1.2rem;
-    }
-
-
-    > div {
-      min-width:
-        0;
-
-      display:
-        grid;
-
-      gap:
-        0.08rem;
-    }
-
-
-    strong {
-      color:
-        #1e3a5f;
-
-      font-size:
-        0.76rem;
-    }
-
-
-    span {
-      color:
-        #64748b;
-
-      font-size:
-        0.68rem;
-    }
-  }
-
-
-  &__actions {
-    flex:
-      0 0 auto;
-
-    display:
-      flex;
-
-    align-items:
-      center;
-
-    gap:
-      0.45rem;
-  }
-}
-
-
-@media (
-  max-width: 640px
-) {
-
-  .classification-bulk-selection {
-    align-items:
-      stretch;
-
-    flex-direction:
-      column;
-
-
-    &__actions {
-      width:
-        100%;
-
-
-      > button {
-        width:
-          100%;
-      }
-    }
-  }
-}
-
-
 // =========================================================
 // SUBTABS DEL PANEL DERECHO
 // Conceptos pendientes / Históricos por regularizar
@@ -1872,7 +1727,6 @@
 .accounts-payable-content-tabs { margin: 0; }
 .cash-page-action { margin: 0; }
 
-.classification-bulk-selection,
 .cash-bulk-selection,
 .payment-preparation {
   flex-wrap: wrap;
@@ -1967,7 +1821,7 @@
   .accounts-payable-panel__amount { align-self: flex-start; }
   .accounts-payable-mode-tab { justify-content: flex-start; }
   .accounts-payable-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-  .classification-bulk-selection, .cash-bulk-selection, .payment-preparation {
+  .cash-bulk-selection, .payment-preparation {
     flex-direction: column;
     align-items: stretch;
     &__summary { flex-basis: auto; }
@@ -1977,4 +1831,75 @@
 
 @media (max-width: 540px) {
   .accounts-payable-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+// Barra compacta de revisión: fuera del área de registros, sin reducir su alto mínimo.
+.classification-bulk-selection {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .6rem;
+  min-width: 0;
+  padding: .45rem .6rem;
+  border: 1px solid rgba(30, 134, 177, .28);
+  border-radius: .65rem;
+  background: rgba(30, 134, 177, .07);
+
+  &__summary {
+    flex: 1 1 12rem;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    > mat-icon {
+      flex: 0 0 20px;
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+      color: var(--color-primary-strong);
+    }
+    > div {
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .1rem .45rem;
+      overflow-wrap: anywhere;
+    }
+    strong { color: var(--color-secundary); font-size: .8rem; }
+    span { color: #526174; font-size: .74rem; }
+    .classification-bulk-selection__outside {
+      font-weight: 600;
+      color: #92400e;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem;
+    .accounts-payable-button {
+      min-height: 32px;
+      width: auto;
+      padding: .3rem .55rem;
+      font-size: .78rem;
+      white-space: normal;
+    }
+    .classification-bulk-selection__clear { min-width: 32px; padding: .3rem; }
+  }
+  &__action { display: inline-flex; max-width: 100%; }
+}
+
+@container cxp-panel (max-width: 430px) {
+  .classification-bulk-selection {
+    &__summary { flex-basis: 100%; }
+    &__actions { flex-basis: 100%; }
+  }
 }

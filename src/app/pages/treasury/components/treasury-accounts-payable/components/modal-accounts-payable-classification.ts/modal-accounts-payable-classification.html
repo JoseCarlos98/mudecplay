@@ -1,237 +1,94 @@
-<div class="c-modal accounts-payable-classification-modal">
-
-  <app-module-header
-    title="Cambiar clasificación"
-    [config]="headerConfig"
-    (action)="closeModal()">
+<div class="c-modal c-modal--record-action accounts-payable-classification-modal" [attr.aria-busy]="saving()">
+  <app-module-header title="Cambiar clasificación" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
-
-  <div class="accounts-payable-classification-modal__body">
-
-    <!-- ===============================================
-         MOVIMIENTO
-         =============================================== -->
-
-    <section class="classification-movement-card">
-
-      <div class="classification-movement-card__header">
-
-        <div class="classification-movement-card__icon">
-          <mat-icon>
-            account_balance
-          </mat-icon>
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <div class="c-modal-record-action__icon"><mat-icon aria-hidden="true">account_balance</mat-icon></div>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Referencia bancaria</span>
+            <strong>{{ movement.reference_display }}</strong>
+          </div>
         </div>
-
-        <div>
-          <span>
-            Movimiento bancario
-          </span>
-
-          <strong>
-            {{
-              movement.description_display ||
-              movement.description_original ||
-              ('Movimiento ' + movement.id)
-            }}
-          </strong>
+        <div class="c-modal-record-action__amount">
+          <span class="c-modal-record-action__label">Monto original</span>
+          <strong>{{ movement.amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </div>
-
-      <div class="classification-movement-card__grid">
-
-        <div>
-          <span>Fecha</span>
-
-          <strong>
-            {{
-              movement.movement_date
-                | date:'dd/MM/yyyy'
-            }}
-          </strong>
+      <div class="c-modal-record-action__fields movement-modal-fields">
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Empresa</span>
+          <strong>{{ movement.company?.name || movement.company_name || 'Empresa no identificada' }}</strong>
         </div>
-
-        <div>
-          <span>Monto</span>
-
-          <strong>
-            {{
-              movement.amount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Banco</span>
+          <strong>{{ movement.bank?.name || movement.bank_name || 'Sin banco' }}</strong>
         </div>
-
-        <div>
-          <span>Banco</span>
-
-          <strong>
-            {{
-              movement.bank_name ||
-              movement.bank?.name ||
-              'Sin banco'
-            }}
-          </strong>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Cuenta</span>
+          <strong>{{ accountDisplay }}</strong>
         </div>
-
-        <div>
-          <span>Cuenta</span>
-
-          <strong>
-            {{ accountDisplay }}
-          </strong>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Fecha</span>
+          <strong>{{ movement.movement_date | date:'dd/MM/yyyy':'UTC' }}</strong>
         </div>
-
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Clasificación actual</span>
+          <strong>{{ currentClassificationLabel }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Disponible actual</span>
+          <strong>{{ movement.available_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Revisión</span>
+          <strong>{{ movement.classification_reviewed ? 'Revisada' : 'Pendiente de revisión' }}</strong>
+        </div>
+        <div class="c-modal-record-action__field c-modal-record-action__field--full">
+          <span class="c-modal-record-action__label">Descripción</span>
+          <strong>{{ movement.description_original || movement.description_display || 'Sin descripción' }}</strong>
+        </div>
       </div>
-
     </section>
-
-    <!-- ===============================================
-         CLASIFICACIÓN ACTUAL
-         =============================================== -->
-
-    <section class="classification-current">
-
-      <div>
-        <span>
-          Clasificación actual
-        </span>
-
-        <strong>
-          {{ currentClassificationLabel }}
-        </strong>
-      </div>
-
-      @if (
-        movement.classification_reviewed
-      ) {
-
-        <span class="classification-current__reviewed">
-          <mat-icon>
-            task_alt
-          </mat-icon>
-
-          Revisada
-        </span>
-
-      } @else {
-
-        <span class="classification-current__pending">
-          <mat-icon>
-            pending
-          </mat-icon>
-
-          Pendiente de revisión
-        </span>
-
-      }
-
-    </section>
-
-    <!-- ===============================================
-         FORMULARIO
-         =============================================== -->
-
-    <form
-      id="classificationForm"
-      class="classification-form"
-      [formGroup]="form"
-      (ngSubmit)="saveData()">
-
-      <app-input-select
-        formControlName="classification"
-        label="Nueva clasificación"
+    <form id="treasury-outflow-classification-form" class="c-modal-record-action__form movement-modal-form"
+      [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-select formControlName="classification" label="Nueva clasificación"
         [options]="classificationOptions">
       </app-input-select>
-
-      <app-input-field
-        formControlName="reason"
-        label="Motivo del cambio"
-        type="text">
+      <app-input-field formControlName="reason" label="Motivo del cambio" type="text"
+        [maxLength]="500" [showInfo]="true"
+        errorMessage="Escribe un motivo de 5 a 500 caracteres."
+        infoTooltip="De 5 a 500 caracteres. El motivo se registra en la bitácora.">
       </app-input-field>
-
     </form>
-
-    <!-- ===============================================
-         AVISOS SEGÚN CLASIFICACIÓN
-         =============================================== -->
-
-    @if (
-      selectedClassification ===
-      'traspaso_interno_salida'
-    ) {
-
-      <section class="classification-notice classification-notice--warning">
-
-        <mat-icon>
-          sync_alt
-        </mat-icon>
-
-        <div>
-          <strong>
-            Traspaso interno
-          </strong>
-
-          <span>
-            Al guardar, el movimiento quedará
-            confirmado como traspaso interno
-            y dejará de aparecer entre las
-            salidas disponibles.
-          </span>
-        </div>
-
-      </section>
-
+    @if (selectedClassification === movement.classification) {
+    <div class="c-modal-help c-modal-help--info">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content">Selecciona una clasificación distinta de la actual para guardar el cambio.</div>
+    </div>
+    } @else if (selectedClassification === 'traspaso_interno_salida') {
+    <div class="c-modal-help c-modal-help--warning">
+      <mat-icon aria-hidden="true">sync_alt</mat-icon>
+      <div class="c-modal-help__content"><strong>Traspaso interno.</strong> El movimiento se confirmará como traspaso interno y no podrá utilizarse para pagar conceptos.</div>
+    </div>
+    } @else if (selectedClassification === 'prestamo') {
+    <div class="c-modal-help c-modal-help--warning">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content"><strong>Movimiento no conciliable.</strong> El movimiento no podrá utilizarse para pagar conceptos.</div>
+    </div>
+    } @else {
+    <div class="c-modal-help c-modal-help--info">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content">La reclasificación se registra en la bitácora. No se crea un pago.</div>
+    </div>
     }
-
-    @if (
-      selectedClassification ===
-      'prestamo'
-    ) {
-
-      <section class="classification-notice">
-
-        <mat-icon>
-          info
-        </mat-icon>
-
-        <div>
-          <strong>
-            Movimiento no conciliable
-          </strong>
-
-          <span>
-            Los movimientos clasificados como
-            préstamo permanecen visibles para
-            revisión, pero no pueden utilizarse
-            para pagar conceptos.
-          </span>
-        </div>
-
-      </section>
-
-    }
-
   </div>
-
-  <app-btns-section
-    class="accounts-payable-classification-modal__footer"
-    type="save"
-    form="classificationForm"
-    cancelLabel="Cerrar"
-    saveLabel="Guardar clasificación"
-    [cancelDisabled]="saving()"
-    [saveDisabled]="!canSave"
+  <app-btns-section type="save" saveMode="action" form="treasury-outflow-classification-form"
+    cancelLabel="Cerrar" [saveLabel]="saving() ? 'Guardando…' : 'Guardar clasificación'"
+    [cancelDisabled]="saving()" [saveDisabled]="!canSave"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    text="Actualizando clasificación...">
+  <app-loading-overlay [visible]="saving()" [fullscreen]="false" text="Guardando...">
   </app-loading-overlay>
-
 </div>

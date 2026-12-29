@@ -1,4 +1,4 @@
-<div class="c-modal receivable-history-modal">
+<div class="c-modal c-modal--record-action treasury-history-layout receivable-history-modal" [attr.aria-busy]="loading()">
 
   <app-module-header
     title="Historial de cobros"
@@ -7,7 +7,7 @@
   </app-module-header>
 
 
-  <div class="receivable-history-modal__body">
+  <div class="c-modal-record-action__body receivable-history-modal__body" [class.history-loading]="loading()">
 
     @if (
       historyResponse;
@@ -18,7 +18,7 @@
            RESUMEN DE LA CxC
            ============================================= -->
 
-      <section class="receivable-summary-card">
+      <section class="c-modal-summary c-modal-summary--record receivable-summary-card">
 
         <div class="receivable-summary-card__header">
 
@@ -352,7 +352,7 @@
                         <button
                           type="button"
                           class="collection-event__reverse-button"
-                          title="Revertir cobro"
+                          title="Revertir esta aplicación de cobro" aria-label="Revertir esta aplicación de cobro"
                           [disabled]="loading()"
                           (click)="
                             openReverseCollection(
@@ -614,13 +614,10 @@
               history
             </mat-icon>
 
-            <strong>
-              Sin cobros registrados
-            </strong>
-
-            <span>
-              Esta cuenta por cobrar todavía no tiene historial en Tesorería.
-            </span>
+            <div class="history-empty-copy">
+              <strong>Sin cobros registrados</strong>
+              <span>Esta cuenta por cobrar todavía no tiene historial en Tesorería.</span>
+            </div>
 
           </div>
 
@@ -636,13 +633,10 @@
           error_outline
         </mat-icon>
 
-        <strong>
-          No fue posible mostrar el historial
-        </strong>
-
-        <span>
-          No se encontraron datos para la cuenta por cobrar seleccionada.
-        </span>
+        <div class="history-empty-copy">
+          <strong>No fue posible mostrar el historial</strong>
+          <span>No se encontraron datos para la cuenta por cobrar seleccionada.</span>
+        </div>
 
       </div>
 
