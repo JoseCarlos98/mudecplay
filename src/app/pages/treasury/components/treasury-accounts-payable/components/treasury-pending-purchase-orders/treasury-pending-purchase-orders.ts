@@ -33,6 +33,7 @@ import { LocalStorageService } from '../../../../../../shared/services/local-sto
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -104,6 +105,7 @@ interface StoredPurchaseOrderUiFilters {
     CommonModule,
     ReactiveFormsModule,
     MatIconModule,
+    MatTooltipModule,
     MatPaginatorModule,
     InputDate,
     InputField,
@@ -291,6 +293,10 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
       amount !== null ||
       (value.suppliersIds?.length ?? 0) > 0 ||
       (value.projectIds?.length ?? 0) > 0 ||
+      this.filters().supplier_ids?.length ||
+      this.filters().project_ids?.length ||
+      this.filters().search || this.filters().amount ||
+      this.filters().date_from || this.filters().date_to ||
       JSON.stringify(this.filters().sorts ?? []) !== JSON.stringify(DEFAULT_ORDER_SORTS),
     );
 
@@ -381,20 +387,23 @@ export class TreasuryPendingPurchaseOrders implements OnInit {
     if (this.contextOrderId() !== null) return;
 
     const ui = this.filterForm.getRawValue();
+    const applied = this.filters();
+    const previous = this.storage.getItem<StoredPurchaseOrderUiFilters>(PURCHASE_ORDER_FILTERS_KEY);
+    const restoreSelected = (ids: number[], options: Catalog[], label: string): Catalog[] =>
+      ids.map(id => options.find(option => Number(option.id) === id) ?? { id, name: `${label} #${id}` });
 
     const saved: StoredPurchaseOrderUiFilters = {
-      dateRange: ui.dateRange ?? null,
-      search: ui.search?.trim() || '',
-      amount: ui.amount ?? null,
-      suppliersIds: ui.suppliersIds ?? [],
-      projectIds: ui.projectIds ?? [],
-      page: this.filters().page,
-      limit: this.filters().limit,
-      sorts: [...(this.filters().sorts ?? [])],
+      dateRange: { startDate: applied.date_from ?? null, endDate: applied.date_to ?? null },
+      search: applied.search ?? '',
+      amount: applied.amount ?? null,
+      suppliersIds: restoreSelected(applied.supplier_ids ?? [], [...(ui.suppliersIds ?? []), ...(previous?.suppliersIds ?? [])], 'Proveedor'),
+      projectIds: restoreSelected(applied.project_ids ?? [], [...(ui.projectIds ?? []), ...(previous?.projectIds ?? [])], 'Proyecto'),
+      page: applied.page,
+      limit: applied.limit,
+      sorts: [...(applied.sorts ?? [])],
     };
 
     this.storage.setItem(PURCHASE_ORDER_FILTERS_KEY, saved);
-
   }
 
   private restoreFilters(): void {

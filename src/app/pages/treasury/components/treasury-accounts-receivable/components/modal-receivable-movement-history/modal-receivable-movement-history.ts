@@ -49,11 +49,6 @@ import {
   LoadingOverlay,
 } from '../../../../../../shared/ui/loading-overlay/loading-overlay';
 
-import {
-  DialogService,
-} from '../../../../../../shared/services/dialog.service';
-
-
 // =========================================================
 // CxC
 // =========================================================
@@ -120,12 +115,6 @@ export class ModalReceivableMovementHistory
   private readonly accountsReceivableService =
     inject(
       TreasuryAccountsReceivableService,
-    );
-
-
-  private readonly dialogService =
-    inject(
-      DialogService,
     );
 
 
@@ -807,24 +796,7 @@ export class ModalReceivableMovementHistory
             'Error cargando historial bancario CxC:',
             error,
           );
-
-
-          this.dialogService
-            .confirm({
-
-              title:
-                'No se pudo cargar el historial',
-
-              message:
-                'No fue posible consultar el historial CxC del movimiento bancario.',
-
-              confirmText:
-                'Aceptar',
-
-              cancelText:
-                '',
-            })
-            .subscribe();
+          this.historyResponse = null;
         },
 
       });

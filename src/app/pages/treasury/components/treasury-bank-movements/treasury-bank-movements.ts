@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { PermissionsService } from '../../../../auth/services/permissions.service';
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { finalize, forkJoin } from 'rxjs';
@@ -797,6 +798,20 @@ export class TreasuryBankMovements implements OnInit {
     };
   }
 
+  private readonly permissions = inject(PermissionsService);
+
+  private canViewMovementHistory(row: entity.TreasuryBankMovementTableRow): boolean {
+    if (row.movement_type === 'inflow') {
+      return this.permissions.isAdmin() ||
+        this.permissions.hasRole('TESORERIA_CUENTAS_POR_COBRAR_EDITOR');
+    }
+    if (row.movement_type === 'outflow') {
+      return this.permissions.isAdmin() ||
+        this.permissions.hasRole('TESORERIA_CUENTAS_POR_PAGAR_EDITOR');
+    }
+    return false;
+  }
+
   readonly bankMovementExtraActions:
     DataTableExtraAction<
       entity.TreasuryBankMovementTableRow
@@ -808,6 +823,7 @@ export class TreasuryBankMovements implements OnInit {
 
         tooltip:
           'Ver historial',
+        visible: (row) => this.canViewMovementHistory(row),
       },
       {
         type: 'changeClassification',
@@ -933,7 +949,7 @@ export class TreasuryBankMovements implements OnInit {
   ): void {
 
     if (
-      !row?.id
+      !row?.id || !this.canViewMovementHistory(row)
     ) {
 
       return;
@@ -1137,24 +1153,6 @@ export class TreasuryBankMovements implements OnInit {
             'Error cargando el movimiento CxC para reapertura:',
             error,
           );
-
-
-          this.dialogService
-            .confirm({
-
-              title:
-                'No se pudo cargar el movimiento',
-
-              message:
-                'No fue posible consultar la información del movimiento para reabrirlo.',
-
-              confirmText:
-                'Aceptar',
-
-              cancelText:
-                '',
-            })
-            .subscribe();
         },
 
       });

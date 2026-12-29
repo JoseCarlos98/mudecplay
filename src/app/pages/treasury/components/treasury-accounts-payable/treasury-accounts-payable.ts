@@ -24,6 +24,7 @@ import {
 
 // Angular Material
 import { MatButtonModule } from '@angular/material/button';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatIconModule } from '@angular/material/icon';
 
 import {
@@ -93,6 +94,8 @@ import { TreasuryPendingPurchaseOrders, TreasuryPendingPurchaseOrderSelection } 
 // =========================================================
 // STORAGE
 // =========================================================
+
+const REGISTERED_PAYMENTS_FILTERS_KEY = 'mp_treasury_accounts_payable_registered_v1';
 
 const AVAILABLE_OUTFLOWS_FILTERS_KEY =
   'mp_treasury_accounts_payable_outflows_v1';
@@ -804,6 +807,7 @@ type PendingReconciliationMode =
     TreasuryPendingPurchaseOrders,
     MatPaginatorModule,
     MatIconModule,
+    MatTooltipModule,
     MatButtonModule,
   ],
   templateUrl: './treasury-accounts-payable.html',
@@ -1011,9 +1015,9 @@ export class TreasuryAccountsPayable
       search: '',
       amount: null,
 
-      company_id: null,
-      bank_id: null,
-      bank_account_id: null,
+      company_ids: [],
+      bank_ids: [],
+      bank_account_ids: [],
 
       date_from: null,
       date_to: null,
@@ -1056,8 +1060,7 @@ export class TreasuryAccountsPayable
       regularization_status:
         'pending',
 
-      regularization_type:
-        null,
+      regularization_types: [],
 
       missing_payment_date:
         null,
@@ -1079,25 +1082,16 @@ export class TreasuryAccountsPayable
       search:
         this.fb.control<string>(''),
 
-      company_id:
-        this.fb.control<
-          Catalog | number | string | null
-        >(null),
+      companies: this.fb.nonNullable.control<Catalog[]>([]),
 
       amount:
         this.fb.control<
           number | string | null
         >(null),
 
-      bank_id:
-        this.fb.control<
-          Catalog | number | string | null
-        >(null),
+      banks: this.fb.nonNullable.control<Catalog[]>([]),
 
-      bank_account_id:
-        this.fb.control<
-          Catalog | number | string | null
-        >(null),
+      bankAccounts: this.fb.nonNullable.control<Catalog[]>([]),
     });
 
   readonly pendingItemFilterForm =
@@ -1148,11 +1142,7 @@ export class TreasuryAccountsPayable
           | ''
         >('pending'),
 
-      regularization_type:
-        this.fb.control<
-          entity.TreasuryHistoricalRegularizationType
-          | ''
-        >(''),
+      regularizationTypes: this.fb.nonNullable.control<Catalog[]>([]),
 
       missing_payment_date:
         this.fb.control<
@@ -1872,6 +1862,12 @@ export class TreasuryAccountsPayable
 
           this.bankAccountOptions =
             bankAccounts ?? [];
+
+          this.outflowFilterForm.patchValue({
+            companies: this.restoreCatalogSelections(this.normalizeFilterIds(this.outflowFilterForm.controls.companies.value), this.companyOptions, 'Empresa'),
+            banks: this.restoreCatalogSelections(this.normalizeFilterIds(this.outflowFilterForm.controls.banks.value), this.bankOptions, 'Banco'),
+            bankAccounts: this.restoreCatalogSelections(this.normalizeFilterIds(this.outflowFilterForm.controls.bankAccounts.value), this.bankAccountOptions, 'Cuenta'),
+          }, { emitEvent: false });
         },
         error: (error: unknown) => {
           console.error(
@@ -2244,15 +2240,9 @@ export class TreasuryAccountsPayable
           value.amount,
         ),
 
-      company_id:
-        value.company_id ?? null,
-
-      bank_id:
-        value.bank_id ?? null,
-
-      bank_account_id:
-        value.bank_account_id ?? null,
-
+      company_ids: this.normalizeFilterIds(value.companies),
+      bank_ids: this.normalizeFilterIds(value.banks),
+      bank_account_ids: this.normalizeFilterIds(value.bankAccounts),
       page: 1,
       limit:
         this.outflowFilters.limit,
@@ -2278,9 +2268,9 @@ export class TreasuryAccountsPayable
         dateRange: null,
         search: '',
         amount: null,
-        company_id: null,
-        bank_id: null,
-        bank_account_id: null,
+        companies: [],
+        banks: [],
+        bankAccounts: [],
       },
       {
         emitEvent: false,
@@ -2299,11 +2289,9 @@ export class TreasuryAccountsPayable
 
       search: '',
 
-      company_id: null,
-
-      bank_id: null,
-
-      bank_account_id: null,
+      company_ids: [],
+      bank_ids: [],
+      bank_account_ids: [],
 
       date_from: null,
 
@@ -2332,24 +2320,10 @@ export class TreasuryAccountsPayable
       search:
         ui.search?.trim() || '',
 
-      company_id:
-        this.getNumberId(
-          ui.company_id,
-        ),
-
-      amount:
-        ui.amount ?? null,
-
-
-      bank_id:
-        this.getNumberId(
-          ui.bank_id,
-        ),
-
-      bank_account_id:
-        this.getNumberId(
-          ui.bank_account_id,
-        ),
+      company_ids: this.normalizeFilterIds(ui.company_ids ?? ui.company_id),
+      bank_ids: this.normalizeFilterIds(ui.bank_ids ?? ui.bank_id),
+      bank_account_ids: this.normalizeFilterIds(ui.bank_account_ids ?? ui.bank_account_id),
+      amount: ui.amount ?? null,
 
       date_from:
         ui.dateRange?.startDate ??
@@ -2386,18 +2360,17 @@ export class TreasuryAccountsPayable
       value.dateRange?.startDate ||
       value.dateRange?.endDate ||
       value.search?.trim() ||
-      this.getCatalogValue(
-        value.company_id,
-      ) ||
-      this.getCatalogValue(
-        value.bank_id,
-      ) ||
+      value.companies.length ||
+      value.banks.length ||
       this.normalizeAmountFilter(
         value.amount,
       ) !== null ||
-      this.getCatalogValue(
-        value.bank_account_id,
-      ) ||
+      value.bankAccounts.length ||
+      this.outflowFilters.company_ids?.length ||
+      this.outflowFilters.bank_ids?.length ||
+      this.outflowFilters.bank_account_ids?.length ||
+      this.outflowFilters.search || this.outflowFilters.amount ||
+      this.outflowFilters.date_from || this.outflowFilters.date_to ||
       this.availableOutflowSorts.length > 0
     );
   }
@@ -2577,6 +2550,10 @@ export class TreasuryAccountsPayable
       this.getCatalogValue(
         value.project_id,
       ) ||
+      this.pendingItemFilters.supplier_ids?.length ||
+      this.pendingItemFilters.search || this.pendingItemFilters.amount ||
+      this.pendingItemFilters.date_from || this.pendingItemFilters.date_to ||
+      this.pendingItemFilters.project_id ||
       this.pendingExpenseItemSorts.length > 0
     );
   }
@@ -2609,8 +2586,7 @@ export class TreasuryAccountsPayable
       regularization_status:
         regularizationStatus,
 
-      regularization_type:
-        value.regularization_type || '',
+      regularization_types: this.normalizeRegularizationTypes(value.regularizationTypes),
 
       missing_payment_date:
         value.missing_payment_date || '',
@@ -2658,7 +2634,7 @@ export class TreasuryAccountsPayable
         regularization_status:
           regularizationStatus,
 
-        regularization_type: '',
+        regularizationTypes: [],
 
         missing_payment_date: '',
       },
@@ -2684,7 +2660,7 @@ export class TreasuryAccountsPayable
       regularization_status:
         regularizationStatus,
 
-      regularization_type: null,
+      regularization_types: [],
 
       missing_payment_date: null,
 
@@ -2735,9 +2711,9 @@ export class TreasuryAccountsPayable
         ui.regularization_status ||
         null,
 
-      regularization_type:
-        ui.regularization_type ||
-        null,
+      regularization_types: ui.regularization_status === 'regularized'
+        ? this.normalizeRegularizationTypes(ui.regularization_types ?? ui.regularization_type)
+        : [],
 
       missing_payment_date:
         ui.missing_payment_date ===
@@ -2790,7 +2766,10 @@ export class TreasuryAccountsPayable
       this.getCatalogValue(
         value.project_id,
       ) ||
-      value.regularization_type ||
+      value.regularizationTypes.length ||
+      this.historicalFilters.regularization_types?.length ||
+      this.historicalFilters.search || this.historicalFilters.date_from || this.historicalFilters.date_to ||
+      this.historicalFilters.missing_payment_date != null ||
       value.missing_payment_date ||
       this.historicalSorts.length > 0
     );
@@ -3587,10 +3566,9 @@ export class TreasuryAccountsPayable
 
 
           if (
-            this.pendingReconciliationMode() === 'registered' &&
-            this.registeredFolio().trim()
+            this.pendingReconciliationMode() === 'registered'
           ) {
-            this.searchRegisteredPayments();
+            this.loadRegisteredPayments();
           }
 
         },
@@ -4110,6 +4088,7 @@ export class TreasuryAccountsPayable
   private restoreFiltersFromStorage(): void {
     this.restoreOutflowFilters();
     this.restorePendingItemFilters();
+    this.restoreRegisteredFilters();
 
     this.restoreHistoricalFilters(
       this.getHistoricalStatusForTab(),
@@ -4148,15 +4127,9 @@ export class TreasuryAccountsPayable
         search:
           saved.search ?? '',
 
-        company_id:
-          saved.company_id ?? null,
-
-        bank_id:
-          saved.bank_id ?? null,
-
-        bank_account_id:
-          saved.bank_account_id ??
-          null,
+        companies: this.restoreCatalogSelections(this.normalizeFilterIds(saved.company_ids ?? saved.company_id), this.companyOptions, 'Empresa'),
+        banks: this.restoreCatalogSelections(this.normalizeFilterIds(saved.bank_ids ?? saved.bank_id), this.bankOptions, 'Banco'),
+        bankAccounts: this.restoreCatalogSelections(this.normalizeFilterIds(saved.bank_account_ids ?? saved.bank_account_id), this.bankAccountOptions, 'Cuenta'),
       },
       {
         emitEvent: false,
@@ -4289,8 +4262,9 @@ export class TreasuryAccountsPayable
       regularization_status:
         regularizationStatus,
 
-      regularization_type:
-        saved?.regularization_type ?? '',
+      regularization_types: regularizationStatus === 'regularized'
+        ? this.normalizeRegularizationTypes(saved?.regularization_types ?? saved?.regularization_type)
+        : [],
 
       missing_payment_date:
         saved?.missing_payment_date ?? '',
@@ -4324,8 +4298,7 @@ export class TreasuryAccountsPayable
         regularization_status:
           regularizationStatus,
 
-        regularization_type:
-          uiState.regularization_type,
+        regularizationTypes: this.restoreCatalogSelections(uiState.regularization_types ?? [], this.regularizationTypeOptions, "Tipo"),
 
         missing_payment_date:
           uiState.missing_payment_date,
@@ -4345,40 +4318,17 @@ export class TreasuryAccountsPayable
     state?: entity.TreasuryAvailableOutflowUiFilters,
   ): void {
     if (!state) {
-      const value =
-        this.outflowFilterForm.getRawValue();
-
+      const applied = this.outflowFilters;
       state = {
-        dateRange:
-          value.dateRange ?? null,
-
-        search:
-          value.search?.trim() || '',
-
-        amount:
-          this.normalizeAmountFilter(
-            value.amount,
-          ),
-
-        company_id:
-          value.company_id ?? null,
-
-        bank_id:
-          value.bank_id ?? null,
-
-        bank_account_id:
-          value.bank_account_id ??
-          null,
-
-        page:
-          this.outflowFilters.page,
-
-        limit:
-          this.outflowFilters.limit,
-
-        sorts: [
-          ...this.availableOutflowSorts,
-        ],
+        dateRange: this.normalizeDateRange({ startDate: applied.date_from ?? null, endDate: applied.date_to ?? null }),
+        search: applied.search ?? '',
+        amount: applied.amount ?? null,
+        company_ids: applied.company_ids ?? [],
+        bank_ids: applied.bank_ids ?? [],
+        bank_account_ids: applied.bank_account_ids ?? [],
+        page: applied.page,
+        limit: applied.limit,
+        sorts: [...this.availableOutflowSorts],
       };
     }
 
@@ -4393,37 +4343,22 @@ export class TreasuryAccountsPayable
       entity.TreasuryPendingExpenseItemUiFilters,
   ): void {
     if (!state) {
-      const value =
-        this.pendingItemFilterForm
-          .getRawValue();
-
+      const applied = this.pendingItemFilters;
+      const previous = this.storage.getItem<entity.TreasuryPendingExpenseItemUiFilters>(PENDING_EXPENSE_ITEMS_FILTERS_KEY);
+      const value = this.pendingItemFilterForm.getRawValue();
       state = {
-        dateRange:
-          value.dateRange ?? null,
-
-        search:
-          value.search?.trim() || '',
-
-        amount:
-          this.normalizeAmountFilter(
-            value.amount,
-          ),
-
-        suppliersIds:
-          value.suppliersIds ?? [],
-
-        project_id:
-          value.project_id ?? null,
-
-        page:
-          this.pendingItemFilters.page,
-
-        limit:
-          this.pendingItemFilters.limit,
-
-        sorts: [
-          ...this.pendingExpenseItemSorts,
-        ],
+        dateRange: this.normalizeDateRange({ startDate: applied.date_from ?? null, endDate: applied.date_to ?? null }),
+        search: applied.search ?? '',
+        amount: applied.amount ?? null,
+        suppliersIds: this.restoreCatalogSelections(
+          applied.supplier_ids ?? [],
+          [...(previous?.suppliersIds ?? []), ...(value.suppliersIds ?? [])],
+          'Proveedor',
+        ),
+        project_id: applied.project_id ?? null,
+        page: applied.page,
+        limit: applied.limit,
+        sorts: [...this.pendingExpenseItemSorts],
       };
     }
 
@@ -4442,44 +4377,18 @@ export class TreasuryAccountsPayable
       this.getHistoricalStatusForTab(),
   ): void {
     if (!state) {
-      const value =
-        this.historicalFilterForm.getRawValue();
-
+      const applied = this.historicalFilters;
       state = {
-        dateRange:
-          value.dateRange ?? null,
-
-        search:
-          value.search?.trim() || '',
-
-        supplier_id:
-          value.supplier_id ?? null,
-
-        project_id:
-          value.project_id ?? null,
-
-        /*
-         * El estado siempre depende de la pestaña,
-         * nunca del valor previamente guardado.
-         */
-        regularization_status:
-          regularizationStatus,
-
-        regularization_type:
-          value.regularization_type || '',
-
-        missing_payment_date:
-          value.missing_payment_date || '',
-
-        page:
-          this.historicalFilters.page,
-
-        sorts: [
-          ...this.historicalSorts,
-        ],
-
-        limit:
-          this.historicalFilters.limit,
+        dateRange: this.normalizeDateRange({ startDate: applied.date_from ?? null, endDate: applied.date_to ?? null }),
+        search: applied.search ?? '',
+        supplier_id: applied.supplier_id ?? null,
+        project_id: applied.project_id ?? null,
+        regularization_status: regularizationStatus,
+        regularization_types: regularizationStatus === 'regularized' ? applied.regularization_types ?? [] : [],
+        missing_payment_date: applied.missing_payment_date === true ? 'true' : applied.missing_payment_date === false ? 'false' : '',
+        page: applied.page,
+        limit: applied.limit,
+        sorts: [...this.historicalSorts],
       };
     }
 
@@ -4657,6 +4566,29 @@ export class TreasuryAccountsPayable
     }
 
     return value.id;
+  }
+
+  private normalizeFilterIds(value: unknown): number[] {
+    const list = Array.isArray(value) ? value : [value];
+    return [...new Set(list.map(item => this.getNumberId(item))
+      .filter((id): id is number => id !== null && Number.isInteger(id) && id > 0 && id <= 4294967295))];
+  }
+
+  private normalizeRegularizationTypes(value: unknown): entity.TreasuryHistoricalRegularizationType[] {
+    const list = Array.isArray(value) ? value : [value];
+    return [...new Set(list.map(item => this.getCatalogValue(item as Catalog | string | null))
+      .filter((id): id is entity.TreasuryHistoricalRegularizationType =>
+        REGULARIZATION_TYPE_OPTIONS.some(option => option.id === id)))];
+  }
+
+  private restoreCatalogSelections(ids: readonly (string | number)[], options: Catalog[], label: string): Catalog[] {
+    return ids.map(id => options.find(option => String(option.id) === String(id)) ?? { id, name: `${label} #${id}` });
+  }
+
+  private normalizeRegisteredStatuses(value: unknown): ('paid' | 'partial' | 'unpaid')[] {
+    const list = Array.isArray(value) ? value : [value];
+    return [...new Set(list.map(item => this.getCatalogValue(item as Catalog | string | null))
+      .filter((id): id is 'paid' | 'partial' | 'unpaid' => id === 'paid' || id === 'partial' || id === 'unpaid'))];
   }
 
   private getNumberId(
@@ -5580,15 +5512,26 @@ export class TreasuryAccountsPayable
 
 
   searchRegisteredPayments(): void {
+    const value = this.registeredFilterForm.getRawValue();
+    if (value.folio.trim().length > 100) {
+      this.registeredError.set('El folio no puede exceder 100 caracteres.');
+      return;
+    }
+    this.registeredAppliedFilters = {
+      folio: value.folio.trim(),
+      statuses: this.normalizeRegisteredStatuses(value.statuses),
+    };
+    this.registeredFolio.set(this.registeredAppliedFilters.folio ?? '');
     this.registeredPage.set(1);
+    this.saveRegisteredFilters();
     this.loadRegisteredPayments();
   }
 
   loadRegisteredPayments(): void {
     const requestId = ++this.registeredRequestSequence;
-    const filters = this.registeredFilterForm.getRawValue();
+    const filters = this.registeredAppliedFilters;
 
-    const folio = filters.folio.trim();
+    const folio = filters.folio?.trim() ?? "";
 
     if (folio.length > 100) {
       this.registeredError.set(
@@ -5613,10 +5556,7 @@ export class TreasuryAccountsPayable
         page: this.registeredPage(),
         limit: this.registeredLimit(),
         folio: folio || undefined,
-        status:
-          filters.status === 'all'
-            ? undefined
-            : filters.status,
+        statuses: filters.statuses,
         sort: sort || undefined,
       })
       .pipe(
@@ -5673,8 +5613,7 @@ export class TreasuryAccountsPayable
   readonly registeredPaymentDisplayedColumns =
     REGISTERED_PAYMENT_DISPLAYED_COLUMNS;
 
-  readonly registeredStatus =
-    signal<'all' | 'paid' | 'partial' | 'unpaid'>('all');
+  private registeredAppliedFilters: Pick<entity.TreasuryRegisteredPaymentItemsFilters, 'folio' | 'statuses'> = { folio: '', statuses: [] };
 
   readonly registeredPage = signal(1);
   readonly registeredLimit = signal(10);
@@ -5712,37 +5651,19 @@ export class TreasuryAccountsPayable
 
 
 
-  onRegisteredStatusChange(value: string): void {
-    const validStatuses = [
-      'all',
-      'paid',
-      'partial',
-      'unpaid',
-    ];
-
-    if (!validStatuses.includes(value)) {
-      return;
-    }
-
-    this.registeredStatus.set(
-      value as 'all' | 'paid' | 'partial' | 'unpaid',
-    );
-
-    this.registeredPage.set(1);
-  }
-
-
   onRegisteredSortChange(
     event: DataTableSortEvent,
   ): void {
     this.registeredSorts.set([...event.sorts]);
     this.registeredPage.set(1);
+    this.saveRegisteredFilters();
     this.loadRegisteredPayments();
   }
 
   onRegisteredPageChange(event: PageEvent): void {
     this.registeredPage.set(event.pageIndex + 1);
     this.registeredLimit.set(event.pageSize);
+    this.saveRegisteredFilters();
     this.loadRegisteredPayments();
   }
 
@@ -5757,34 +5678,60 @@ export class TreasuryAccountsPayable
   clearRegisteredFilters(): void {
     this.registeredFilterForm.reset({
       folio: '',
-      status: 'all',
+      statuses: [],
     });
 
+    this.registeredAppliedFilters = { folio: "", statuses: [] };
+    this.registeredFolio.set("");
     this.registeredSorts.set([]);
     this.registeredPage.set(1);
+    this.storage.removeItem(REGISTERED_PAYMENTS_FILTERS_KEY);
     this.loadRegisteredPayments();
   }
 
   readonly registeredFilterForm = this.fb.group({
     folio: this.fb.nonNullable.control(''),
-    status: this.fb.nonNullable.control<
-      'all' | 'paid' | 'partial' | 'unpaid'
-    >('all'),
+    statuses: this.fb.nonNullable.control<Catalog[]>([]),
   });
 
   readonly registeredStatusOptions: Catalog[] = [
-    { id: 'all', name: 'Todos' },
     { id: 'paid', name: 'Pagado' },
     { id: 'partial', name: 'Parcial' },
     { id: 'unpaid', name: 'Sin pago activo' },
   ];
+
+  private restoreRegisteredFilters(): void {
+    const saved = this.storage.getItem<entity.TreasuryRegisteredPaymentItemsFilters & { sorts?: entity.TreasuryAccountsPayableSortItem[] }>(REGISTERED_PAYMENTS_FILTERS_KEY);
+    if (!saved) return;
+    const statuses = this.normalizeRegisteredStatuses(saved.statuses ?? saved.status);
+    const folio = typeof saved.folio === 'string' ? saved.folio.slice(0, 100) : '';
+    this.registeredAppliedFilters = { folio, statuses };
+    this.registeredFolio.set(folio);
+    this.registeredFilterForm.patchValue({
+      folio,
+      statuses: this.restoreCatalogSelections(statuses, this.registeredStatusOptions, 'Estado'),
+    }, { emitEvent: false });
+    this.registeredPage.set(Number.isInteger(saved.page) && saved.page > 0 ? saved.page : 1);
+    this.registeredLimit.set([5, 10, 25, 50].includes(saved.limit) ? saved.limit : 10);
+    this.registeredSorts.set(Array.isArray(saved.sorts) ? saved.sorts : []);
+  }
+
+  private saveRegisteredFilters(): void {
+    this.storage.setItem(REGISTERED_PAYMENTS_FILTERS_KEY, {
+      ...this.registeredAppliedFilters,
+      page: this.registeredPage(),
+      limit: this.registeredLimit(),
+      sorts: this.registeredSorts(),
+    });
+  }
 
   get hasActiveRegisteredFilters(): boolean {
     const value = this.registeredFilterForm.getRawValue();
 
     return Boolean(
       value.folio.trim() ||
-      value.status !== 'all' ||
+      value.statuses.length || this.registeredAppliedFilters.statuses?.length ||
+      this.registeredAppliedFilters.folio ||
       this.registeredSorts().length > 0
     );
   }

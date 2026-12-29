@@ -1,24 +1,23 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: bank-history / inline-size;
+}
+
 .accounts-payable-history-modal {
-  position: relative;
+  .c-modal-record-action__body > * {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
 
-  max-height: 88vh;
+  .c-modal-record-action__body.history-loading {
+    min-height: 90px;
+  }
 
-  display: grid;
-  grid-template-rows:
-    auto
-    minmax(0, 1fr)
-    auto;
-
-  overflow: hidden;
-
-  &__body {
-    min-height: 0;
-
-    display: grid;
-    gap: 1rem;
-
-    overflow-y: auto;
-    padding-right: 0.2rem;
+  .history-unavailable {
+    font-size: 0.85rem;
+    color: #64748b;
+    padding: 12px 0;
   }
 
   // =====================================================
@@ -26,10 +25,10 @@
   // =====================================================
 
   .movement-summary {
-    padding: 1rem;
+    padding: 12px;
 
     display: grid;
-    gap: 0.9rem;
+    gap: 0.6rem;
 
     border: 1px solid #dbe3ec;
     border-radius: 0.85rem;
@@ -41,7 +40,8 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
 
     > div {
       display: grid;
@@ -82,6 +82,11 @@
     &--closed {
       background: #ffedd5;
       color: #9a3412;
+    }
+
+    &--danger {
+      background: #fee2e2;
+      color: #991b1b;
     }
 
     &--neutral {
@@ -169,7 +174,8 @@
     strong {
       color: #0f172a;
       font-size: 0.82rem;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
     }
   }
 
@@ -194,7 +200,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
 
     h3 {
       margin: 0;
@@ -270,7 +277,8 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
   }
 
   .payment-history-card__identity {
@@ -497,7 +505,8 @@
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
 
     > div {
       display: grid;
@@ -600,14 +609,15 @@
   // =====================================================
 
   .history-empty-state {
-    min-height: 8rem;
+    min-height: 0;
 
     display: grid;
-    place-items: center;
-    align-content: center;
-    gap: 0.25rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 0.15rem 0.6rem;
 
-    padding: 1rem;
+    padding: 0.65rem 0.8rem;
 
     border: 1px dashed #cbd5e1;
     border-radius: 0.7rem;
@@ -615,6 +625,7 @@
     background: #f8fafc;
 
     mat-icon {
+      grid-row: 1 / span 2;
       color: #94a3b8;
     }
 
@@ -626,15 +637,43 @@
     span {
       color: #64748b;
       font-size: 0.74rem;
-      text-align: center;
+      text-align: start;
     }
+  }
+
+  .movement-summary__header > div,
+  .movement-status,
+  .history-section,
+  .history-section__header > div,
+  .payment-history-list,
+  .payment-history-card,
+  .payment-history-card__identity,
+  .payment-history-card__identity > div,
+  .payment-history-card__amount,
+  .history-timeline,
+  .history-event,
+  .history-event__content,
+  .history-event__header > div {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .movement-status {
+    white-space: normal;
+    flex: 0 1 auto;
+  }
+
+  .history-event__amounts strong {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
   }
 
   // =====================================================
   // RESPONSIVE
   // =====================================================
 
-  @media (max-width: 900px) {
+  @container bank-history (max-width: 850px) {
     .movement-summary__information,
     .movement-summary__amounts {
       grid-template-columns:
@@ -647,8 +686,7 @@
     }
   }
 
-  @media (max-width: 640px) {
-    max-height: 90vh;
+  @container bank-history (max-width: 480px) {
 
     .movement-summary__header,
     .history-section__header,
@@ -712,7 +750,7 @@
   }
 }
 
-@media screen and (max-width: 620px) {
+@container bank-history (max-width: 480px) {
   .payment-history-card {
     &__amount {
       align-items: flex-start;

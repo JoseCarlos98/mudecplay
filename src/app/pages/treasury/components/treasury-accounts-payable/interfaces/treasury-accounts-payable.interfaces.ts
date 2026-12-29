@@ -61,6 +61,9 @@ export type TreasuryBankMovementReviewClassification =
 // FILTROS: SALIDAS DISPONIBLES
 // =========================================================
 export interface TreasuryAvailableOutflowFilters {
+  company_ids?: number[];
+  bank_ids?: number[];
+  bank_account_ids?: number[];
   company_id?: number | null;
   bank_id?: number | null;
   bank_account_id?: number | null;
@@ -79,21 +82,13 @@ export interface TreasuryAvailableOutflowUiFilters {
   null;
   search: string;
   amount: number | null;
-  company_id:
-  Catalog |
-  number |
-  string |
-  null;
-  bank_id:
-  Catalog |
-  number |
-  string |
-  null;
-  bank_account_id:
-  Catalog |
-  number |
-  string |
-  null;
+  company_ids?: number[];
+  bank_ids?: number[];
+  bank_account_ids?: number[];
+  // Compatibilidad con filtros locales guardados antes de la selección múltiple.
+  company_id?: Catalog | number | string | null;
+  bank_id?: Catalog | number | string | null;
+  bank_account_id?: Catalog | number | string | null;
   sorts:
   TreasuryAccountsPayableSortItem[];
   page: number;
@@ -281,6 +276,7 @@ export type TreasuryHistoricalRegularizationType =
   | 'historical_transfer_without_movement'
   | 'cash';
 export interface TreasuryHistoricalPaymentFilters {
+  regularization_types?: TreasuryHistoricalRegularizationType[];
   search?: string;
   date_from?: string | null;
   date_to?: string | null;
@@ -319,7 +315,8 @@ export interface TreasuryHistoricalPaymentUiFilters {
   regularization_status:
   | TreasuryHistoricalRegularizationStatus
   | '';
-  regularization_type:
+  regularization_types?: TreasuryHistoricalRegularizationType[];
+  regularization_type?:
   | TreasuryHistoricalRegularizationType
   | '';
   missing_payment_date:
@@ -1515,6 +1512,7 @@ export interface TreasuryRegisteredPaymentItemsFilters {
   limit: number;
   folio?: string;
   status?: 'paid' | 'partial' | 'unpaid';
+  statuses?: ('paid' | 'partial' | 'unpaid')[];
   sort?: string;
 }
 

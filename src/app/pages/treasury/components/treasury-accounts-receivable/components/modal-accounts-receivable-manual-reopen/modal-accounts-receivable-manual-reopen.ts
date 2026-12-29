@@ -1,3 +1,4 @@
+import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   CommonModule,
 } from '@angular/common';
@@ -10,6 +11,7 @@ import {
 } from '@angular/core';
 
 import {
+  AbstractControl,
   FormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -57,11 +59,6 @@ import {
 import {
   LoadingOverlay,
 } from '../../../../../../shared/ui/loading-overlay/loading-overlay';
-
-import {
-  DialogService,
-} from '../../../../../../shared/services/dialog.service';
-
 
 // =========================================================
 // CxC
@@ -116,6 +113,8 @@ export class ModalAccountsReceivableManualReopen {
   // INYECCIONES
   // =========================================================
 
+  private readonly snackBar = inject(MatSnackBar);
+
   readonly data =
     inject<
       entity.TreasuryReceivableManualReopenModalData
@@ -135,12 +134,6 @@ export class ModalAccountsReceivableManualReopen {
   private readonly accountsReceivableService =
     inject(
       TreasuryAccountsReceivableService,
-    );
-
-
-  private readonly dialogService =
-    inject(
-      DialogService,
     );
 
 
@@ -186,9 +179,12 @@ export class ModalAccountsReceivableManualReopen {
             validators: [
               Validators.required,
 
-              Validators.minLength(
-                5,
-              ),
+              (control: AbstractControl) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
 
               Validators.maxLength(
                 500,
@@ -330,6 +326,7 @@ export class ModalAccountsReceivableManualReopen {
         this.movement?.id,
       ) &&
 
+      this.movement.movement_type === 'inflow' &&
       this.manualClosedAmount > 0 &&
 
       this.movement.status ===
@@ -415,10 +412,13 @@ export class ModalAccountsReceivableManualReopen {
             entity.TreasuryReceivableMovementMutationResponse,
         ) => {
 
-          if (
-            !response?.success
-          ) {
-
+          if (!response?.success) {
+            this.snackBar.open(response?.message || 'No se pudo reabrir el movimiento.', '', {
+              horizontalPosition: 'end',
+              verticalPosition: 'top',
+              duration: 5000,
+              panelClass: ['snackbar-error'],
+            });
             return;
           }
 
@@ -438,26 +438,6 @@ export class ModalAccountsReceivableManualReopen {
             'Error al reabrir el movimiento bancario:',
             error,
           );
-
-
-          this.dialogService
-            .confirm({
-
-              title:
-                'No se pudo reabrir el movimiento',
-
-              message:
-                this.resolveErrorMessage(
-                  error,
-                ),
-
-              confirmText:
-                'Aceptar',
-
-              cancelText:
-                '',
-            })
-            .subscribe();
         },
 
       });
@@ -473,11 +453,9 @@ export class ModalAccountsReceivableManualReopen {
       ModuleFooterAction,
   ): void {
 
-    if (
-      action ===
-      'cancel'
-    ) {
-
+    if (action === 'save') {
+      this.saveData();
+    } else if (action === 'cancel') {
       this.closeModal();
     }
   }
@@ -554,51 +532,4 @@ export class ModalAccountsReceivableManualReopen {
     );
   }
 
-
-  private resolveErrorMessage(
-    error:
-      unknown,
-  ): string {
-
-    const backendMessage =
-      (
-        error as {
-          error?: {
-            message?:
-              | string
-              | string[];
-          };
-        }
-      )
-        ?.error
-        ?.message;
-
-
-    if (
-      Array.isArray(
-        backendMessage,
-      )
-    ) {
-
-      return backendMessage
-        .join(
-          '\n',
-        );
-    }
-
-
-    if (
-      typeof backendMessage ===
-        'string' &&
-      backendMessage.trim()
-    ) {
-
-      return backendMessage.trim();
-    }
-
-
-    return (
-      'No fue posible reabrir el saldo del movimiento bancario.'
-    );
-  }
 }

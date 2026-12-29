@@ -14,21 +14,21 @@
          RESUMEN
          =================================================== -->
 
-    <div class="accounts-payable-summary">
+    <div class="c-summary-grid accounts-payable-summary">
 
-      <article class="accounts-payable-summary__card">
+      <article class="c-summary-card c-summary-card--info" matTooltip="Salidas bancarias con saldo disponible según los filtros de movimientos. La clasificación determina si pueden conciliarse." tabindex="0">
 
-        <mat-icon>
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">
           account_balance
         </mat-icon>
 
-        <div>
+        <div class="c-summary-card__content">
 
-          <span>
+          <span class="c-summary-card__label">
             Movimientos disponibles
           </span>
 
-          <strong>
+          <strong class="c-summary-card__value">
             {{
             outflowsTableData
             .summary
@@ -41,19 +41,19 @@
       </article>
 
 
-      <article class="accounts-payable-summary__card">
+      <article class="c-summary-card c-summary-card--success" matTooltip="Suma del saldo disponible de las salidas encontradas; no representa el saldo total de las cuentas bancarias." tabindex="0">
 
-        <mat-icon>
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">
           payments
         </mat-icon>
 
-        <div>
+        <div class="c-summary-card__content">
 
-          <span>
+          <span class="c-summary-card__label">
             Saldo bancario disponible
           </span>
 
-          <strong>
+          <strong class="c-summary-card__value">
             {{
             outflowsTableData
             .summary
@@ -70,19 +70,19 @@
       </article>
 
 
-      <article class="accounts-payable-summary__card">
+      <article class="c-summary-card c-summary-card--warning" matTooltip="Conceptos de gasto pendientes de pago según los filtros de conceptos, con su importe pendiente." tabindex="0">
 
-        <mat-icon>
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">
           receipt_long
         </mat-icon>
 
-        <div>
+        <div class="c-summary-card__content">
 
-          <span>
+          <span class="c-summary-card__label">
             Conceptos pendientes
           </span>
 
-          <strong>
+          <strong class="c-summary-card__value">
             {{
             pendingItemsTableData
             .summary
@@ -107,24 +107,24 @@
       </article>
 
 
-      <article class="accounts-payable-summary__card">
+      <article class="c-summary-card c-summary-card--purple" matTooltip="Cantidad de pagos históricos según la pestaña y los filtros: pendientes de regularizar o regularizados." tabindex="0">
 
         @if (
         activeTab() ===
         'historical_regularized'
         ) {
 
-        <mat-icon>
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">
           task_alt
         </mat-icon>
 
-        <div>
+        <div class="c-summary-card__content">
 
-          <span>
+          <span class="c-summary-card__label">
             Históricos regularizados
           </span>
 
-          <strong>
+          <strong class="c-summary-card__value">
             {{
             historicalTableData
             .summary
@@ -149,17 +149,17 @@
 
         } @else {
 
-        <mat-icon>
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">
           manage_history
         </mat-icon>
 
-        <div>
+        <div class="c-summary-card__content">
 
-          <span>
+          <span class="c-summary-card__label">
             Históricos por regularizar
           </span>
 
-          <strong>
+          <strong class="c-summary-card__value">
             {{
             historicalTableData
             .summary
@@ -193,7 +193,7 @@
 
       <button type="button" class="accounts-payable-tab" [class.accounts-payable-tab--active]="
           activeTab() === 'pending'
-        " (click)="
+        " [attr.aria-pressed]="activeTab() === 'pending'" (click)="
           setActiveTab(
             'pending'
           )
@@ -211,7 +211,7 @@
       <button type="button" class="accounts-payable-tab" [class.accounts-payable-tab--active]="
           activeTab() ===
           'historical_pending'
-        " (click)="
+        " [attr.aria-pressed]="activeTab() === 'historical_pending'" (click)="
           setActiveTab(
             'historical_pending'
           )
@@ -229,7 +229,7 @@
       <button type="button" class="accounts-payable-tab" [class.accounts-payable-tab--active]="
           activeTab() ===
           'historical_regularized'
-        " (click)="
+        " [attr.aria-pressed]="activeTab() === 'historical_regularized'" (click)="
           setActiveTab(
             'historical_regularized'
           )
@@ -324,25 +324,29 @@
 
 
           <app-input-field formControlName="search" label="Buscar movimiento"
-            placeholder="Referencia, descripción, contraparte o cuenta" type="text" [isFilter]="true">
+            placeholder="Referencia, descripción…" type="text" [isFilter]="true"
+            [showInfo]="true" infoTooltip="Busca por referencia bancaria, descripción, contraparte o cuenta.">
           </app-input-field>
 
 
-          <app-input-field formControlName="amount" label="Importe" placeholder="Monto original o disponible"
-            type="money" [isFilter]="true">
+          <app-input-field formControlName="amount" label="Importe" placeholder="Monto exacto"
+            type="money" [isFilter]="true" [showInfo]="true" infoTooltip="Coincide con el importe original o el saldo disponible del movimiento.">
           </app-input-field>
 
 
-          <app-input-select formControlName="company_id" label="Empresa" [options]="companyOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="companies" label="Empresas" [remote]="false"
+            [data]="companyOptions" valueMode="objects" searchPlaceholder="Buscar empresa">
+          </app-autocomplete-multiple>
 
 
-          <app-input-select formControlName="bank_id" label="Banco" [options]="bankOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="banks" label="Bancos" [remote]="false"
+            [data]="bankOptions" valueMode="objects" searchPlaceholder="Buscar banco">
+          </app-autocomplete-multiple>
 
 
-          <app-input-select formControlName="bank_account_id" label="Cuenta" [options]="bankAccountOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="bankAccounts" label="Cuentas" [remote]="false"
+            [data]="bankAccountOptions" valueMode="objects" searchPlaceholder="Buscar cuenta">
+          </app-autocomplete-multiple>
 
 
           <app-btns-section type="search" [hasActiveFilters]="
@@ -422,7 +426,7 @@
                   loadingClassification()
                 " (click)="
                   confirmSelectedClassifications()
-                ">
+                " matTooltip="Confirma la clasificación actual de los movimientos seleccionados; no registra pagos.">
 
             <mat-icon>
               task_alt
@@ -441,7 +445,7 @@
                   loadingClassification()
                 " (click)="
                   openBulkClassificationModal()
-                ">
+                " matTooltip="Reclasifica los movimientos seleccionados sin aplicar pagos.">
 
             <mat-icon>
               edit
@@ -459,7 +463,7 @@
                   loadingClassification()
                 " (click)="
                   clearClassificationSelection()
-                ">
+                " matTooltip="Quita la selección de clasificación sin modificar los movimientos.">
 
             <mat-icon>
               close
@@ -725,7 +729,7 @@
 
       @if (pendingReconciliationMode() === 'registered') {
 
-      <div class="registered-payments">
+      <div class="registered-payments" [attr.aria-busy]="loadingRegistered()">
 
         <!-- ENCABEZADO -->
         <div class="accounts-payable-panel__header">
@@ -756,8 +760,9 @@
               [isFilter]="true">
             </app-input-field>
 
-            <app-input-select formControlName="status" label="Estado" [options]="registeredStatusOptions">
-            </app-input-select>
+            <app-autocomplete-multiple formControlName="statuses" label="Estados" [remote]="false"
+            [data]="registeredStatusOptions" valueMode="objects" searchPlaceholder="Buscar estado">
+          </app-autocomplete-multiple>
 
             <app-btns-section type="search" [hasActiveFilters]="hasActiveRegisteredFilters"
               (action)="onRegisteredBtnsSectionAction($event)">
@@ -767,14 +772,21 @@
 
         </form>
 
+        @if (registeredError()) {
+          <p class="accounts-payable-inline-error" role="alert">{{ registeredError() }}</p>
+        }
         <!-- TABLA Y PAGINADOR -->
         <div class="c-module-table accounts-payable-table-shell">
+          @if (loadingRegistered()) {
+            <p class="accounts-payable-inline-status" role="status">Cargando pagos registrados…</p>
+          } @else {
 
           <app-data-table [data]="registeredTableRows()" [columnsConfig]="registeredPaymentColumns"
             [displayedColumns]="registeredPaymentDisplayedColumns" [extraActions]="registeredExtraActions"
             [sorts]="registeredSorts()" [actionPermissions]="tableActionPermissions"
             (sortChange)="onRegisteredSortChange($event)" (action)="onRegisteredTableAction($event)">
           </app-data-table>
+          }
 
           <mat-paginator [length]="registeredTotal()" [pageSize]="registeredLimit()" [pageIndex]="registeredPage() - 1"
             [pageSizeOptions]="[5, 10, 25, 50]" (page)="onRegisteredPageChange($event)" showFirstLastButtons>
@@ -1064,12 +1076,13 @@
 
 
           <app-input-field formControlName="search" label="Buscar"
-            placeholder="Folio, CFDI, concepto, proveedor, RFC o proyecto" type="text" [isFilter]="true">
+            placeholder="Folio, concepto, proveedor…" type="text" [isFilter]="true"
+            [showInfo]="true" infoTooltip="Busca por folio, CFDI, concepto, proveedor, RFC o proyecto.">
           </app-input-field>
 
 
-          <app-input-field formControlName="amount" label="Importe" placeholder="Monto del concepto" type="money"
-            [isFilter]="true">
+          <app-input-field formControlName="amount" label="Importe original" placeholder="Monto del concepto" type="money"
+            [isFilter]="true" [showInfo]="true" infoTooltip="Busca el importe original del concepto, no el saldo pendiente.">
           </app-input-field>
 
 
@@ -1094,7 +1107,7 @@
                 accounts-payable-button--info
               " (click)="
                 selectCurrentCashPage()
-              ">
+              " matTooltip="Selecciona únicamente los conceptos elegibles de la página actual para efectivo.">
 
           <mat-icon>
             select_all
@@ -1268,11 +1281,11 @@
           </app-input-date>
 
 
-          <app-input-field formControlName="search" label="Buscar pago" type="text" [isFilter]="true">
+          <app-input-field formControlName="search" label="Buscar pago" placeholder="Folio, concepto…" type="text" [isFilter]="true">
           </app-input-field>
 
 
-          <app-input-select formControlName="missing_payment_date" label="Fecha registrada"
+          <app-input-select formControlName="missing_payment_date" label="Fecha de pago registrada"
             [options]="missingPaymentDateOptions">
           </app-input-select>
 
@@ -1293,7 +1306,7 @@
                 accounts-payable-button--info
               " (click)="
                 selectHistoricalCashPage()
-              ">
+              " matTooltip="Selecciona únicamente los pagos históricos elegibles de esta página para regularizar en efectivo.">
 
           <mat-icon>
             select_all
@@ -1507,7 +1520,7 @@
         </app-input-date>
 
 
-        <app-input-field formControlName="search" label="Buscar pago" type="text" [isFilter]="true">
+        <app-input-field formControlName="search" label="Buscar pago" placeholder="Folio, concepto…" type="text" [isFilter]="true">
         </app-input-field>
 
 
@@ -1516,13 +1529,14 @@
         'historical_regularized'
         ) {
 
-        <app-input-select formControlName="regularization_type" label="Tipo" [options]="regularizationTypeOptions">
-        </app-input-select>
+        <app-autocomplete-multiple formControlName="regularizationTypes" label="Tipo de regularización" [remote]="false"
+            [data]="regularizationTypeOptions" valueMode="objects" searchPlaceholder="Buscar tipo">
+          </app-autocomplete-multiple>
 
         }
 
 
-        <app-input-select formControlName="missing_payment_date" label="Fecha registrada"
+        <app-input-select formControlName="missing_payment_date" label="Fecha de pago registrada"
           [options]="missingPaymentDateOptions">
         </app-input-select>
 
@@ -1546,7 +1560,7 @@
       <button type="button" class="
           accounts-payable-button
           accounts-payable-button--info
-        " (click)="selectHistoricalCashPage()">
+        " (click)="selectHistoricalCashPage()" matTooltip="Selecciona únicamente los pagos históricos elegibles de esta página para regularizar en efectivo.">
 
         <mat-icon>
           select_all

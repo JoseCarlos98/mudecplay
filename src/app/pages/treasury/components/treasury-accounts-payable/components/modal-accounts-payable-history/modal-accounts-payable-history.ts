@@ -1,7 +1,10 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PermissionsService } from '../../../../../../auth/services/permissions.service';
 import { CommonModule } from '@angular/common';
 
 import {
   Component,
+  DestroyRef,
   OnInit,
   inject,
   signal,
@@ -85,6 +88,9 @@ export class ModalAccountsPayableHistory
   // =========================================================
   // INYECCIONES
   // =========================================================
+
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
 
   readonly data =
     inject<entity.TreasuryBankMovementHistoryModalData>(
@@ -216,6 +222,9 @@ export class ModalAccountsPayableHistory
       case 'manually_closed':
         return 'movement-status--closed';
 
+      case 'cancelled':
+        return 'movement-status--danger';
+
       case 'unmatched':
       default:
         return 'movement-status--neutral';
@@ -275,6 +284,7 @@ export class ModalAccountsPayableHistory
         this.movement.id,
       )
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.loading.set(false);
         }),
@@ -308,24 +318,6 @@ export class ModalAccountsPayableHistory
 
           this.payments = [];
           this.actions = [];
-
-          this.dialogService
-            .confirm({
-              title:
-                'No se pudo cargar el historial',
-
-              message:
-                this.getErrorMessage(
-                  error,
-                ),
-
-              confirmText:
-                'Aceptar',
-
-              cancelText:
-                '',
-            })
-            .subscribe();
         },
       });
   }
@@ -366,6 +358,8 @@ export class ModalAccountsPayableHistory
       );
 
     return (
+      this.permissions.isAdmin() &&
+      !this.loading() &&
       payment.status === 'active' &&
       Boolean(payment.payment_id) &&
       Number(payment.amount ?? 0) > 0 &&
@@ -403,6 +397,7 @@ export class ModalAccountsPayableHistory
         'large',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           result:
@@ -742,6 +737,18 @@ export class ModalAccountsPayableHistory
       case 'manually_closed':
         return 'Cerrado manualmente';
 
+      case 'classified':
+        return 'Clasificado';
+
+      case 'ignored':
+        return 'Ignorado';
+
+      case 'internal_transfer':
+        return 'Traspaso interno';
+
+      case 'cancelled':
+        return 'Cancelado';
+
       default:
         return 'Sin estatus';
     }
@@ -782,40 +789,4 @@ export class ModalAccountsPayableHistory
       .join(' ');
   }
 
-  private getErrorMessage(
-    error: unknown,
-  ): string {
-    const httpError =
-      error as {
-        error?: {
-          message?:
-          | string
-          | string[];
-        };
-
-        message?: string;
-      };
-
-    const backendMessage =
-      httpError?.error?.message;
-
-    if (
-      Array.isArray(
-        backendMessage,
-      )
-    ) {
-      return backendMessage
-        .join(' ');
-    }
-
-    if (
-      typeof backendMessage ===
-      'string' &&
-      backendMessage.trim()
-    ) {
-      return backendMessage;
-    }
-
-    return 'No se pudo consultar el historial del movimiento bancario.';
-  }
 }

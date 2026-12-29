@@ -36,108 +36,7 @@
 // ESTÁNDAR VISUAL MUDECPLAY
 // =========================================================
 
-.accounts-payable-summary {
-  margin-top: 1rem;
-
-  display: grid;
-
-  grid-template-columns:
-    repeat(
-      4,
-      minmax(0, 1fr)
-    );
-
-  gap: 0.75rem;
-
-
-  &__card {
-    min-width: 0;
-
-    padding: 0.85rem;
-
-    display: flex;
-    align-items: center;
-
-    gap: 0.7rem;
-
-    border:
-      1px solid
-      #e4e7ec;
-
-    border-radius:
-      0.75rem;
-
-    background:
-      #fff;
-
-
-    mat-icon {
-      width:
-        2.25rem;
-
-      height:
-        2.25rem;
-
-      display:
-        grid;
-
-      place-items:
-        center;
-
-      flex:
-        0 0 auto;
-
-      border-radius:
-        0.65rem;
-
-      color:
-        var(
-          --color-primary-strong
-        );
-
-      background:
-        rgba(
-          30,
-          134,
-          177,
-          0.08
-        );
-    }
-
-
-    > div {
-      min-width: 0;
-
-      display: grid;
-
-      gap:
-        0.1rem;
-    }
-
-
-    span,
-    small {
-      color:
-        #667085;
-
-      font-size:
-        0.75rem;
-    }
-
-
-    strong {
-      color:
-        #101828;
-
-      font-size:
-        1rem;
-
-      font-weight:
-        700;
-    }
-  }
-}
-
+.accounts-payable-summary { margin-top: 0.75rem; }
 
 // =========================================================
 // TABS PRINCIPALES
@@ -1197,12 +1096,8 @@
   min-width:
     0;
 
-  height:
-    clamp(
-      300px,
-      38vh,
-      460px
-    );
+  min-height: var(--cxp-table-min);
+  height: clamp(var(--cxp-table-min), 54dvh, 620px);
 
   display:
     grid;
@@ -1245,28 +1140,6 @@
 
     background:
       #fff;
-  }
-}
-
-
-@media (
-  max-width: 1280px
-) {
-
-  .accounts-payable-table-shell {
-    height:
-      420px;
-  }
-}
-
-
-@media (
-  max-width: 768px
-) {
-
-  .accounts-payable-table-shell {
-    height:
-      380px;
   }
 }
 
@@ -1918,4 +1791,190 @@
     flex: 1 1 100%;
     justify-content: flex-start;
   }
+}
+
+
+// Contención por ancho disponible (considera el sidebar y el zoom).
+:host {
+  container: cxp-workspace / inline-size;
+  --cxp-table-min: 390px; // Al menos 320px útiles más paginador.
+  --cxp-page-min: calc(1080px - 50px - 30px - 1px);
+}
+
+.treasury-accounts-payable {
+  gap: 0.75rem;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+
+  > .card-content, .accounts-payable-workspace > .card-content {
+    margin-bottom: 0;
+  }
+}
+
+.accounts-payable-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.accounts-payable-panel {
+  container: cxp-panel / inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 0;
+
+  > *, .registered-payments > * { min-width: 0; }
+  > form, .registered-payments > form { margin: 0; padding: 0; height: auto; min-height: 0; }
+  > app-treasury-pending-purchase-orders, .registered-payments {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    gap: 0.65rem;
+  }
+
+  &__header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+
+    > div:first-child { flex: 1 1 14rem; min-width: 0; }
+  }
+
+  &__amount {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.accounts-payable-filters {
+  padding-top: 0;
+  margin: 0;
+  gap: 0.55rem 0.65rem;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr));
+
+  > app-btns-section { align-self: end; }
+}
+
+// El botón de búsqueda ya comparte altura con los demás filtros.
+:host ::ng-deep .accounts-payable-filters .btns-action-filters {
+  margin-top: 0;
+}
+
+.accounts-payable-mode-tabs { margin: 0; }
+.accounts-payable-content-tabs { margin: 0; }
+.cash-page-action { margin: 0; }
+
+.classification-bulk-selection,
+.cash-bulk-selection,
+.payment-preparation {
+  flex-wrap: wrap;
+  gap: 0.55rem;
+
+  &__summary { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+  &__actions {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    > button { width: auto; max-width: 100%; white-space: normal; }
+  }
+}
+
+.accounts-payable-button { max-width: 100%; white-space: normal; }
+.accounts-payable-table-shell {
+  flex: 0 0 auto;
+  min-height: var(--cxp-table-min);
+  height: clamp(var(--cxp-table-min), 54dvh, 620px);
+  width: 100%;
+  overflow: hidden;
+}
+
+// Solo el área de registros se desplaza; los paginadores quedan fuera.
+:host ::ng-deep .accounts-payable-table-shell > app-data-table .table-container {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  .table-scroll, .overflow-x-auto {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow: auto;
+    overscroll-behavior-y: auto;
+  }
+}
+
+.accounts-payable-inline-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 0.82rem;
+}
+.accounts-payable-inline-status {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+// En escritorio se conserva el alto útil mínimo estándar del sistema.
+// Si aparecen selecciones/avisos adicionales, crece la página, no por registros.
+@container cxp-workspace (min-width: 1150px) {
+  .treasury-accounts-payable {
+    min-height: max(var(--cxp-page-min), calc(100dvh - 81px));
+    grid-template-rows: max-content minmax(min-content, 1fr);
+    align-content: stretch;
+  }
+  .accounts-payable-workspace {
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr);
+  }
+  .accounts-payable-panel {
+    --cxp-table-grow: 1 0 var(--cxp-table-min);
+    --cxp-table-max: max(var(--cxp-table-min), calc(max(1080px, 100dvh) - 300px));
+  }
+  .accounts-payable-table-shell {
+    flex: var(--cxp-table-grow);
+    height: auto;
+    max-height: var(--cxp-table-max);
+  }
+}
+
+// Los históricos de ancho completo siguen el mismo alto de listado aun
+// cuando el espacio disponible no alcanza para dos paneles.
+@container cxp-workspace (min-width: 750px) and (max-width: 1149px) {
+  .treasury-accounts-payable:not(:has(> .accounts-payable-workspace)) {
+    min-height: max(var(--cxp-page-min), calc(100dvh - 81px));
+    grid-template-rows: max-content minmax(min-content, 1fr);
+    align-content: stretch;
+    > .accounts-payable-panel > .accounts-payable-table-shell {
+      flex: 1 0 var(--cxp-table-min);
+      height: auto;
+    }
+  }
+}
+
+@container cxp-panel (max-width: 480px) {
+  .accounts-payable-panel__header { align-items: stretch; flex-direction: column; }
+  .accounts-payable-panel__header > div:first-child { flex-basis: auto; }
+  .accounts-payable-panel__amount { align-self: flex-start; }
+  .accounts-payable-mode-tab { justify-content: flex-start; }
+  .accounts-payable-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+  .classification-bulk-selection, .cash-bulk-selection, .payment-preparation {
+    flex-direction: column;
+    align-items: stretch;
+    &__summary { flex-basis: auto; }
+    &__actions { flex-basis: auto; }
+  }
+}
+
+@media (max-width: 540px) {
+  .accounts-payable-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

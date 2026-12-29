@@ -1,4 +1,4 @@
-<div class="c-modal movement-history-modal">
+<div class="c-modal c-modal--record-action movement-history-modal" [attr.aria-busy]="loading()">
 
   <app-module-header
     title="Historial del movimiento"
@@ -7,7 +7,7 @@
   </app-module-header>
 
 
-  <div class="movement-history-modal__body">
+  <div class="c-modal-record-action__body movement-history-modal__body" [class.history-loading]="loading()">
 
     @if (
       movement;
@@ -18,7 +18,7 @@
            RESUMEN DEL MOVIMIENTO
            ================================================= -->
 
-      <section class="movement-summary">
+      <section class="c-modal-summary c-modal-summary--record movement-summary">
 
         <div class="movement-summary__header">
 
@@ -859,6 +859,8 @@
 
       </section>
 
+    } @else if (!loading()) {
+      <div class="history-unavailable">Historial no disponible.</div>
     }
 
   </div>

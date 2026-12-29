@@ -1,70 +1,86 @@
-<div class="c-table-page c-table-page--min-height">
+<div class="c-table-page c-table-page--min-height c-import-files-page">
   <div class="card-content shadow-md">
     <app-treasury-bank-header
       activeTab="importaciones"
       [config]="headerConfig">
     </app-treasury-bank-header>
 
-    <form [formGroup]="formFilters">
-      <div class="c-filters grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5">
-        <app-input-select
-          formControlName="company_id"
-          label="Empresa"
-          [options]="companyOptions">
-        </app-input-select>
+    <form [formGroup]="formFilters" class="import-files-filter-form">
+      <div class="c-filters import-files-filters">
+        <app-autocomplete-multiple
+          formControlName="companies"
+          label="Empresas"
+          placeholder="Todos"
+          searchPlaceholder="Buscar empresa"
+          [remote]="false"
+          valueMode="objects"
+          [data]="companyOptions">
+        </app-autocomplete-multiple>
 
-        <app-input-select
-          formControlName="bank_id"
-          label="Banco"
-          [options]="bankOptions">
-        </app-input-select>
+        <app-autocomplete-multiple
+          formControlName="banks"
+          label="Bancos"
+          placeholder="Todos"
+          searchPlaceholder="Buscar banco"
+          [remote]="false"
+          valueMode="objects"
+          [data]="bankOptions">
+        </app-autocomplete-multiple>
 
-        <app-input-select
-          formControlName="bank_account_id"
-          label="Cuenta"
-          [options]="bankAccountOptions">
-        </app-input-select>
+        <app-autocomplete-multiple
+          formControlName="bankAccounts"
+          label="Cuentas"
+          placeholder="Todos"
+          searchPlaceholder="Buscar cuenta"
+          [remote]="false"
+          valueMode="objects"
+          [data]="bankAccountOptions">
+        </app-autocomplete-multiple>
 
-        <app-input-select
-          formControlName="status"
+        <app-autocomplete-multiple
+          formControlName="statuses"
           label="Estatus"
-          [options]="importStatusOptions">
-        </app-input-select>
+          placeholder="Todos"
+          searchPlaceholder="Buscar estatus"
+          [remote]="false"
+          valueMode="objects"
+          [data]="importStatusOptions">
+        </app-autocomplete-multiple>
 
         <app-btns-section
           type="search"
-          [hasActiveFilters]="hasActiveFilters"
+          [hasActiveFilters]="hasActiveFilters && !loadingTable() && !loadingCatalogs()"
+          [searchDisabled]="loadingTable() || loadingCatalogs()"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
       </div>
     </form>
   </div>
 
-  @if (importFilesTableData?.data) {
-    <div class="c-module-table">
-  <app-data-table
-  [data]="importFilesTableData.data"
-  [columnsConfig]="columnsConfig"
-  [displayedColumns]="displayedColumns"
-  [sorts]="sorts"
-  (sortChange)="onSortChange($event)"
-  [actionPermissions]="{
-    showEdit: false,
-    showDelete: false
-  }"
->
-</app-data-table>
+  <section class="c-module-table" aria-label="Historial de importaciones"
+    [attr.aria-busy]="loadingTable() || loadingCatalogs()">
+    <app-data-table
+      [data]="importFilesTableData.data"
+      [columnsConfig]="columnsConfig"
+      [displayedColumns]="displayedColumns"
+      [sorts]="sorts"
+      (sortChange)="onSortChange($event)"
+      [actionPermissions]="{
+        showEdit: false,
+        showDelete: false
+      }">
+    </app-data-table>
 
-      <mat-paginator
-        [length]="importFilesTableData.meta.total"
-        [pageSize]="filters.limit"
-        [pageIndex]="filters.page - 1"
-        [pageSizeOptions]="[5, 10, 25, 50]"
-        (page)="onPageChange($event)"
-        showFirstLastButtons>
-      </mat-paginator>
-    </div>
-  }
+    <mat-paginator
+      [length]="importFilesTableData.meta.total"
+      [pageSize]="filters.limit"
+      [pageIndex]="filters.page - 1"
+      [pageSizeOptions]="[5, 10, 25, 50]"
+      [disabled]="loadingTable() || loadingCatalogs()"
+      (page)="onPageChange($event)"
+      showFirstLastButtons>
+    </mat-paginator>
+  </section>
 </div>
 
 <app-loading-overlay

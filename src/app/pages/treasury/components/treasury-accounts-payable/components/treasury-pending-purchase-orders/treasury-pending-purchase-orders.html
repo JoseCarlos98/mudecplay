@@ -38,7 +38,7 @@
       }
       <p>Selecciona una O.C. completa o sus conceptos para conciliarlos con banco o prepararlos para efectivo.</p>
     </div>
-    <div class="treasury-pending-purchase-orders__balance">
+    <div class="treasury-pending-purchase-orders__balance" matTooltip="Suma pendiente de las órdenes de compra encontradas según los filtros." tabindex="0">
       <span>Pendiente</span>
       <strong>{{ tableData().summary.pending_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
     </div>
@@ -59,10 +59,10 @@
     <div class="c-filters treasury-pending-purchase-orders__filters">
       <app-input-date formControlName="dateRange" label="Fecha del gasto" mode="range">
       </app-input-date>
-      <app-input-field formControlName="search" label="Buscar" placeholder="O.C., gasto, concepto, proveedor o proyecto"
+      <app-input-field formControlName="search" label="Buscar" placeholder="O.C., gasto, concepto…" [showInfo]="true" infoTooltip="Busca por O.C., gasto, concepto, proveedor o proyecto."
         type="text" [isFilter]="true">
       </app-input-field>
-      <app-input-field formControlName="amount" label="Importe original" placeholder="Monto del concepto" type="money"
+      <app-input-field formControlName="amount" label="Importe original" placeholder="Monto del concepto" type="money" [showInfo]="true" infoTooltip="Busca el importe original de un concepto de gasto, no el importe total de la O.C."
         [isFilter]="true">
       </app-input-field>
       <app-autocomplete-multiple formControlName="suppliersIds" label="Proveedores" [remote]="true"
@@ -250,7 +250,7 @@
     <button type="button" class="treasury-pending-purchase-orders__apply-button"
       [disabled]="!canPrepareBankPayment()"
       (click)="applyPaymentRequested.emit()"
-      title="Revisar los importes y abrir el modal de aplicación bancaria">
+      matTooltip="Revisa los importes y abre el modal de aplicación bancaria.">
       <mat-icon aria-hidden="true">payments</mat-icon> Aplicar pago
     </button>
   </footer>

@@ -199,7 +199,8 @@
   // ocupa una fila propia y no se desplaza junto con los registros.
   &__table-shell {
     min-width: 0;
-    height: clamp(300px, 38vh, 460px);
+    min-height: var(--cxp-table-min, 390px);
+    height: clamp(var(--cxp-table-min, 390px), 54dvh, 620px);
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     overflow: hidden;
@@ -381,11 +382,78 @@
 
 }
 
-// Homologamos la altura del área tabla+paginador a la vista Por conceptos.
-@media (max-width: 1280px) {
-  .treasury-pending-purchase-orders__table-shell { height: 420px; }
+
+// Las órdenes de compra usan el mismo alto/scroll que las otras vistas CxP.
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  container: cxp-orders / inline-size;
 }
 
-@media (max-width: 768px) {
-  .treasury-pending-purchase-orders__table-shell { height: 380px; }
+.treasury-pending-purchase-orders {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 0;
+
+  > * { min-width: 0; }
+  > form { margin: 0; padding: 0; height: auto; min-height: 0; }
+  &__header {
+    margin: 0;
+    gap: 0.5rem;
+    > div:first-child { flex: 1 1 14rem; min-width: 0; }
+  }
+  &__balance { max-width: 100%; overflow-wrap: anywhere; }
+  &__filters {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr));
+    gap: 0.55rem 0.65rem;
+    padding-top: 0;
+    margin: 0;
+    align-items: end;
+    > * { min-width: 0; max-width: 100%; }
+  }
+  &__table-shell {
+    flex: var(--cxp-table-grow, 0 0 auto);
+    max-height: var(--cxp-table-max, 620px);
+    min-height: var(--cxp-table-min, 390px);
+    height: clamp(var(--cxp-table-min, 390px), 54dvh, 620px);
+    > .treasury-pending-purchase-orders__message {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      margin: 0;
+    }
+  }
+  &__movement-bar, &__cash-bar, &__bottom-summary, &__clear-bank { margin: 0; }
+  &__cash-info { flex: 1 1 10rem; overflow-wrap: anywhere; }
+  &__detail-wrapper { max-width: 100%; min-width: 0; }
+  &__summary-grid { flex: 1 1 20rem; min-width: 0; gap: 0.55rem 0.75rem; }
+  &__summary-grid strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  &__action, &__apply-button { max-width: 100%; white-space: normal; }
+}
+
+:host ::ng-deep .treasury-pending-purchase-orders__filters .btns-action-filters {
+  margin-top: 0;
+}
+
+:host ::ng-deep .treasury-pending-purchase-orders__table-shell > app-data-table .table-container {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  .table-scroll, .overflow-x-auto {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow: auto;
+    overscroll-behavior-y: auto;
+  }
+}
+
+@container cxp-orders (max-width: 480px) {
+  .treasury-pending-purchase-orders__header { align-items: stretch; flex-direction: column; }
+  .treasury-pending-purchase-orders__header > div:first-child { flex-basis: auto; }
+  .treasury-pending-purchase-orders__balance { align-self: flex-start; }
 }

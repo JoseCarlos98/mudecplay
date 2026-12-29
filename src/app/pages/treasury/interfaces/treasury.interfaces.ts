@@ -253,6 +253,12 @@ export interface TreasurySortItem {
 
 
 export interface TreasuryImportFileFilters {
+  company_ids?: number[] | null;
+  bank_ids?: number[] | null;
+  bank_account_ids?: number[] | null;
+  statuses?: TreasuryImportFileStatus[] | null;
+
+  // Compatibilidad con filtros individuales existentes.
   company_id?: number | null;
   bank_account_id?: number | null;
   bank_id?: number | null;
@@ -265,30 +271,11 @@ export interface TreasuryImportFileFilters {
 }
 
 export interface TreasuryImportFileUiFilters {
-  company_id:
-  | Catalog
-  | number
-  | string
-  | null;
-
-  bank_account_id:
-  | Catalog
-  | number
-  | string
-  | null;
-
-  bank_id:
-  | Catalog
-  | number
-  | string
-  | null;
-
-  status:
-  | TreasuryImportFileStatus
-  | '';
-
+  company_ids: number[];
+  bank_ids: number[];
+  bank_account_ids: number[];
+  statuses: TreasuryImportFileStatus[];
   sorts: TreasurySortItem[];
-
   page: number;
   limit: number;
 }

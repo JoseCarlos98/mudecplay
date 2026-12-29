@@ -203,6 +203,11 @@ export class TreasuryService {
         params = params.set('status', String(filters.status));
       }
 
+      params = appendArray(params, 'company_ids', filters.company_ids);
+      params = appendArray(params, 'bank_ids', filters.bank_ids);
+      params = appendArray(params, 'bank_account_ids', filters.bank_account_ids);
+      params = appendArray(params, 'statuses', filters.statuses);
+
       if (filters.sorts?.length) {
 
         const sort =
@@ -458,6 +463,3 @@ getBankMovements(
 
 
 }
-
-
-
