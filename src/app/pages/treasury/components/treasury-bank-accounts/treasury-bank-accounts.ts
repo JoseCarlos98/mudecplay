@@ -25,6 +25,7 @@ import {
 } from '../../../../shared/ui/data-table/interfaces/table-interfaces';
 import { InputField } from '../../../../shared/ui/input-field/input-field';
 import { InputSelect } from '../../../../shared/ui/input-select/input-select';
+import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
 import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
 
@@ -37,6 +38,8 @@ import { Catalog } from '../../../../shared/interfaces/general-interfaces';
 import * as entity from '../../interfaces/treasury.interfaces';
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
 import { DialogService } from '../../../../shared/services/dialog.service';
+import { PermissionsService } from '../../../../auth/services/permissions.service';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ModalBankAccountStatus, ModalBankAccountStatusData } from './components/modal-bank-account-status/modal-bank-account-status';
 import { TreasuryBankAccountForm } from './components/treasury-bank-account-form/treasury-bank-account-form';
 
@@ -139,12 +142,19 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     title: '¿Cómo funciona este módulo?',
     message: 'Configura las cuentas bancarias utilizadas en Tesorería.',
     items: [
-      'Si una cuenta ya tiene movimientos o importaciones, no puede eliminarse.',
-      'Para conservar el historial de esa cuenta, desactívala en lugar de eliminarla.',
+      'Las cuentas activas pueden utilizarse para importar movimientos.',
+      'Si una cuenta tiene movimientos o importaciones, solo puedes editar alias, moneda y estatus; no puedes eliminarla.',
+      'Solo Administración General puede eliminar cuentas sin historial. Desactivar conserva los registros existentes.',
     ],
     kind: 'info',
   },
   showNew: true,
+};
+
+// Compatibilidad con la versión anterior de los filtros persistidos.
+type StoredBankAccountFilters = Partial<entity.TreasuryBankAccountUiFilters> & {
+  company_id?: Catalog | number | string | null;
+  bank_id?: Catalog | number | string | null;
 };
 
 type TreasuryBankAccountTableExtraAction =
@@ -162,6 +172,7 @@ type TreasuryBankAccountTableExtraAction =
     BtnsSection,
     InputField,
     InputSelect,
+    SearchMultiSelect,
     LoadingOverlay,
 
     // Angular Material
@@ -189,6 +200,8 @@ export class TreasuryBankAccounts implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly storage = inject(LocalStorageService);
   private readonly dialogService = inject(DialogService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly snackBar = inject(MatSnackBar);
   // =========================================================
   // CONFIG UI
   // =========================================================
@@ -210,29 +223,20 @@ export class TreasuryBankAccounts implements OnInit {
   // ESTADO / DATA
   // =========================================================
 
-  filters:
-    entity.TreasuryBankAccountFilters = {
-      company_id:
-        null,
-
-      bank_id:
-        null,
-
-      search:
-        '',
-
-      is_active:
-        null,
-
-      sorts: [],
-    };
+  filters: entity.TreasuryBankAccountFilters = {
+    company_ids: [],
+    bank_ids: [],
+    search: '',
+    is_active: null,
+    sorts: [],
+  };
 
   treasuryBankAccountsTableData: entity.TreasuryBankAccountTableRow[] = [];
 
   formFilters = this.fb.group({
     search: this.fb.control<string>(''),
-    company_id: this.fb.control<Catalog | number | string | null>(null),
-    bank_id: this.fb.control<Catalog | number | string | null>(null),
+    companies: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    banks: this.fb.control<Catalog[]>([], { nonNullable: true }),
     is_active: this.fb.control<'true' | 'false' | ''>(''),
   });
 
@@ -262,6 +266,7 @@ export class TreasuryBankAccounts implements OnInit {
     {
       type: 'deleteBankAccount',
       icon: 'delete',
+      visible: () => this.permissions.isAdmin(),
       tooltip: (row) => this.getDeleteTooltip(row),
       popoverContent: (row) => this.getDeletePopover(row),
       disabled: (row) => !this.canDeleteBankAccount(row),
@@ -280,41 +285,21 @@ export class TreasuryBankAccounts implements OnInit {
   // GETTERS UI
   // =========================================================
 
-  get hasActiveFilters():
-    boolean {
+  get hasActiveFilters(): boolean {
+    const form = this.formFilters.getRawValue();
 
-    const form =
-      this.formFilters
-        .getRawValue();
-
-    const hasSearch =
-      !!form.search
-        ?.trim();
-
-    const hasCompany =
-      !!this.getCatalogValue(
-        form.company_id ??
-        null,
-      );
-
-    const hasBank =
-      !!this.getCatalogValue(
-        form.bank_id ??
-        null,
-      );
-
-    const hasStatus =
-      !!form.is_active;
-
-    const hasSorts =
-      this.sorts.length > 0;
-
-    return (
-      hasSearch ||
-      hasCompany ||
-      hasBank ||
-      hasStatus ||
-      hasSorts
+    // Limpiar también debe estar disponible cuando se quitaron valores en el
+    // formulario, pero todavía hay filtros aplicados a la tabla.
+    return !!(
+      form.search?.trim() ||
+      form.companies.length ||
+      form.banks.length ||
+      form.is_active ||
+      this.filters.search?.trim() ||
+      this.filters.company_ids?.length ||
+      this.filters.bank_ids?.length ||
+      this.filters.is_active != null ||
+      this.sorts.length
     );
   }
 
@@ -377,95 +362,39 @@ export class TreasuryBankAccounts implements OnInit {
   // FILTROS + BÚSQUEDA
   // =========================================================
 
-  searchWithFilters():
-    void {
-
-    const value =
-      this.formFilters
-        .getRawValue();
-
-    const uiState:
-      entity.TreasuryBankAccountUiFilters = {
-
-      search:
-        value.search
-          ?.trim() ||
-        '',
-
-      company_id:
-        value.company_id ??
-        null,
-
-      bank_id:
-        value.bank_id ??
-        null,
-
-      is_active:
-        value.is_active ||
-        '',
-
-      sorts: [
-        ...this.sorts,
-      ],
+  searchWithFilters(): void {
+    const value = this.formFilters.getRawValue();
+    const uiState: entity.TreasuryBankAccountUiFilters = {
+      search: value.search?.trim() || '',
+      company_ids: this.normalizeFilterIds(value.companies),
+      bank_ids: this.normalizeFilterIds(value.banks),
+      is_active: value.is_active || '',
+      sorts: [...this.sorts],
     };
 
-    this.filters =
-      this.buildBackendFiltersFromUi(
-        uiState,
-      );
-
-    this.saveFiltersToStorage(
-      uiState,
-    );
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage(uiState);
     this.loadBankAccounts();
   }
 
-  clearAllAndSearch():
-    void {
-
-    this.formFilters.reset(
-      {
-        search:
-          '',
-
-        company_id:
-          null,
-
-        bank_id:
-          null,
-
-        is_active:
-          '',
-      },
-      {
-        emitEvent:
-          false,
-      },
-    );
+  clearAllAndSearch(): void {
+    this.formFilters.reset({
+      search: '',
+      companies: [],
+      banks: [],
+      is_active: '',
+    }, { emitEvent: false });
 
     this.sorts = [];
-
     this.filters = {
-      company_id:
-        null,
-
-      bank_id:
-        null,
-
-      search:
-        '',
-
-      is_active:
-        null,
-
+      company_ids: [],
+      bank_ids: [],
+      search: '',
+      is_active: null,
       sorts: [],
     };
 
-    this.storage.removeItem(
-      TREASURY_BANK_ACCOUNTS_FILTERS_KEY,
-    );
-
+    this.storage.removeItem(TREASURY_BANK_ACCOUNTS_FILTERS_KEY);
     this.loadBankAccounts();
   }
 
@@ -490,44 +419,15 @@ export class TreasuryBankAccounts implements OnInit {
   }
 
   private buildBackendFiltersFromUi(
-    ui:
-      entity.TreasuryBankAccountUiFilters,
+    ui: entity.TreasuryBankAccountUiFilters,
   ): entity.TreasuryBankAccountFilters {
-
-    const companyId =
-      this.getNumberId(
-        ui.company_id,
-      );
-
-    const bankId =
-      this.getNumberId(
-        ui.bank_id,
-      );
-
     return {
-      search:
-        ui.search
-          ?.trim() ||
-        '',
-
-      company_id:
-        companyId,
-
-      bank_id:
-        bankId,
-
-      is_active:
-        ui.is_active ===
-          'true'
-          ? true
-          : ui.is_active ===
-            'false'
-            ? false
-            : null,
-
-      sorts: [
-        ...(ui.sorts ?? []),
-      ],
+      search: ui.search?.trim() || '',
+      company_ids: this.normalizeFilterIds(ui.company_ids),
+      bank_ids: this.normalizeFilterIds(ui.bank_ids),
+      is_active: ui.is_active === 'true' ? true :
+        ui.is_active === 'false' ? false : null,
+      sorts: [...(ui.sorts ?? [])],
     };
   }
 
@@ -669,18 +569,12 @@ export class TreasuryBankAccounts implements OnInit {
   private onDeleteBankAccount(
     row: entity.TreasuryBankAccountTableRow,
   ): void {
-    if (!row?.id) return;
+    if (!row?.id || !this.permissions.isAdmin()) return;
 
     if (!this.canDeleteBankAccount(row)) {
-      this.dialogService
-        .confirm({
-          title: 'Acción no disponible',
-          message:
-            'Esta cuenta bancaria ya tiene importaciones o movimientos relacionados. Para conservar el historial, puedes desactivarla en lugar de eliminarla.',
-          confirmText: 'OK',
-          cancelText: '',
-        })
-        .subscribe();
+      this.showLocalError(
+        'Esta cuenta ya tiene importaciones o movimientos. Puedes desactivarla para conservar el historial.',
+      );
 
       return;
     }
@@ -688,12 +582,14 @@ export class TreasuryBankAccounts implements OnInit {
     this.dialogService
       .confirm({
         size: 'mini',
-        message: `¿Quieres eliminar la cuenta bancaria:\n"${row.alias_display}"?`,
+        title: 'Eliminar cuenta bancaria',
+        variant: 'danger',
+        message: `¿Quieres eliminar la cuenta bancaria "${row.alias_display}" (${row.account_identifier})? Esta acción no se puede deshacer.`,
         confirmText: 'Eliminar',
         cancelText: 'Cancelar',
       })
       .subscribe((confirmed) => {
-        if (!confirmed) return;
+        if (!confirmed || !this.canDeleteBankAccount(row) || this.loadingTable()) return;
 
         this.loadingTable.set(true);
 
@@ -711,22 +607,14 @@ export class TreasuryBankAccounts implements OnInit {
               }
 
               this.loadingTable.set(false);
+              this.showLocalError(response.message || 'No se pudo eliminar la cuenta bancaria.');
             },
             error: (err) => {
               this.loadingTable.set(false);
 
               console.error('Error eliminando cuenta bancaria:', err);
 
-              this.dialogService
-                .confirm({
-                  title: 'Error',
-                  message:
-                    err?.error?.message ??
-                    'No se pudo eliminar la cuenta bancaria.',
-                  confirmText: 'OK',
-                  cancelText: '',
-                })
-                .subscribe();
+              // El interceptor ya muestra el mensaje del backend en el toast.
             },
           });
       });
@@ -735,7 +623,7 @@ export class TreasuryBankAccounts implements OnInit {
   private canDeleteBankAccount(
     row: entity.TreasuryBankAccountTableRow,
   ): boolean {
-    if (!row?.id) return false;
+    if (!row?.id || !this.permissions.isAdmin()) return false;
 
     return !Boolean(row.has_movements_or_files || row.identity_locked);
   }
@@ -790,123 +678,60 @@ export class TreasuryBankAccounts implements OnInit {
   // LOCAL STORAGE
   // =========================================================
 
-  private restoreFiltersFromStorage():
-    void {
-
-    const saved =
-      this.storage.getItem<
-        entity.TreasuryBankAccountUiFilters
-      >(
-        TREASURY_BANK_ACCOUNTS_FILTERS_KEY,
-      );
+  private restoreFiltersFromStorage(): void {
+    const saved = this.storage.getItem<StoredBankAccountFilters>(
+      TREASURY_BANK_ACCOUNTS_FILTERS_KEY,
+    );
 
     if (!saved) {
-
       this.sorts = [];
-
       this.loadBankAccounts();
-
       return;
     }
 
+    this.sorts = Array.isArray(saved.sorts) ? [...saved.sorts] : [];
 
-    this.sorts = [
-      ...(saved.sorts ?? []),
-    ];
+    // Si existe el nuevo arreglo (incluso vacío), prevalece sobre el legado.
+    const uiState: entity.TreasuryBankAccountUiFilters = {
+      search: typeof saved.search === 'string' ? saved.search : '',
+      company_ids: this.normalizeFilterIds(saved.company_ids ?? saved.company_id),
+      bank_ids: this.normalizeFilterIds(saved.bank_ids ?? saved.bank_id),
+      is_active: saved.is_active === 'true' || saved.is_active === 'false'
+        ? saved.is_active : '',
+      sorts: [...this.sorts],
+    };
 
+    this.formFilters.patchValue({
+      search: uiState.search,
+      companies: this.restoreCatalogSelections(
+        uiState.company_ids, this.companyOptions, 'Empresa',
+      ),
+      banks: this.restoreCatalogSelections(
+        uiState.bank_ids, this.bankOptions, 'Banco',
+      ),
+      is_active: uiState.is_active,
+    }, { emitEvent: false });
 
-    this.formFilters.patchValue(
-      {
-        search:
-          saved.search ??
-          '',
-
-        company_id:
-          saved.company_id ??
-          null,
-
-        bank_id:
-          saved.bank_id ??
-          null,
-
-        is_active:
-          saved.is_active ??
-          '',
-      },
-      {
-        emitEvent:
-          false,
-      },
-    );
-
-
-    this.filters =
-      this.buildBackendFiltersFromUi({
-        search:
-          saved.search ??
-          '',
-
-        company_id:
-          saved.company_id ??
-          null,
-
-        bank_id:
-          saved.bank_id ??
-          null,
-
-        is_active:
-          saved.is_active ??
-          '',
-
-        sorts: [
-          ...(saved.sorts ?? []),
-        ],
-      });
-
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage(uiState);
     this.loadBankAccounts();
   }
 
   private saveFiltersToStorage(
-    state?:
-      entity.TreasuryBankAccountUiFilters,
+    state?: entity.TreasuryBankAccountUiFilters,
   ): void {
+    // Al ordenar se persisten los filtros aplicados, no los cambios
+    // pendientes del formulario que todavía no se han buscado.
+    const applied = state ?? {
+      search: this.filters.search ?? '',
+      company_ids: this.filters.company_ids ?? [],
+      bank_ids: this.filters.bank_ids ?? [],
+      is_active: this.filters.is_active === true ? 'true' :
+        this.filters.is_active === false ? 'false' : '',
+      sorts: [...this.sorts],
+    };
 
-    if (!state) {
-
-      const value =
-        this.formFilters
-          .getRawValue();
-
-      state = {
-        search:
-          value.search
-            ?.trim() ||
-          '',
-
-        company_id:
-          value.company_id ??
-          null,
-
-        bank_id:
-          value.bank_id ??
-          null,
-
-        is_active:
-          value.is_active ||
-          '',
-
-        sorts: [
-          ...this.sorts,
-        ],
-      };
-    }
-
-
-    this.storage.setItem(
-      TREASURY_BANK_ACCOUNTS_FILTERS_KEY,
-      state,
-    );
+    this.storage.setItem(TREASURY_BANK_ACCOUNTS_FILTERS_KEY, applied);
   }
 
   private deactivateBankAccount(
@@ -935,7 +760,7 @@ export class TreasuryBankAccounts implements OnInit {
     };
 
     this.dialogService
-      .open(ModalBankAccountStatus, data, 'mini')
+      .open(ModalBankAccountStatus, data, 'mini', { width: '430px' })
       .afterClosed()
       .subscribe((result) => {
         if (result) {
@@ -949,26 +774,40 @@ export class TreasuryBankAccounts implements OnInit {
   // =========================================================
   // HELPERS
   // =========================================================
-  private getCatalogValue(
-    value: Catalog | number | string | null,
-  ): string | number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
-    if (typeof value === 'number' || typeof value === 'string') {
-      return value;
-    }
-
-    return value.id;
+  private showLocalError(message: string): void {
+    // Solo para validaciones locales o respuestas success:false sin error HTTP.
+    this.snackBar.open(message, '', {
+      horizontalPosition: 'end', verticalPosition: 'top', duration: 6000,
+      panelClass: ['snackbar-error'],
+    });
   }
 
-  private getNumberId(value: unknown): number | null {
-    const rawId = this.getCatalogValue(value as Catalog | number | string | null);
-    const id = Number(rawId);
+  private normalizeFilterIds(value: unknown): number[] {
+    const values = Array.isArray(value) ? value : [value];
 
-    if (!id || Number.isNaN(id)) return null;
+    return [...new Set(values.flatMap((item) => {
+      const raw = item && typeof item === 'object' && 'id' in item
+        ? item.id : item;
+      if (typeof raw !== 'number' &&
+          (typeof raw !== 'string' || !/^\s*\d+\s*$/.test(raw))) {
+        return [];
+      }
 
-    return id;
+      const id = Number(raw);
+      return Number.isSafeInteger(id) && id > 0 && id <= 4294967295
+        ? [id] : [];
+    }))];
+  }
+
+  private restoreCatalogSelections(
+    ids: number[], options: Catalog[], label: string,
+  ): Catalog[] {
+    // Conservar el filtro si una opción ya no está disponible en el catálogo.
+    // Evita ampliar silenciosamente los resultados al regresar al módulo.
+    const byId = new Map(options.map((option) => [Number(option.id), option]));
+    return ids.map((id) => byId.get(id) ?? {
+      id,
+      name: `${label} #${id} (no disponible)`,
+    });
   }
 }

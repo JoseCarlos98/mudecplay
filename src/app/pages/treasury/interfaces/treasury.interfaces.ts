@@ -76,6 +76,10 @@ export interface TreasuryBankAccountTableRow extends TreasuryBankAccount {
 }
 
 export interface TreasuryBankAccountFilters {
+  // Listas de IDs; se mantienen los campos singulares por compatibilidad.
+  company_ids?: number[];
+  bank_ids?: number[];
+
   company_id?:
   number | null;
 
@@ -93,17 +97,8 @@ export interface TreasuryBankAccountFilters {
 }
 
 export interface TreasuryBankAccountUiFilters {
-  company_id:
-  Catalog |
-  number |
-  string |
-  null;
-
-  bank_id:
-  Catalog |
-  number |
-  string |
-  null;
+  company_ids: number[];
+  bank_ids: number[];
 
   search:
   string;
@@ -381,6 +376,12 @@ export interface TreasuryBankMovementTableRow extends TreasuryBankMovement {
 }
 
 export interface TreasuryBankMovementFilters {
+  // Formato plural para el listado; se mantienen los campos singulares.
+  company_ids?: number[];
+  bank_account_ids?: number[];
+  bank_ids?: number[];
+  statuses?: string[];
+
 
   company_id?:
   number | null;
@@ -436,57 +437,17 @@ export interface TreasuryBankMovementDateRange {
 }
 
 export interface TreasuryBankMovementUiFilters {
-
-  dateRange:
-  TreasuryBankMovementDateRange |
-  null;
-
-
-  company_id:
-  Catalog |
-  number |
-  string |
-  null;
-
-  bank_account_id:
-  Catalog |
-  number |
-  string |
-  null;
-
-  bank_id:
-  Catalog |
-  number |
-  string |
-  null;
-
-
-  movement_type:
-  TreasuryBankMovementType |
-  '';
-
-  status:
-  TreasuryBankMovementStatus |
-  '';
-
-
-  classifications:
-  string[];
-
-
-  search:
-  string;
-
-
-  sorts:
-  TreasurySortItem[];
-
-
-  page:
-  number;
-
-  limit:
-  number;
+  dateRange: TreasuryBankMovementDateRange | null;
+  company_ids: number[];
+  bank_account_ids: number[];
+  bank_ids: number[];
+  movement_type: TreasuryBankMovementType | '';
+  statuses: string[];
+  classifications: string[];
+  search: string;
+  sorts: TreasurySortItem[];
+  page: number;
+  limit: number;
 }
 
 export type TreasuryBankMovementsPaginatedResponse =

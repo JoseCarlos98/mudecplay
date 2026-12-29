@@ -1,54 +1,67 @@
-<div class="c-modal">
-  <app-module-header
-    [title]="title"
-    [config]="headerConfig"
-    (action)="closeModal()">
+<div class="c-modal c-modal--record-action bank-account-status-modal" [attr.aria-busy]="saving">
+  <app-module-header [title]="title" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-  <div class="bank-account-status-body">
-    <div class="bank-account-status-summary">
-      <div>
-        <strong>Empresa:</strong> {{ companyName }}
+  <div class="c-modal-record-action__body">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__identity">
+        <div class="c-modal-record-action__icon">
+          <mat-icon aria-hidden="true">account_balance</mat-icon>
+        </div>
+        <div class="c-modal-record-action__folio">
+          <span class="c-modal-record-action__label">Cuenta bancaria</span>
+          <div class="c-modal-record-action__tags">
+            <strong>{{ alias }}</strong>
+            <span [class.c-form-status--success]="bankAccount.is_active"
+                  [class.c-form-status--danger]="!bankAccount.is_active">
+              <span class="c-form-status__tag">{{ statusText }}</span>
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div>
-        <strong>Banco:</strong> {{ bankName }}
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Empresa</span>
+          <strong>{{ companyName }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Banco</span>
+          <strong>{{ bankName }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Cuenta / Identificador</span>
+          <strong>{{ accountIdentifier }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Moneda</span>
+          <strong>{{ currency }}</strong>
+        </div>
       </div>
+    </section>
 
-      <div>
-        <strong>Cuenta / Identificador:</strong> {{ accountIdentifier }}
-      </div>
-
-      <div>
-        <strong>Alias:</strong> {{ alias }}
-      </div>
-
-      <div>
-        <strong>Moneda:</strong> {{ currency }}
-      </div>
-
-      <div>
-        <strong>Estatus actual:</strong> {{ statusText }}
-      </div>
-    </div>
-
-    <div class="bank-account-status-message">
-      ¿Seguro que deseas
-      <strong>{{ actionText }}</strong>
-      esta cuenta bancaria?
-    </div>
-
+    <!-- El título y el botón indican la acción; aquí solo se explica su consecuencia. -->
     @if (isDeactivateMode) {
-      <div class="bank-account-status-warning">
-        La cuenta no se eliminará. Solo quedará inactiva para operaciones nuevas.
+      <div class="c-modal-help c-modal-help--warning">
+        <mat-icon aria-hidden="true">warning_amber</mat-icon>
+        <div class="c-modal-help__content">
+          La cuenta quedará inactiva para operaciones nuevas. No se eliminará su historial.
+        </div>
+      </div>
+    } @else {
+      <div class="c-modal-help c-modal-help--info">
+        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <div class="c-modal-help__content">
+          La cuenta volverá a estar disponible para operaciones nuevas. Se conserva su historial.
+        </div>
       </div>
     }
   </div>
 
-  <app-btns-section
-    class="modal-actions-spacer"
-    type="save"
-    [saveDisabled]="saving"
+  <app-btns-section type="save" saveMode="action"
+    [saveLabel]="saving ? 'Guardando…' : (isDeactivateMode ? 'Desactivar' : 'Reactivar')"
+    [saveVariant]="isDeactivateMode ? 'warning' : 'primary'"
+    [saveDisabled]="saving" [cancelDisabled]="saving"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 </div>

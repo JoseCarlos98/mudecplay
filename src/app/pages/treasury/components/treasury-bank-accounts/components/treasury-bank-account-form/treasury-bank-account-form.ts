@@ -20,7 +20,7 @@ import { InputField } from '../../../../../../shared/ui/input-field/input-field'
 import { InputSelect } from '../../../../../../shared/ui/input-select/input-select';
 import { TreasuryService } from '../../../../services/treasury.service';
 import { CatalogsService } from '../../../../../../shared/services/catalogs.service';
-import { DialogService } from '../../../../../../shared/services/dialog.service';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 // =========================================================
 // TESORERÍA: FORMULARIO DE CUENTA BANCARIA
@@ -70,7 +70,7 @@ export class TreasuryBankAccountForm implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<TreasuryBankAccountForm>);
   private readonly treasuryService = inject(TreasuryService);
   private readonly catalogsService = inject(CatalogsService);
-  private readonly dialogService = inject(DialogService);
+  private readonly snackBar = inject(MatSnackBar);
 
   // =========================================================
   // CONFIG UI
@@ -85,6 +85,7 @@ export class TreasuryBankAccountForm implements OnInit {
 
   isSaving = false;
   isLoading = false;
+  private catalogsLoaded = false;
 
   // =========================================================
   // FORM
@@ -99,7 +100,7 @@ export class TreasuryBankAccountForm implements OnInit {
     }),
     account_identifier: this.fb.control<string>('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(50)],
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
     }),
     alias: this.fb.control<string | null>(null, {
       validators: [Validators.maxLength(120)],
@@ -140,14 +141,9 @@ export class TreasuryBankAccountForm implements OnInit {
       : 'Nueva cuenta bancaria';
   }
 
-  get introText(): string {
-    return this.isEditMode
-      ? 'Actualiza los datos de la cuenta bancaria usada para importar movimientos.'
-      : 'Registra una cuenta bancaria para importar movimientos y conciliarlos en Tesorería.';
-  }
-
   get saveDisabled(): boolean {
-    return this.form.invalid || this.isSaving || this.isLoading;
+    return this.form.invalid || this.isSaving || this.isLoading ||
+      !this.catalogsLoaded || (this.isEditMode && !this.bankAccountId);
   }
 
   // =========================================================
@@ -156,6 +152,7 @@ export class TreasuryBankAccountForm implements OnInit {
 
   private loadInitialData(): void {
     this.isLoading = true;
+    this.catalogsLoaded = false;
 
     forkJoin({
       companies: this.catalogsService.treasuryCompaniesCatalog(),
@@ -170,7 +167,6 @@ export class TreasuryBankAccountForm implements OnInit {
         next: ({ companies, banks }) => {
           this.companyOptions = companies ?? [];
           this.bankOptions = banks ?? [];
-          console.log(this.bankOptions);
           this.bankOptions = this.bankOptions.filter(
             (bank) => bank.name !== 'ALBO'
           );
@@ -179,18 +175,12 @@ export class TreasuryBankAccountForm implements OnInit {
           if (this.isEditMode && this.data?.bankAccount) {
             this.patchBankAccount(this.data.bankAccount);
           }
+          this.catalogsLoaded = true;
         },
         error: (err) => {
           console.error('Error cargando catálogos de cuenta bancaria:', err);
 
-          this.dialogService
-            .confirm({
-              title: 'Error',
-              message: 'No se pudieron cargar los catálogos de Tesorería.',
-              confirmText: 'OK',
-              cancelText: '',
-            })
-            .subscribe();
+          // El interceptor informa del error; cerrar y reabrir vuelve a cargar los catálogos.
         },
       });
   }
@@ -229,7 +219,8 @@ private lockIdentityControls(): void {
   // =========================================================
 
   saveData(): void {
-    if (this.isSaving || this.isLoading) return;
+    if (this.isSaving || this.isLoading || !this.catalogsLoaded ||
+        (this.isEditMode && !this.bankAccountId)) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -261,19 +252,14 @@ private lockIdentityControls(): void {
         next: (response) => {
           if (response?.success !== false) {
             this.closeModal(true);
+          } else {
+            this.showLocalError(response.message || 'No se pudo guardar la cuenta bancaria.');
           }
         },
         error: (err) => {
           console.error('Error guardando cuenta bancaria:', err);
 
-          this.dialogService
-            .confirm({
-              title: 'Error',
-              message: 'No se pudo guardar la cuenta bancaria.',
-              confirmText: 'OK',
-              cancelText: '',
-            })
-            .subscribe();
+          // El interceptor presenta el error del backend, sin duplicar el toast.
         },
       });
   }
@@ -439,7 +425,15 @@ private buildPayload():
   // CIERRE
   // =========================================================
 
+  private showLocalError(message: string): void {
+    this.snackBar.open(message, '', {
+      horizontalPosition: 'end', verticalPosition: 'top', duration: 6000,
+      panelClass: ['snackbar-error'],
+    });
+  }
+
   closeModal(saved?: boolean): void {
+    if (this.isSaving && !saved) return;
     this.dialogRef.close(!!saved);
   }
 }

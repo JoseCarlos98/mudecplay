@@ -25,6 +25,7 @@ import {
 } from '../../../../shared/ui/data-table/interfaces/table-interfaces';
 import { InputField } from '../../../../shared/ui/input-field/input-field';
 import { InputSelect } from '../../../../shared/ui/input-select/input-select';
+import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import {
   DateRangeValue,
   InputDate,
@@ -65,6 +66,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     items: [
       'El importe original corresponde al movimiento; el disponible es el saldo que aún puede aplicarse.',
       'Las aplicaciones de pagos y cobros se gestionan en las pantallas correspondientes de Tesorería.',
+      'Busca por descripción, referencia, recibo, rastreo o contraparte. Los filtros seleccionados se combinan al buscar.',
     ],
     kind: 'info',
   },
@@ -238,6 +240,14 @@ function resolveMovementStatusVariant(
   }
 }
 
+// Compatibilidad con los filtros singulares guardados antes de TES 03.
+type StoredBankMovementFilters = Partial<entity.TreasuryBankMovementUiFilters> & {
+  company_id?: Catalog | number | string | null;
+  bank_id?: Catalog | number | string | null;
+  bank_account_id?: Catalog | number | string | null;
+  status?: entity.TreasuryBankMovementStatus | '';
+};
+
 @Component({
   selector: 'app-treasury-bank-movements',
   standalone: true,
@@ -251,6 +261,7 @@ function resolveMovementStatusVariant(
     InputDate,
     InputField,
     InputSelect,
+    SearchMultiSelect,
     LoadingOverlay,
 
     // Angular Material
@@ -308,57 +319,35 @@ export class TreasuryBankMovements implements OnInit {
   // ESTADO / DATA
   // =========================================================
 
-  filters:
-    entity.TreasuryBankMovementFilters = {
+  filters: entity.TreasuryBankMovementFilters = {
+    page: 1,
+    limit: 10,
+    search: '',
+    company_ids: [],
+    bank_ids: [],
+    bank_account_ids: [],
+    date_from: null,
+    date_to: null,
+    classifications: [],
+    movement_type: null,
+    statuses: [],
+    sorts: [],
+  };
 
-      page:
-        1,
-
-      limit:
-        10,
-
-      search:
-        '',
-
-      company_id:
-        null,
-
-      bank_id:
-        null,
-
-      bank_account_id:
-        null,
-
-      date_from:
-        null,
-
-      date_to:
-        null,
-
-      classifications:
-        null,
-
-      movement_type:
-        null,
-
-      status:
-        null,
-
-      sorts: [],
-    };
-
-  bankMovementsTableData!: entity.TreasuryBankMovementsTablePaginatedResponse;
+  bankMovementsTableData: entity.TreasuryBankMovementsTablePaginatedResponse = {
+    data: [],
+    meta: { page: 1, limit: 10, total: 0, total_pages: 0 },
+  };
 
   formFilters = this.fb.group({
     dateRange: this.fb.control<DateRangeValue | null>(null),
     search: this.fb.control<string>(''),
-    company_id: this.fb.control<Catalog | number | string | null>(null),
-    bank_id: this.fb.control<Catalog | number | string | null>(null),
-    bank_account_id: this.fb.control<Catalog | number | string | null>(null),
+    companies: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    banks: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    bankAccounts: this.fb.control<Catalog[]>([], { nonNullable: true }),
     movement_type: this.fb.control<entity.TreasuryBankMovementType | ''>(''),
-    status: this.fb.control<entity.TreasuryBankMovementStatus | ''>(''),
-    classifications: this.fb.control<string[]>([]),
-
+    statuses: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    classifications: this.fb.control<Catalog[]>([], { nonNullable: true }),
   });
 
   // =========================================================
@@ -366,7 +355,6 @@ export class TreasuryBankMovements implements OnInit {
   // =========================================================
 
   ngOnInit(): void {
-    this.restoreFiltersFromStorage();
     this.loadCatalogs();
   }
 
@@ -374,74 +362,20 @@ export class TreasuryBankMovements implements OnInit {
   // GETTERS UI
   // =========================================================
 
-  get hasActiveFilters():
-    boolean {
+  get hasActiveFilters(): boolean {
+    const form = this.formFilters.getRawValue();
+    const applied = this.filters;
 
-    const form =
-      this.formFilters
-        .getRawValue();
-
-
-    const hasDates =
-      !!(
-        form.dateRange?.startDate ||
-        form.dateRange?.endDate
-      );
-
-
-    const hasSearch =
-      !!form.search
-        ?.trim();
-
-
-    const hasCompany =
-      !!this.getCatalogValue(
-        form.company_id ??
-        null,
-      );
-
-
-    const hasBank =
-      !!this.getCatalogValue(
-        form.bank_id ??
-        null,
-      );
-
-
-    const hasBankAccount =
-      !!this.getCatalogValue(
-        form.bank_account_id ??
-        null,
-      );
-
-
-    const hasMovementType =
-      !!form.movement_type;
-
-
-    const hasStatus =
-      !!form.status;
-
-
-    const hasClassifications =
-      !!form.classifications
-        ?.length;
-
-
-    const hasSorts =
-      this.sorts.length > 0;
-
-
-    return (
-      hasDates ||
-      hasSearch ||
-      hasCompany ||
-      hasBank ||
-      hasBankAccount ||
-      hasMovementType ||
-      hasStatus ||
-      hasClassifications ||
-      hasSorts
+    return !!(
+      form.dateRange?.startDate || form.dateRange?.endDate ||
+      form.search?.trim() || form.companies.length || form.banks.length ||
+      form.bankAccounts.length || form.movement_type || form.statuses.length ||
+      form.classifications.length ||
+      applied.date_from || applied.date_to || applied.search?.trim() ||
+      applied.company_ids?.length || applied.bank_ids?.length ||
+      applied.bank_account_ids?.length || applied.movement_type ||
+      applied.statuses?.length || applied.classifications?.length ||
+      this.sorts.length
     );
   }
 
@@ -466,9 +400,12 @@ export class TreasuryBankMovements implements OnInit {
           this.bankOptions = banks ?? [];
           this.bankAccountOptions = bankAccounts ?? [];
           this.classificationOptions = classifications ?? [];
+          this.restoreFiltersFromStorage();
         },
         error: (err) => {
           console.error('Error cargando catálogos de movimientos:', err);
+          // La consulta del listado sigue disponible si falla un catálogo.
+          this.restoreFiltersFromStorage();
         },
       });
   }
@@ -477,73 +414,26 @@ export class TreasuryBankMovements implements OnInit {
   // FILTROS + BÚSQUEDA
   // =========================================================
 
-  searchWithFilters():
-    void {
+  searchWithFilters(): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
 
-    const value =
-      this.formFilters
-        .getRawValue();
-
-
-    const uiState:
-      entity.TreasuryBankMovementUiFilters = {
-
-      dateRange:
-        value.dateRange ??
-        null,
-
-      search:
-        value.search
-          ?.trim() ||
-        '',
-
-      company_id:
-        value.company_id ??
-        null,
-
-      bank_id:
-        value.bank_id ??
-        null,
-
-      bank_account_id:
-        value.bank_account_id ??
-        null,
-
-      movement_type:
-        value.movement_type ||
-        '',
-
-      status:
-        value.status ||
-        '',
-
-      classifications:
-        value.classifications ??
-        [],
-
-      sorts: [
-        ...this.sorts,
-      ],
-
-      page:
-        1,
-
-      limit:
-        this.filters.limit,
+    const value = this.formFilters.getRawValue();
+    const uiState: entity.TreasuryBankMovementUiFilters = {
+      dateRange: value.dateRange ?? null,
+      search: value.search?.trim() || '',
+      company_ids: this.normalizeFilterIds(value.companies),
+      bank_ids: this.normalizeFilterIds(value.banks),
+      bank_account_ids: this.normalizeFilterIds(value.bankAccounts),
+      movement_type: value.movement_type || '',
+      statuses: this.normalizeStringValues(value.statuses),
+      classifications: this.normalizeStringValues(value.classifications),
+      sorts: [...this.sorts],
+      page: 1,
+      limit: this.filters.limit,
     };
 
-
-    this.filters =
-      this.buildBackendFiltersFromUi(
-        uiState,
-      );
-
-
-    this.saveFiltersToStorage(
-      uiState,
-    );
-
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage(uiState);
     this.loadBankMovements();
   }
 
@@ -551,119 +441,53 @@ export class TreasuryBankMovements implements OnInit {
   // ORDENAMIENTO
   // =========================================================
 
-  onSortChange(
-    event:
-      DataTableSortEvent,
-  ): void {
-
-    this.sorts = [
-      ...event.sorts,
-    ];
-
-
+  onSortChange(event: DataTableSortEvent): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
+    this.sorts = [...event.sorts];
     this.filters = {
       ...this.filters,
-
-      page:
-        1,
-
-      sorts: [
-        ...this.sorts,
-      ],
+      page: 1,
+      sorts: [...this.sorts],
     };
 
-
     this.saveFiltersToStorage();
-
-
     this.loadBankMovements();
   }
 
-  clearAllAndSearch():
-    void {
+  clearAllAndSearch(): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
 
-    this.formFilters.reset(
-      {
-        dateRange:
-          null,
-
-        search:
-          '',
-
-        company_id:
-          null,
-
-        bank_id:
-          null,
-
-        bank_account_id:
-          null,
-
-        movement_type:
-          '',
-
-        classifications:
-          [],
-
-        status:
-          '',
-      },
-      {
-        emitEvent:
-          false,
-      },
-    );
-
+    this.formFilters.reset({
+      dateRange: null,
+      search: '',
+      companies: [],
+      banks: [],
+      bankAccounts: [],
+      movement_type: '',
+      statuses: [],
+      classifications: [],
+    }, { emitEvent: false });
 
     this.sorts = [];
-
-
     this.filters = {
-
-      page:
-        1,
-
-      limit:
-        this.filters.limit,
-
-      search:
-        '',
-
-      company_id:
-        null,
-
-      bank_id:
-        null,
-
-      classifications:
-        null,
-
-      bank_account_id:
-        null,
-
-      date_from:
-        null,
-
-      date_to:
-        null,
-
-      movement_type:
-        null,
-
-      status:
-        null,
-
+      page: 1,
+      limit: this.filters.limit,
+      search: '',
+      company_ids: [],
+      bank_ids: [],
+      bank_account_ids: [],
+      date_from: null,
+      date_to: null,
+      movement_type: null,
+      statuses: [],
+      classifications: [],
       sorts: [],
     };
 
-
-    this.storage.removeItem(
-      TREASURY_BANK_MOVEMENTS_FILTERS_KEY,
-    );
-
-
+    this.storage.removeItem(TREASURY_BANK_MOVEMENTS_FILTERS_KEY);
     this.loadBankMovements();
   }
+
   loadBankMovements(): void {
     if (this.loadingTable()) return;
 
@@ -690,70 +514,21 @@ export class TreasuryBankMovements implements OnInit {
   }
 
   private buildBackendFiltersFromUi(
-    ui:
-      entity.TreasuryBankMovementUiFilters,
+    ui: entity.TreasuryBankMovementUiFilters,
   ): entity.TreasuryBankMovementFilters {
-
     return {
-
-      page:
-        ui.page,
-
-      limit:
-        ui.limit,
-
-      search:
-        ui.search
-          ?.trim() ||
-        '',
-
-
-      company_id:
-        this.getNumberId(
-          ui.company_id,
-        ),
-
-      bank_id:
-        this.getNumberId(
-          ui.bank_id,
-        ),
-
-      bank_account_id:
-        this.getNumberId(
-          ui.bank_account_id,
-        ),
-
-
-      classifications:
-        ui.classifications
-          ?.length
-          ? ui.classifications
-          : null,
-
-
-      date_from:
-        ui.dateRange
-          ?.startDate ??
-        null,
-
-      date_to:
-        ui.dateRange
-          ?.endDate ??
-        null,
-
-
-      movement_type:
-        ui.movement_type ||
-        null,
-
-      status:
-        ui.status ||
-        null,
-
-
-      sorts: [
-        ...(ui.sorts ?? []),
-      ],
+      page: ui.page,
+      limit: ui.limit,
+      search: ui.search?.trim() || '',
+      company_ids: this.normalizeFilterIds(ui.company_ids),
+      bank_ids: this.normalizeFilterIds(ui.bank_ids),
+      bank_account_ids: this.normalizeFilterIds(ui.bank_account_ids),
+      classifications: this.normalizeStringValues(ui.classifications),
+      date_from: ui.dateRange?.startDate ?? null,
+      date_to: ui.dateRange?.endDate ?? null,
+      movement_type: ui.movement_type || null,
+      statuses: this.normalizeStringValues(ui.statuses),
+      sorts: [...(ui.sorts ?? [])],
     };
   }
 
@@ -793,6 +568,7 @@ export class TreasuryBankMovements implements OnInit {
   // =========================================================
 
   onPageChange(event: PageEvent): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
     this.filters.page = event.pageIndex + 1;
     this.filters.limit = event.pageSize;
 
@@ -823,193 +599,78 @@ export class TreasuryBankMovements implements OnInit {
   // LOCAL STORAGE
   // =========================================================
 
-  private restoreFiltersFromStorage():
-    void {
-
-    const saved =
-      this.storage.getItem<
-        entity.TreasuryBankMovementUiFilters
-      >(
-        TREASURY_BANK_MOVEMENTS_FILTERS_KEY,
-      );
-
+  private restoreFiltersFromStorage(): void {
+    const saved = this.storage.getItem<StoredBankMovementFilters>(
+      TREASURY_BANK_MOVEMENTS_FILTERS_KEY,
+    );
 
     if (!saved) {
-
       this.sorts = [];
-
       this.loadBankMovements();
-
       return;
     }
 
+    this.sorts = Array.isArray(saved.sorts) ? [...saved.sorts] : [];
 
-    const normalizedDateRange =
-      this.normalizeDateRange(
-        saved.dateRange,
-      );
+    const savedPage = saved.page ?? 1;
+    const savedLimit = saved.limit ?? this.filters.limit;
 
+    const uiState: entity.TreasuryBankMovementUiFilters = {
+      dateRange: this.normalizeDateRange(saved.dateRange),
+      search: typeof saved.search === 'string' ? saved.search : '',
+      company_ids: this.normalizeFilterIds(saved.company_ids ?? saved.company_id),
+      bank_ids: this.normalizeFilterIds(saved.bank_ids ?? saved.bank_id),
+      bank_account_ids: this.normalizeFilterIds(
+        saved.bank_account_ids ?? saved.bank_account_id,
+      ),
+      movement_type: saved.movement_type === 'inflow' || saved.movement_type === 'outflow'
+        ? saved.movement_type : '',
+      statuses: this.normalizeStringValues(saved.statuses ?? saved.status),
+      classifications: this.normalizeStringValues(saved.classifications),
+      sorts: [...this.sorts],
+      page: Number.isInteger(savedPage) && savedPage > 0 ? savedPage : 1,
+      limit: Number.isInteger(savedLimit) && savedLimit > 0 && savedLimit <= 100
+        ? savedLimit : this.filters.limit,
+    };
 
-    this.sorts = [
-      ...(saved.sorts ?? []),
-    ];
+    this.formFilters.patchValue({
+      dateRange: uiState.dateRange,
+      search: uiState.search,
+      companies: this.restoreCatalogSelections(uiState.company_ids, this.companyOptions, 'Empresa'),
+      banks: this.restoreCatalogSelections(uiState.bank_ids, this.bankOptions, 'Banco'),
+      bankAccounts: this.restoreCatalogSelections(uiState.bank_account_ids, this.bankAccountOptions, 'Cuenta'),
+      movement_type: uiState.movement_type,
+      statuses: this.restoreCatalogSelections(uiState.statuses, this.movementStatusOptions, 'Estatus'),
+      classifications: this.restoreCatalogSelections(uiState.classifications, this.classificationOptions, 'Clasificación'),
+    }, { emitEvent: false });
 
-
-    this.formFilters.patchValue(
-      {
-        dateRange:
-          normalizedDateRange,
-
-        search:
-          saved.search ??
-          '',
-
-        company_id:
-          saved.company_id ??
-          null,
-
-        bank_id:
-          saved.bank_id ??
-          null,
-
-        classifications:
-          saved.classifications ??
-          [],
-
-        bank_account_id:
-          saved.bank_account_id ??
-          null,
-
-        movement_type:
-          saved.movement_type ??
-          '',
-
-        status:
-          saved.status ??
-          '',
-      },
-      {
-        emitEvent:
-          false,
-      },
-    );
-
-
-    this.filters =
-      this.buildBackendFiltersFromUi({
-        ...saved,
-
-        dateRange:
-          normalizedDateRange,
-
-        search:
-          saved.search ??
-          '',
-
-        company_id:
-          saved.company_id ??
-          null,
-
-        bank_id:
-          saved.bank_id ??
-          null,
-
-        bank_account_id:
-          saved.bank_account_id ??
-          null,
-
-        classifications:
-          saved.classifications ??
-          [],
-
-        movement_type:
-          saved.movement_type ??
-          '',
-
-        status:
-          saved.status ??
-          '',
-
-        sorts: [
-          ...(saved.sorts ?? []),
-        ],
-
-        page:
-          saved.page ??
-          1,
-
-        limit:
-          saved.limit ??
-          this.filters.limit,
-      });
-
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage(uiState);
     this.loadBankMovements();
   }
-  private saveFiltersToStorage(
-    state?:
-      entity.TreasuryBankMovementUiFilters,
-  ): void {
 
-    if (!state) {
+  private saveFiltersToStorage(state?: entity.TreasuryBankMovementUiFilters): void {
+    // Al paginar u ordenar, persiste lo aplicado, no el borrador del formulario.
+    const applied = this.filters;
+    const uiState: entity.TreasuryBankMovementUiFilters = state ?? {
+      dateRange: applied.date_from || applied.date_to ? {
+        startDate: applied.date_from ?? null,
+        endDate: applied.date_to ?? null,
+      } : null,
+      search: applied.search ?? '',
+      company_ids: applied.company_ids ?? [],
+      bank_ids: applied.bank_ids ?? [],
+      bank_account_ids: applied.bank_account_ids ?? [],
+      movement_type: applied.movement_type === 'inflow' || applied.movement_type === 'outflow'
+        ? applied.movement_type : '',
+      statuses: applied.statuses ?? [],
+      classifications: applied.classifications ?? [],
+      sorts: [...this.sorts],
+      page: applied.page,
+      limit: applied.limit,
+    };
 
-      const value =
-        this.formFilters
-          .getRawValue();
-
-
-      state = {
-
-        dateRange:
-          value.dateRange ??
-          null,
-
-        search:
-          value.search
-            ?.trim() ||
-          '',
-
-        company_id:
-          value.company_id ??
-          null,
-
-        classifications:
-          value.classifications ??
-          [],
-
-        bank_id:
-          value.bank_id ??
-          null,
-
-        bank_account_id:
-          value.bank_account_id ??
-          null,
-
-        movement_type:
-          value.movement_type ||
-          '',
-
-        status:
-          value.status ||
-          '',
-
-        sorts: [
-          ...this.sorts,
-        ],
-
-        page:
-          this.filters.page,
-
-        limit:
-          this.filters.limit,
-      };
-    }
-
-
-    this.storage.setItem(
-      TREASURY_BANK_MOVEMENTS_FILTERS_KEY,
-      state,
-    );
+    this.storage.setItem(TREASURY_BANK_MOVEMENTS_FILTERS_KEY, uiState);
   }
 
   // =========================================================
@@ -1089,30 +750,36 @@ export class TreasuryBankMovements implements OnInit {
       .join(' ');
   }
 
-  private getCatalogValue(
-    value: Catalog | number | string | null,
-  ): string | number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
-    if (typeof value === 'number' || typeof value === 'string') {
-      return value;
-    }
-
-    return value.id;
+  private normalizeFilterIds(value: unknown): number[] {
+    const values = Array.isArray(value) ? value : [value];
+    return [...new Set(values.flatMap((item) => {
+      const raw = item && typeof item === 'object' && 'id' in item
+        ? item.id : item;
+      if (typeof raw !== 'number' &&
+          (typeof raw !== 'string' || !/^\s*\d+\s*$/.test(raw))) return [];
+      const id = Number(raw);
+      return Number.isSafeInteger(id) && id > 0 && id <= 4294967295
+        ? [id] : [];
+    }))];
   }
 
-  private getNumberId(value: unknown): number | null {
-    const rawId = this.getCatalogValue(
-      value as Catalog | number | string | null,
-    );
+  private normalizeStringValues(value: unknown): string[] {
+    const values = Array.isArray(value) ? value : [value];
+    return [...new Set(values.flatMap((item) => {
+      const raw = item && typeof item === 'object' && 'id' in item
+        ? item.id : item;
+      return typeof raw === 'string' && raw.trim() ? [raw.trim()] : [];
+    }))];
+  }
 
-    const id = Number(rawId);
-
-    if (!id || Number.isNaN(id)) return null;
-
-    return id;
+  private restoreCatalogSelections(
+    ids: (number | string)[], options: Catalog[], label: string,
+  ): Catalog[] {
+    const byId = new Map(options.map((option) => [String(option.id), option]));
+    // Conservar filtros históricos aunque falte una opción del catálogo.
+    return ids.map((id) => byId.get(String(id)) ?? {
+      id, name: `${label} ${id} (no disponible)`,
+    });
   }
 
   private normalizeDateRange(

@@ -62,15 +62,625 @@
 
 
 
-// El encabezado reutiliza c-summary-grid/c-summary-card y PageTabs.
-.expense-classifications-header {
+.expense-classifications-summary {
+
+  margin-top: 1rem;
+
+
+
   display: grid;
-  gap: 10px;
-  min-height: 0;
-  height: auto !important;
-  padding-bottom: 0;
-  > app-page-tabs { display: block; min-width: 0; }
+
+
+
+  grid-template-columns:
+
+    repeat(
+
+      4,
+
+      minmax(0, 1fr)
+
+    );
+
+
+
+  gap: 0.75rem;
+
+
+
+
+
+  &__card {
+
+    min-width: 0;
+
+
+
+    padding: 0.85rem;
+
+
+
+    display: flex;
+
+
+
+    align-items: center;
+
+
+
+    gap: 0.7rem;
+
+
+
+    border:
+
+      1px solid
+
+      #e4e7ec;
+
+
+
+    border-radius:
+
+      0.75rem;
+
+
+
+    background:
+
+      #fff;
+
+
+
+
+
+    mat-icon {
+
+      width:
+
+        2.25rem;
+
+
+
+      height:
+
+        2.25rem;
+
+
+
+      display:
+
+        grid;
+
+
+
+      place-items:
+
+        center;
+
+
+
+      flex:
+
+        0 0 auto;
+
+
+
+      border-radius:
+
+        0.65rem;
+
+
+
+      /*
+
+       * ACENTO ÚNICO DEL SISTEMA.
+
+       */
+
+      color:
+
+        var(
+
+          --color-primary-strong
+
+        );
+
+
+
+      background:
+
+        rgba(
+
+          30,
+
+          134,
+
+          177,
+
+          0.08
+
+        );
+
+    }
+
+
+
+
+
+    > div {
+
+      min-width: 0;
+
+
+
+      display: grid;
+
+
+
+      gap:
+
+        0.1rem;
+
+    }
+
+
+
+
+
+    span,
+
+    small {
+
+      color:
+
+        #667085;
+
+
+
+      font-size:
+
+        0.75rem;
+
+    }
+
+
+
+
+
+    strong {
+
+      color:
+
+        #101828;
+
+
+
+      font-size:
+
+        1rem;
+
+
+
+      font-weight:
+
+        700;
+
+    }
+
+
+
+
+
+    small {
+
+      overflow:
+
+        hidden;
+
+
+
+      white-space:
+
+        nowrap;
+
+
+
+      text-overflow:
+
+        ellipsis;
+
+    }
+
+  }
+
 }
+
+
+
+
+
+// =========================================================
+
+// TABS
+
+// ACTIVO = AZUL FUERTE
+
+// INACTIVO = GRIS
+
+// =========================================================
+
+
+
+.expense-classifications-tabs {
+
+  margin-top:
+
+    1rem;
+
+
+
+  display:
+
+    flex;
+
+
+
+  gap:
+
+    0.25rem;
+
+
+
+  border-bottom:
+
+    1px solid
+
+    #e4e7ec;
+
+}
+
+
+
+
+
+.expense-classifications-tab {
+
+  position:
+
+    relative;
+
+
+
+  min-height:
+
+    2.8rem;
+
+
+
+  padding:
+
+    0.65rem
+
+    0.9rem;
+
+
+
+  display:
+
+    inline-flex;
+
+
+
+  align-items:
+
+    center;
+
+
+
+  gap:
+
+    0.4rem;
+
+
+
+  border:
+
+    0;
+
+
+
+  background:
+
+    transparent;
+
+
+
+  color:
+
+    #475467;
+
+
+
+  font:
+
+    inherit;
+
+
+
+  font-size:
+
+    0.84rem;
+
+
+
+  font-weight:
+
+    600;
+
+
+
+  cursor:
+
+    pointer;
+
+
+
+
+
+  mat-icon {
+
+    width:
+
+      1.15rem;
+
+
+
+    height:
+
+      1.15rem;
+
+
+
+    flex:
+
+      0 0 auto;
+
+
+
+    font-size:
+
+      1.15rem;
+
+
+
+    color:
+
+      inherit;
+
+  }
+
+
+
+
+
+  &__label {
+
+    color:
+
+      inherit;
+
+  }
+
+
+
+
+
+  &__count {
+
+    min-width:
+
+      1.35rem;
+
+
+
+    padding:
+
+      0.12rem
+
+      0.4rem;
+
+
+
+    display:
+
+      inline-flex;
+
+
+
+    align-items:
+
+      center;
+
+
+
+    justify-content:
+
+      center;
+
+
+
+    border-radius:
+
+      999px;
+
+
+
+    background:
+
+      #f2f4f7;
+
+
+
+    color:
+
+      #667085;
+
+
+
+    font-size:
+
+      0.68rem;
+
+
+
+    font-weight:
+
+      600;
+
+  }
+
+
+
+
+
+  &::after {
+
+    content:
+
+      '';
+
+
+
+    position:
+
+      absolute;
+
+
+
+    right:
+
+      0;
+
+
+
+    bottom:
+
+      -1px;
+
+
+
+    left:
+
+      0;
+
+
+
+    height:
+
+      2px;
+
+
+
+    background:
+
+      transparent;
+
+  }
+
+
+
+
+
+  &:hover {
+
+    color:
+
+      var(
+
+        --color-primary-strong
+
+      );
+
+  }
+
+
+
+
+
+  &--active {
+
+    color:
+
+      var(
+
+        --color-primary-strong
+
+      );
+
+
+
+
+
+    .expense-classifications-tab__count {
+
+      background:
+
+        rgba(
+
+          30,
+
+          134,
+
+          177,
+
+          0.1
+
+        );
+
+
+
+      color:
+
+        var(
+
+          --color-primary-strong
+
+        );
+
+    }
+
+
+
+
+
+    &::after {
+
+      background:
+
+        var(
+
+          --color-primary-strong
+
+        );
+
+    }
+
+  }
+
+}
+
+
+
+
+
+// =========================================================
+
+// WORKSPACE
+
+// =========================================================
+
+
 
 .expense-classifications-workspace {
 
@@ -2432,6 +3042,25 @@
 
 
 
+  .expense-classifications-summary {
+
+    grid-template-columns:
+
+      repeat(
+
+        2,
+
+        minmax(
+
+          0,
+
+          1fr
+
+        )
+
+      );
+
+  }
 
 
 
@@ -2569,16 +3198,49 @@
 
 
 
+  .expense-classifications-summary {
+
+    grid-template-columns:
+
+      minmax(
+
+        0,
+
+        1fr
+
+      );
+
+  }
 
 
 
 
 
+  .expense-classifications-tabs {
+
+    overflow-x:
+
+      auto;
+
+
+
+    overflow-y:
+
+      hidden;
+
+  }
 
 
 
 
 
+  .expense-classifications-tab {
+
+    flex:
+
+      0 0 auto;
+
+  }
 
 
 
@@ -3593,7 +4255,247 @@
 
 
 
+  /* ---------------------------------------------------------
 
+   * Workspace Pendientes:
+
+   * izquierda + derecha ocupan todo el alto restante
+
+   * --------------------------------------------------------- */
+
+
+
+  .expense-classifications-workspace {
+
+    width: 100%;
+
+    height: 100%;
+
+    min-height: 0;
+
+
+
+    align-items: stretch;
+
+
+
+    overflow: hidden;
+
+  }
+
+
+
+  /* ---------------------------------------------------------
+
+   * Los dos paneles del workspace tienen mismo alto
+
+   * --------------------------------------------------------- */
+
+
+
+  .expense-classifications-panel--pending,
+
+  .expense-classifications-panel--catalog {
+
+    height: 100%;
+
+    min-height: 0;
+
+
+
+    margin-bottom: 0;
+
+
+
+    overflow: hidden;
+
+  }
+
+
+
+  /* ---------------------------------------------------------
+
+   * PANEL IZQUIERDO
+
+   *
+
+   * 1. Header
+
+   * 2. Filtros
+
+   * 3. Acciones selección
+
+   * 4. Tabla = TODO EL ESPACIO SOBRANTE
+
+   * --------------------------------------------------------- */
+
+
+
+  .expense-classifications-panel--pending {
+
+    grid-template-rows:
+
+      max-content
+
+      max-content
+
+      max-content
+
+      minmax(0, 1fr);
+
+  }
+
+
+
+  /* ---------------------------------------------------------
+
+   * TABLA PENDIENTES
+
+   *
+
+   * Eliminamos el clamp anterior:
+
+   * clamp(300px, 38vh, 460px)
+
+   * --------------------------------------------------------- */
+
+
+
+  .expense-classifications-table-shell {
+
+    width: 100%;
+
+
+
+    height: 100%;
+
+    min-height: 0;
+
+
+
+    display: grid;
+
+
+
+    grid-template-rows:
+
+      minmax(0, 1fr);
+
+
+
+    overflow: hidden;
+
+  }
+
+
+
+  .expense-classifications-table-shell > app-data-table {
+
+    display: block;
+
+
+
+    width: 100%;
+
+    height: 100%;
+
+
+
+    min-width: 0;
+
+    min-height: 0;
+
+  }
+
+
+
+  /* ---------------------------------------------------------
+
+   * PANEL DERECHO
+
+   *
+
+   * 1. Header
+
+   * 2. Toolbar
+
+   * 3. Clasificaciones = TODO EL ESPACIO SOBRANTE
+
+   * 4. Footer Homologar
+
+   * --------------------------------------------------------- */
+
+
+
+  .expense-classifications-panel--catalog {
+
+    grid-template-rows:
+
+      max-content
+
+      max-content
+
+      minmax(0, 1fr)
+
+      max-content;
+
+  }
+
+
+
+  /* ---------------------------------------------------------
+
+   * LISTADO DE CLASIFICACIONES
+
+   *
+
+   * Eliminamos el max-height anterior:
+
+   * clamp(300px, 45vh, 520px)
+
+   * --------------------------------------------------------- */
+
+
+
+  .classification-list {
+
+    height: 100%;
+
+    min-height: 0;
+
+    max-height: none;
+
+
+
+    overflow-y: auto;
+
+    overflow-x: hidden;
+
+
+
+    align-content: start;
+
+
+
+    -webkit-overflow-scrolling: touch;
+
+  }
+
+
+
+  /* ---------------------------------------------------------
+
+   * Footer siempre queda al fondo del panel derecho
+
+   * --------------------------------------------------------- */
+
+
+
+  .classification-assignment {
+
+    min-width: 0;
+
+  }
 
 }
 
@@ -4020,234 +4922,171 @@
     width: fit-content;
   }
 }
-// =========================================================
-// PENDIENTES — ALTURA ÚTIL, SCROLL INDEPENDIENTE Y CATÁLOGO
-// =========================================================
-:host { container: expense-homologation / inline-size; }
 
-.expense-classifications {
-  gap: 12px;
-  > .expense-classifications-header { margin-bottom: 0; }
+// =========================================================
+// HOM 06 — PENDIENTES: ALTO ÚTIL Y SCROLL INDEPENDIENTE
+// Aplica únicamente cuando está presente el workspace de Pendientes.
+// =========================================================
+:host {
+  container: expense-homologation / inline-size;
 }
 
-.expense-classifications--pending {
-  // Vista angosta: la página conserva scroll natural; cada lista tiene su área.
+.expense-classifications:has(> .expense-classifications-workspace) {
+  display: grid;
   height: auto !important;
+  min-height: 0;
   grid-template-rows: max-content auto !important;
 
-  .expense-classifications-workspace {
-    gap: 12px;
+  > .card-content {
+    height: auto !important;
+    margin-bottom: 0;
+  }
+
+  > .expense-classifications-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
     height: auto;
     min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     overflow: visible;
   }
 
+  // Flex permite agregar avisos/controles sin crear filas implícitas
+  // ni empujar la tabla, el catálogo o el botón de homologar.
   .expense-classifications-panel--pending,
   .expense-classifications-panel--catalog {
+    display: flex;
+    flex-direction: column;
     height: auto;
     min-height: 0;
-    margin: 0;
-    padding-bottom: 14px;
-    gap: 10px;
     min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
     overflow: hidden;
-    align-content: start;
-  }
 
-  .expense-classifications-panel__header {
-    align-items: flex-start;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    > div { flex: 1 1 150px; }
-    h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-    p { margin-top: 4px; }
-  }
-
-  .pending-count {
-    padding: 2px 7px;
-    border-radius: 6px;
-    background: #e8f5fa;
-    color: var(--color-primary-strong);
-    font-size: .75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .expense-classifications-panel--pending {
-    grid-template-rows: max-content max-content max-content minmax(0, 1fr);
-    > form { margin: 0; min-width: 0; }
-  }
-
-  .expense-classifications-filters {
-    padding-top: 0;
-    gap: 8px 12px;
-    align-items: end;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
-    app-btns-section { grid-column: auto; min-width: 0; }
-  }
-
-  .pending-selection-actions {
-    align-items: center;
-    flex-direction: row;
-    gap: 6px;
-    > button { flex: 0 1 auto; width: auto; height: auto; min-height: 30px; white-space: normal; }
-    &__count {
-      width: auto;
-      margin-left: auto;
-      text-align: right;
-      overflow-wrap: anywhere;
+    > * {
+      flex: 0 0 auto;
+      min-width: 0;
     }
   }
 
-  .expense-classifications-table-shell {
+  // En pantallas estrechas los paneles se apilan; sus listas
+  // siguen acotadas y el contenido general se puede desplazar.
+  .expense-classifications-panel--pending > .expense-classifications-table-shell {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
     width: 100%;
     height: clamp(280px, 45dvh, 460px);
     min-height: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-    border: 1px solid #e4e7ec;
-    border-radius: 10px;
+    max-height: none;
     overflow: hidden;
+    box-sizing: border-box;
+
     > app-data-table {
-      height: 100%;
+      display: block;
       width: 100%;
-      min-height: 0;
+      height: 100%;
       min-width: 0;
+      min-height: 0;
       overflow: hidden;
     }
   }
 
-  .expense-classifications-panel--catalog {
-    grid-template-rows: max-content max-content minmax(0, 1fr) max-content;
-  }
-
-  .classification-catalog-controls {
+  .expense-classifications-panel--catalog > .classification-list {
     display: grid;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .classification-catalog-toolbar { gap: 6px; }
-  .classification-status-switch { max-width: 100%; min-width: 0; }
-  .classification-catalog-actions { gap: 6px; }
-  .classification-search { display: block; min-width: 0; width: 100%; }
-
-  .classification-list {
+    align-content: start;
+    grid-auto-rows: max-content;
     height: clamp(220px, 40dvh, 400px);
     min-height: 0;
     max-height: none;
-    overflow-y: auto;
     overflow-x: hidden;
+    overflow-y: auto;
     overscroll-behavior-y: auto;
     scrollbar-gutter: stable;
-    padding: 2px 4px 2px 2px;
-    gap: 6px;
-    align-content: start;
-    &:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: -2px; }
+    box-sizing: border-box;
   }
 
-  .classification-option {
-    min-height: 46px;
-    padding: 7px 9px;
-    gap: 8px;
-    &__content strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
-    &:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: -2px; }
-  }
-
-  .classification-list__empty { min-height: 136px; }
-
-  .expense-classifications-panel--catalog .classification-assignment {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 8px 12px;
-    padding: 10px;
-    > div strong { white-space: normal; overflow-wrap: anywhere; }
-    > button {
-      grid-column: 1 / -1;
-      width: 100%;
-      min-width: 0;
-      max-width: 100%;
-      height: auto;
-      min-height: 32px;
-      white-space: normal;
-    }
+  .expense-classifications-panel--catalog > .classification-assignment {
+    flex: 0 0 auto;
+    min-width: 0;
   }
 }
 
-// El único scroll de filas es el propio de DataTable, como en nómina.
-:host ::ng-deep .expense-classifications--pending .expense-classifications-table-shell {
-  .table-container {
-    height: 100% !important;
-    min-height: 0 !important;
+// Reutiliza el scroll y el encabezado sticky de DataTable.
+// No se crea un segundo scroll en el shell ni en la tarjeta.
+:host ::ng-deep .expense-classifications-workspace
+  .expense-classifications-table-shell .table-container {
+  display: flex;
+  flex-direction: column;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+
+  .overflow-x-auto,
+  .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: none !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    display: flex;
-    flex-direction: column;
-    .overflow-x-auto, .table-scroll {
-      flex: 1 1 auto;
-      min-height: 0;
-      max-height: none !important;
-      overflow: auto;
-      overscroll-behavior-y: auto;
-    }
-    table { width: 100%; min-width: 580px; }
-    th, td { padding: 9px 10px; font-size: .82rem; }
-    td.mat-column-displayName {
-      min-width: 150px;
-      max-width: 360px;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
+    overflow: auto;
+    overscroll-behavior-y: auto;
   }
 }
 
-// Igual que los otros módulos: mínimo útil de 1080px menos header, padding y margen.
-// Con zoom o viewport estrecho, apilar los paneles sin imponer un alto fijo.
-@media screen and (min-width: 876px) {
-  .expense-classifications--pending {
-    min-height: max(calc(1080px - 50px - 30px - 1px), calc(100dvh - 50px - 30px - 1px));
-  }
-}
-
+// Mismo alto útil mínimo de los listados existentes: 1080 - 50 - 30 - 1.
+// Puede crecer con un viewport más alto, no con la cantidad de registros.
 @container expense-homologation (min-width: 1050px) {
-  .expense-classifications--pending {
+  .expense-classifications:has(> .expense-classifications-workspace) {
     height: max(calc(1080px - 50px - 30px - 1px), calc(100dvh - 50px - 30px - 1px)) !important;
+    min-height: calc(1080px - 50px - 30px - 1px);
     grid-template-rows: max-content minmax(360px, 1fr) !important;
 
-    .expense-classifications-workspace {
-      height: 100%;
+    > .expense-classifications-workspace {
+      height: auto;
+      min-height: 0;
       grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
     }
 
     .expense-classifications-panel--pending,
     .expense-classifications-panel--catalog {
-      height: 100%;
-      align-content: stretch;
+      height: auto;
+      min-height: 0;
+      align-self: stretch;
     }
 
-    .expense-classifications-table-shell,
-    .classification-list { height: 100%; min-height: 0; }
+    .expense-classifications-panel--pending > .expense-classifications-table-shell,
+    .expense-classifications-panel--catalog > .classification-list {
+      flex: 1 1 0;
+      height: 0;
+      min-height: 0;
+      max-height: none;
+    }
   }
 }
 
-@container expense-homologation (max-width: 620px) {
-  .expense-classifications--pending {
-    .expense-classifications-filters {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      app-btns-section { grid-column: 1 / -1; }
-    }
-    .pending-selection-actions__count { margin-left: 0; text-align: left; }
+// Mantiene la proporción original de la pantalla anterior a HOM 01
+// cuando hay ancho suficiente para su catálogo y acciones.
+@container expense-homologation (min-width: 1250px) {
+  .expense-classifications:not(.expense-classifications--pending):has(> .expense-classifications-workspace)
+    > .expense-classifications-workspace {
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, .75fr);
   }
 }
 
-@container expense-homologation (max-width: 410px) {
-  .expense-classifications--pending {
-    .expense-classifications-filters {
-      grid-template-columns: minmax(0, 1fr);
-      app-btns-section { grid-column: auto; }
+// El pie de asignación nunca debe quedar recortado si el catálogo
+// dispone de menos ancho, incluso si el viewport incluye un sidebar.
+@container expense-homologation (min-width: 1050px) and (max-width: 1249px) {
+  .expense-classifications:has(> .expense-classifications-workspace)
+    .expense-classifications-panel--catalog > .classification-assignment {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+
+    > button {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-width: 0;
+      white-space: normal;
     }
   }
 }
