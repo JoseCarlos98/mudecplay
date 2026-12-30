@@ -269,6 +269,7 @@ export class ModalAccountsReceivableManualClose {
     return (
       !this.saving() &&
       this.form.valid &&
+      this.form.getRawValue().reason.trim().length >= 5 &&
       Boolean(
         this.movement?.id,
       ) &&
@@ -399,6 +400,10 @@ export class ModalAccountsReceivableManualClose {
     switch (
       action
     ) {
+
+      case 'save':
+        this.saveData();
+        break;
 
       case 'cancel':
 

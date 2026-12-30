@@ -2001,3 +2001,30 @@
   &--partial { color: #92400e; }
   &--complete { color: #166534; }
 }
+
+// El azul identifica la selección del movimiento; el verde permanece para operaciones exitosas.
+.accounts-payable-message--active {
+  background: #eff8ff;
+  color: #075985;
+  border: 1px solid #bae6fd;
+  overflow-wrap: anywhere;
+  > mat-icon { flex: 0 0 auto; }
+}
+
+// Mantiene visibles la fecha y el disponible con acciones fijas a la derecha.
+:host ::ng-deep .available-outflow-table .table-container {
+  .mat-column-movement_date, .mat-column-available_amount, .mat-column-amount {
+    padding-inline: 6px;
+    .table-header-content { gap: 4px; }
+  }
+
+  td.mat-column-available_amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .c-actions-header, .c-actions-cells {
+    min-width: 116px;
+    padding-inline: 6px !important;
+  }
+
+  .c-actions-cells > div { gap: 3px; }
+  .c-actions-cells button { width: 32px !important; height: 36px !important; }
+}

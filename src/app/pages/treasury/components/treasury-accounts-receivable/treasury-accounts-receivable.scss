@@ -41,106 +41,11 @@
 // =========================================================
 
 .accounts-receivable-summary {
-  margin-top: 1rem;
+  margin-top: .75rem;
 
-  padding-bottom: 15px;
-
-  display: grid;
-
-  grid-template-columns:
-    repeat(
-      4,
-      minmax(0, 1fr)
-    );
-
-  gap: 0.75rem;
-
-
-  &__card {
-    min-width: 0;
-
-    padding: 0.85rem;
-
-    display: flex;
-
-    align-items: center;
-
-    gap: 0.7rem;
-
-    border:
-      1px solid
-      #e4e7ec;
-
-    border-radius:
-      0.75rem;
-
-    background:
-      #fff;
-
-
-    mat-icon {
-      width:
-        2.25rem;
-
-      height:
-        2.25rem;
-
-      display:
-        grid;
-
-      place-items:
-        center;
-
-      flex:
-        0 0 auto;
-
-      border-radius:
-        0.65rem;
-
-      color:
-        var(
-          --color-primary-strong
-        );
-
-      background:
-        rgba(
-          30,
-          134,
-          177,
-          0.08
-        );
-    }
-
-
-    > div {
-      min-width: 0;
-
-      display: grid;
-
-      gap: 0.1rem;
-    }
-
-
-    span,
-    small {
-      color:
-        #667085;
-
-      font-size:
-        0.75rem;
-    }
-
-
-    strong {
-      color:
-        #101828;
-
-      font-size:
-        1rem;
-
-      font-weight:
-        700;
-    }
+  &__collected {
+    color: #127451;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -1015,7 +920,6 @@
   }
 
 
-  .accounts-receivable-panel__header,
   .collection-preparation {
     align-items:
       stretch;
@@ -1077,144 +981,72 @@
 // SELECCIÓN MÚLTIPLE DE CLASIFICACIÓN
 // =========================================================
 
+// Barra compacta de revisión: fuera del área de registros, sin reducir su alto mínimo.
 .classification-bulk-selection {
-  padding:
-    0.65rem
-    0.75rem;
-
+  flex: 0 0 auto;
   display: flex;
-
-  align-items:
-    center;
-
-  justify-content:
-    space-between;
-
-  gap:
-    0.75rem;
-
-  border:
-    1px solid
-    rgba(
-      30,
-      134,
-      177,
-      0.28
-    );
-
-  border-radius:
-    0.65rem;
-
-  background:
-    rgba(
-      30,
-      134,
-      177,
-      0.07
-    );
-
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .6rem;
+  min-width: 0;
+  padding: .45rem .6rem;
+  border: 1px solid #cbd5e1;
+  border-radius: .65rem;
+  background: #f1f5f9;
 
   &__summary {
+    flex: 1 1 12rem;
     min-width: 0;
-
     display: flex;
-
-    align-items:
-      center;
-
-    gap:
-      0.55rem;
-
-
+    align-items: center;
+    gap: .4rem;
     > mat-icon {
-      width:
-        1.2rem;
-
-      height:
-        1.2rem;
-
-      flex:
-        0 0 auto;
-
-      color:
-        var(
-          --color-primary-strong
-        );
-
-      font-size:
-        1.2rem;
+      flex: 0 0 20px;
+      width: 20px;
+      height: 20px;
+      font-size: 20px;
+      line-height: 20px;
+      color: #475569;
     }
-
-
     > div {
-      min-width:
-        0;
-
-      display: grid;
-
-      gap:
-        0.08rem;
+      min-width: 0;
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .1rem .45rem;
+      overflow-wrap: anywhere;
     }
-
-
-    strong {
-      color:
-        #1e3a5f;
-
-      font-size:
-        0.76rem;
-    }
-
-
-    span {
-      color:
-        #64748b;
-
-      font-size:
-        0.68rem;
-    }
+    strong { color: var(--color-secundary); font-size: .8rem; }
+    span { color: #526174; font-size: .74rem; }
   }
-
 
   &__actions {
-    flex:
-      0 0 auto;
-
     display: flex;
-
-    align-items:
-      center;
-
-    gap:
-      0.45rem;
-  }
-}
-
-
-@media (
-  max-width: 640px
-) {
-
-  .classification-bulk-selection {
-    align-items:
-      stretch;
-
-    flex-direction:
-      column;
-
-
-    &__actions {
-      width:
-        100%;
-
-
-      > button {
-        width:
-          100%;
-      }
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .3rem;
+    .accounts-receivable-button {
+      min-height: 32px;
+      width: auto;
+      padding: .3rem .55rem;
+      font-size: .78rem;
+      white-space: normal;
     }
   }
+  &__action { display: inline-flex; max-width: 100%; }
 }
+
+@container cxc-panel (max-width: 430px) {
+  .classification-bulk-selection {
+    &__summary { flex-basis: 100%; }
+    &__actions { flex-basis: 100%; }
+  }
+}
+
 
 // Mismos límites de alto y distribución que el espacio de conciliación de CxP.
 :host {
@@ -1236,6 +1068,7 @@
 }
 
 .accounts-receivable-panel {
+  container: cxc-panel / inline-size;
   display: flex;
   flex-direction: column;
   gap: .65rem;
@@ -1256,6 +1089,7 @@
   gap: .55rem .65rem;
   align-items: end;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr));
+  > app-btns-section { align-self: end; }
 }
 
 :host ::ng-deep .accounts-receivable-filters .btns-action-filters { margin-top: 0; }
@@ -1264,6 +1098,8 @@
   flex: 0 0 auto;
   min-height: var(--cxc-table-min);
   height: clamp(var(--cxc-table-min), 54dvh, 620px);
+  width: 100%;
+  overflow: hidden;
 }
 
 :host ::ng-deep .accounts-receivable-table-shell > app-data-table .table-container {
@@ -1275,6 +1111,7 @@
     min-height: 0;
     max-height: none !important;
     overflow: auto;
+    overscroll-behavior-y: auto;
   }
   .c-actions-cells > div { gap: .2rem; }
   .mat-column-available_amount, .mat-column-amount, .mat-column-movement_date,
@@ -1290,14 +1127,6 @@
   }
 }
 
-.classification-bulk-selection {
-  flex-wrap: wrap;
-  padding: .5rem .65rem;
-  gap: .45rem;
-  background: #fffaf0;
-  border-color: #f3d59e;
-  &__actions { flex-wrap: wrap; gap: .35rem; }
-}
 .accounts-receivable-message--active {
   background: #eff8ff;
   color: #075985;
@@ -1354,4 +1183,34 @@
 
   &--partial { color: #92400e; }
   &--complete { color: #166534; }
+}
+
+// La proporción de los paneles y los controles depende de su ancho real.
+@container cxc-panel (max-width: 480px) {
+  .accounts-receivable-panel__header { align-items: stretch; flex-direction: column; }
+  .accounts-receivable-panel__header > div:first-child { flex-basis: auto; }
+  .accounts-receivable-panel__amount { align-self: flex-start; }
+  .accounts-receivable-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+}
+
+@media (min-width: 351px) and (max-width: 540px) {
+  .accounts-receivable-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+// Mantiene visibles la fecha y el disponible con acciones fijas a la derecha.
+:host ::ng-deep .available-inflow-table .table-container {
+  .mat-column-movement_date, .mat-column-available_amount, .mat-column-amount {
+    padding-inline: 6px;
+    .table-header-content { gap: 4px; }
+  }
+
+  td.mat-column-available_amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .c-actions-header, .c-actions-cells {
+    min-width: 116px;
+    padding-inline: 6px !important;
+  }
+
+  .c-actions-cells > div { gap: 3px; }
+  .c-actions-cells button { width: 32px !important; height: 36px !important; }
 }

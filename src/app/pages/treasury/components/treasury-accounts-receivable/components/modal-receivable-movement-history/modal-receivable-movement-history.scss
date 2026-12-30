@@ -152,6 +152,7 @@
     gap: .4rem;
     > span {
       @include history.count-badge;
+      gap: 3px;
       font-weight: 600;
     }
   }
@@ -257,7 +258,7 @@
     &--success { @include history.status-tone(success); }
     &--danger { @include history.status-tone(danger); }
     &--neutral { @include history.status-tone(neutral); }
-    &--inline { width: max-content; }
+    &--inline { width: max-content; max-width: 100%; }
   }
 
 
@@ -307,43 +308,38 @@
   }
 
 
-  .collection-applications-table__header,
-  .collection-applications-table__row {
-    min-width: 650px;
-
-    display: grid;
-    grid-template-columns:
-      140px
-      minmax(180px, 1.5fr)
-      120px
-      110px;
-
-    gap: 0.65rem;
-    align-items: center;
-
-    padding: 0.55rem 0.65rem;
-  }
-
-
-  .collection-applications-table__header {
-    background: #f8fafc;
-
-    color: #64748b;
-    font-size: 0.68rem;
-    font-weight: 700;
-  }
-
-
-  .collection-applications-table__row {
-    border-top: 1px solid #e5e7eb;
-
-    color: #374151;
-    font-size: 0.72rem;
-
-
-    strong {
-      color: #111827;
+  .collection-applications-table {
+    table {
+      width: 100%;
+      min-width: 450px;
+      border-collapse: collapse;
+      table-layout: fixed;
+      text-align: left;
+      font-size: .76rem;
+      color: #374151;
     }
+
+    th, td {
+      padding: .55rem .65rem;
+      overflow-wrap: anywhere;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f8fafc;
+      color: #64748b;
+      font-size: .7rem;
+      font-weight: 700;
+    }
+
+    th:nth-child(1) { width: 18%; }
+    th:nth-child(2) { width: 42%; }
+    th:nth-child(3) { width: 22%; }
+    th:nth-child(4) { width: 18%; }
+
+    td { border-top: 1px solid #e5e7eb; }
+    td strong { color: #111827; }
+    &__amount { text-align: right; font-variant-numeric: tabular-nums; }
   }
 
 
@@ -708,7 +704,9 @@
   .history-event__marker { flex: 0 0 2rem; }
   .collection-applications-table { min-width: 0; max-width: 100%; overflow-x: auto; }
   .collection-applications-table:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
-  .collection-applications-table__row > * { min-width: 0; overflow-wrap: anywhere; }
+  .collection-history-card--reversed { border-color: #fecaca; }
+  .collection-history-card__reversal > div { min-width: 0; overflow-wrap: anywhere; }
+  .movement-summary__icon { flex-shrink: 0; }
   @container treasury-history (max-width: 480px) {
     .collection-history-card__amount { justify-content: flex-start; }
     .movement-summary__header { align-items: flex-start; }

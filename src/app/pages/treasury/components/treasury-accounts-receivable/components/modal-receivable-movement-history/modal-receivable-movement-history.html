@@ -126,9 +126,9 @@
 
       <section class="movement-summary__amounts" aria-label="Saldos del movimiento">
 
-          <article>
+          <article matTooltip="Importe original registrado por el banco.">
 
-            <mat-icon>
+            <mat-icon aria-hidden="true">
               account_balance_wallet
             </mat-icon>
 
@@ -151,15 +151,15 @@
           </article>
 
 
-          <article>
+          <article matTooltip="Importe aplicado a los cobros del movimiento.">
 
-            <mat-icon>
+            <mat-icon aria-hidden="true">
               payments
             </mat-icon>
 
             <div>
               <span>
-                Aplicado a CxC
+                Aplicado a cobros
               </span>
 
               <strong class="amount-success">
@@ -176,9 +176,9 @@
           </article>
 
 
-          <article>
+          <article matTooltip="Importe registrado como cerrado manualmente.">
 
-            <mat-icon>
+            <mat-icon aria-hidden="true">
               lock
             </mat-icon>
 
@@ -201,9 +201,9 @@
           </article>
 
 
-          <article>
+          <article matTooltip="Saldo que permanece disponible en el movimiento.">
 
-            <mat-icon>
+            <mat-icon aria-hidden="true">
               account_balance
             </mat-icon>
 
@@ -252,15 +252,13 @@
           <div class="history-section__counters">
 
             <span>
-              Cobros:
-              <strong>
+              Cobros: <strong>
                 {{ collections.length }}
               </strong>
             </span>
 
             <span>
-              Aplicaciones:
-              <strong>
+              Aplicaciones: <strong>
                 {{ totalApplications }}
               </strong>
             </span>
@@ -417,84 +415,51 @@
                 ) {
 
                   <div class="collection-applications-table" tabindex="0" role="region" aria-label="Aplicaciones del cobro">
-
-                    <div class="collection-applications-table__header">
-
-                      <span>
-                        Factura
-                      </span>
-
-                      <span>
-                        Cliente
-                      </span>
-
-                      <span>
-                        Aplicado
-                      </span>
-
-                      <span>
-                        Estado
-                      </span>
-
-                    </div>
-
-
-                    @for (
-                      application of collection.applications;
-                      track application.id
-                    ) {
-
-                      <div class="collection-applications-table__row">
-
-                        <span>
-                          {{
-                            application.folio ||
-                            'Sin folio'
-                          }}
-                        </span>
-
-
-                        <span>
-                          {{
-                            application.receiver_name ||
-                            'Cliente no identificado'
-                          }}
-                        </span>
-
-
-                        <strong>
-                          {{
-                            application.applied_amount
-                              | currency:
-                                'MXN':
-                                'symbol':
-                                '1.2-2'
-                          }}
-                        </strong>
-
-
-                        <span
-                          class="collection-status collection-status--inline"
-                          [ngClass]="
-                            getCollectionStatusClass(
-                              application.status
-                            )
-                          ">
-
-                          {{
-                            getCollectionStatusLabel(
-                              application.status
-                            )
-                          }}
-
-                        </span>
-
-                      </div>
-
-                    }
-
+                    <table aria-label="Facturas relacionadas con el cobro">
+                      <thead>
+                        <tr>
+                          <th scope="col">Factura</th>
+                          <th scope="col">Cliente</th>
+                          <th scope="col" class="collection-applications-table__amount">Aplicado</th>
+                          <th scope="col">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (application of collection.applications; track application.id) {
+                          <tr>
+                            <td>{{ application.folio || 'Sin folio' }}</td>
+                            <td>{{ application.receiver_name || 'Cliente no identificado' }}</td>
+                            <td class="collection-applications-table__amount">
+                              <strong>{{ application.applied_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                            </td>
+                            <td>
+                              <span class="collection-status collection-status--inline"
+                                [ngClass]="getCollectionStatusClass(application.status)">
+                                {{ getCollectionStatusLabel(application.status) }}
+                              </span>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
                   </div>
 
+                }
+
+
+                @if (collection.status === 'reversed' && (collection.reversal_reason || collection.reversed_at)) {
+                  <div class="collection-history-card__reversal">
+                    <mat-icon aria-hidden="true">undo</mat-icon>
+                    <div>
+                      <strong>Cobro revertido</strong>
+                      @if (collection.reversed_at) {
+                        <span>{{ collection.reversed_at | date:'dd/MM/yyyy HH:mm' }}</span>
+                      }
+                      @if (collection.reversal_reason) {
+                        <span>{{ collection.reversal_reason }}</span>
+                      }
+                    </div>
+                  </div>
                 }
 
               </article>
@@ -859,7 +824,7 @@
       </section>
 
     } @else if (!loading()) {
-      <div class="history-unavailable" role="status">Historial no disponible.</div>
+      <div class="history-unavailable" role="status">Historial no disponible. Vuelve a abrir el historial para intentarlo nuevamente.</div>
     }
 
   </div>

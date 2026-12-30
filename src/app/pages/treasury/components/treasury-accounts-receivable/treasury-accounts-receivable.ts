@@ -306,19 +306,19 @@ const AVAILABLE_INFLOW_COLUMNS:
       },
     },
     {
+      key: 'movement_date',
+      label: 'Fecha',
+      type: 'date',
+      sortable: true,
+      sortKey: 'movement_date',
+    },
+    {
       key: 'available_amount',
       label: 'Disponible',
       type: 'money',
       align: 'right',
       sortable: true,
       sortKey: 'available_amount',
-    },
-    {
-      key: 'movement_date',
-      label: 'Fecha',
-      type: 'date',
-      sortable: true,
-      sortKey: 'movement_date',
     },
     {
       key: 'amount',

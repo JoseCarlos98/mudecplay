@@ -23,6 +23,8 @@ import {
   MatIconModule,
 } from '@angular/material/icon';
 
+import { MatTooltipModule } from '@angular/material/tooltip';
+
 import {
   finalize,
 } from 'rxjs';
@@ -77,6 +79,7 @@ const HEADER_CONFIG:
   imports: [
     CommonModule,
     MatIconModule,
+    MatTooltipModule,
 
     ModuleHeader,
     BtnsSection,
@@ -209,13 +212,13 @@ export class ModalReceivableMovementHistory
 
 
     return (
-      movement.tracking_key
-        ?.trim() ||
-
       movement.bank_reference
         ?.trim() ||
 
       movement.receipt_number
+        ?.trim() ||
+
+      movement.tracking_key
         ?.trim() ||
 
       `Movimiento ${movement.id}`
@@ -665,6 +668,13 @@ export class ModalReceivableMovementHistory
       return 'Sin clasificación';
     }
 
+
+    switch (classification.trim()) {
+      case 'transferencia_entrada': return 'Transferencia de entrada';
+      case 'traspaso_interno_entrada': return 'Traspaso interno';
+      case 'pago_tercero': return 'Pago de tercero';
+      case 'prestamo': return 'Préstamo';
+    }
 
     const normalized =
       classification

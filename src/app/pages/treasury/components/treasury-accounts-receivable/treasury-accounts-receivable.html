@@ -14,138 +14,43 @@
          RESUMEN GENERAL
          =================================================== -->
 
-    <div class="accounts-receivable-summary">
-
-      <!-- CxC PENDIENTES -->
-
-      <!-- MOVIMIENTOS -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          account_balance
-        </mat-icon>
-
-        <div>
-
-          <span>
-            Entradas disponibles
-          </span>
-
-          <strong>
-            {{
-            inflowsTableData
-            .summary
-            .movements_count
-            }}
-          </strong>
-
+    <div class="c-summary-grid accounts-receivable-summary">
+      <article class="c-summary-card c-summary-card--info"
+        matTooltip="Entradas bancarias con saldo disponible según los filtros de movimientos. La clasificación determina si pueden utilizarse para cobros." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">account_balance</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Entradas disponibles</span>
+          <strong class="c-summary-card__value">{{ inflowsTableData.summary.movements_count }}</strong>
         </div>
-
       </article>
 
-
-      <!-- DISPONIBLE BANCARIO -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          payments
-        </mat-icon>
-
-        <div>
-
-          <span>
-            Saldo bancario disponible
-          </span>
-
-          <strong>
-            {{
-            inflowsTableData
-            .summary
-            .available_amount
-            | currency:
-            'MXN':
-            'symbol':
-            '1.2-2'
-            }}
-          </strong>
-
+      <article class="c-summary-card c-summary-card--success"
+        matTooltip="Suma del saldo disponible de las entradas encontradas. No representa el saldo total de las cuentas bancarias." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">payments</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Saldo bancario disponible</span>
+          <strong class="c-summary-card__value">{{ inflowsTableData.summary.available_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </article>
 
-
-      <!-- CxC PENDIENTES -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          receipt_long
-        </mat-icon>
-
-        <div>
-
-          <span>
-            CxC pendientes
-          </span>
-
-          <strong>
-            {{
-            receivablesTableData
-            .summary
-            .receivables_count
-            }}
-          </strong>
-
+      <article class="c-summary-card c-summary-card--warning"
+        matTooltip="Número de cuentas por cobrar pendientes según los filtros de facturas." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">receipt_long</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">CxC pendientes</span>
+          <strong class="c-summary-card__value">{{ receivablesTableData.summary.receivables_count }}</strong>
         </div>
-
       </article>
 
-
-      <!-- SALDO POR COBRAR -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          request_quote
-        </mat-icon>
-
-        <div>
-
-          <span>
-            Saldo total por cobrar
-          </span>
-
-          <strong>
-            {{
-            receivablesTableData
-            .summary
-            .pending_amount
-            | currency:
-            'MXN':
-            'symbol':
-            '1.2-2'
-            }}
-          </strong>
-
-          <small>
-            Cobrado:
-            {{
-            receivablesTableData
-            .summary
-            .collected_amount
-            | currency:
-            'MXN':
-            'symbol':
-            '1.2-2'
-            }}
-          </small>
-
+      <article class="c-summary-card c-summary-card--warning"
+        matTooltip="Saldo pendiente y monto cobrado de las cuentas por cobrar que coinciden con los filtros actuales." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">request_quote</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Saldo total por cobrar</span>
+          <strong class="c-summary-card__value">{{ receivablesTableData.summary.pending_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+          <small>Cobrado: <strong class="accounts-receivable-summary__collected">{{ receivablesTableData.summary.collected_amount | currency:'MXN':'symbol':'1.2-2' }}</strong></small>
         </div>
-
       </article>
-
     </div>
 
   </div>
@@ -288,7 +193,7 @@
           </div>
         </ng-template>
 
-        <app-data-table actionsPreferenceKey="treasury.cxc.inflows"
+        <app-data-table class="available-inflow-table" actionsPreferenceKey="treasury.cxc.inflows"
           [rowHighlightResolver]="inflowHighlight" [cellTemplates]="{ reconciliation_percent: reconciliationCell }"
           [data]="availableInflowRows" [columnsConfig]="availableInflowColumns"
           [displayedColumns]="availableInflowDisplayedColumns" [extraActions]="inflowExtraActions" [sorts]="inflowSorts"
