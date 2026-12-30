@@ -94,12 +94,15 @@ export interface TreasuryAccountsReceivableProject {
 // =========================================================
 
 export interface TreasuryAvailableInflowFilters {
+  company_ids?: number[];
   company_id?:
   number | null;
 
+  bank_ids?: number[];
   bank_id?:
   number | null;
 
+  bank_account_ids?: number[];
   bank_account_id?:
   number | null;
 
@@ -256,9 +259,11 @@ export interface TreasuryPendingReceivableFilters {
   date_to?:
   string | null;
 
+  project_ids?: number[];
   project_id?:
   number | null;
 
+  company_codes?: string[];
   company_code?:
   string | null;
 
@@ -448,14 +453,11 @@ export interface TreasuryAvailableInflowUiFilters {
   amount:
   number | null;
 
-  company_id:
-  Catalog | number | string | null;
+  company_id: Catalog[];
 
-  bank_id:
-  Catalog | number | string | null;
+  bank_id: Catalog[];
 
-  bank_account_id:
-  Catalog | number | string | null;
+  bank_account_id: Catalog[];
 
   sorts?:
   TreasuryAccountsReceivableSortItem[];
@@ -478,39 +480,12 @@ export interface TreasuryPendingReceivableUiFilters {
   amount:
   number | null;
 
-  project_id:
-  Catalog | number | string | null;
+  project_id: Catalog[];
 
-  company_code:
-  string | null;
+  company_code: Catalog[];
 
   sorts?:
   TreasuryAccountsReceivableSortItem[];
-
-  page:
-  number;
-
-  limit:
-  number;
-}
-
-
-export interface TreasuryPendingReceivableUiFilters {
-
-  dateRange:
-  TreasuryAccountsReceivableDateRange | null;
-
-  search:
-  string;
-
-  amount:
-  number | null;
-
-  project_id:
-  Catalog | number | string | null;
-
-  company_code:
-  string | null;
 
   page:
   number;

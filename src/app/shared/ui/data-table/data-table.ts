@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   EventEmitter,
   inject,
   Input,
@@ -53,10 +54,10 @@ registerLocaleData(localeEsMx, 'es-MX');
 // Preferencia visual compartida por todas las instancias de DataTable.
 const SHOW_DISABLED_ACTIONS_KEY = 'mudecplay_table_show_disabled_actions';
 
-function readShowDisabledActions(): boolean {
+function readShowDisabledActions(key = SHOW_DISABLED_ACTIONS_KEY): boolean {
   try {
     // Mantener el comportamiento actual hasta que el usuario elija ocultarlas.
-    return localStorage.getItem(SHOW_DISABLED_ACTIONS_KEY) !== 'false';
+    return localStorage.getItem(key) !== 'false';
   } catch {
     return true;
   }
@@ -93,16 +94,29 @@ export class DataTable<T>
   private readonly permissionsService =
     inject(PermissionsService);
 
-  readonly showDisabledActions = showDisabledActionsPreference.asReadonly();
+  // Las tablas sin ámbito conservan la preferencia compartida del ERP.
+  private readonly scopedVisibility = signal<boolean | null>(null);
+  private visibilityKey = SHOW_DISABLED_ACTIONS_KEY;
+
+  @Input() set actionsPreferenceKey(scope: string | null | undefined) {
+    const name = scope?.trim();
+    this.visibilityKey = name ? SHOW_DISABLED_ACTIONS_KEY + ':' + name : SHOW_DISABLED_ACTIONS_KEY;
+    this.scopedVisibility.set(name ? readShowDisabledActions(this.visibilityKey) : null);
+  }
+
+  readonly showDisabledActions = computed(() =>
+    this.scopedVisibility() ?? showDisabledActionsPreference(),
+  );
 
   toggleDisabledActions(event?: Event): void {
     event?.stopPropagation();
 
     const show = !this.showDisabledActions();
-    showDisabledActionsPreference.set(show);
+    if (this.scopedVisibility() === null) showDisabledActionsPreference.set(show);
+    else this.scopedVisibility.set(show);
 
     try {
-      localStorage.setItem(SHOW_DISABLED_ACTIONS_KEY, String(show));
+      localStorage.setItem(this.visibilityKey, String(show));
     } catch {
       // Si el navegador no permite guardar preferencias, mantener el cambio
       // durante la sesión actual sin interrumpir el uso de la tabla.

@@ -734,7 +734,7 @@
             <button
               type="button"
               class="table-actions-visibility-btn"
-              aria-label="Ocultar acciones deshabilitadas"
+              [attr.aria-label]="showDisabledActions() ? 'Ocultar acciones deshabilitadas' : 'Mostrar acciones deshabilitadas'"
               [attr.aria-pressed]="!showDisabledActions()"
               [matTooltip]="showDisabledActions()
                 ? 'Ocultar acciones deshabilitadas'

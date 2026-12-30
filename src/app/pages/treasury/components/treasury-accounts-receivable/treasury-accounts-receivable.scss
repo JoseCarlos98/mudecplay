@@ -1215,3 +1215,143 @@
     }
   }
 }
+
+// Mismos límites de alto y distribución que el espacio de conciliación de CxP.
+:host {
+  container: cxc-workspace / inline-size;
+  --cxc-table-min: 390px;
+}
+
+.treasury-accounts-receivable {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  align-content: start;
+  > .card-content, .accounts-receivable-workspace > .card-content { margin-bottom: 0; }
+}
+
+.accounts-receivable-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: .75rem;
+}
+
+.accounts-receivable-panel {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  min-height: 0;
+  > * { min-width: 0; }
+  > form { margin: 0; padding: 0; height: auto; min-height: 0; }
+  &__header {
+    flex-wrap: wrap;
+    gap: .5rem;
+    > div:first-child { flex: 1 1 14rem; min-width: 0; }
+  }
+  &__amount { max-width: 100%; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+}
+
+.accounts-receivable-filters {
+  padding-top: 0;
+  margin: 0;
+  gap: .55rem .65rem;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.75rem), 1fr));
+}
+
+:host ::ng-deep .accounts-receivable-filters .btns-action-filters { margin-top: 0; }
+
+.accounts-receivable-table-shell {
+  flex: 0 0 auto;
+  min-height: var(--cxc-table-min);
+  height: clamp(var(--cxc-table-min), 54dvh, 620px);
+}
+
+:host ::ng-deep .accounts-receivable-table-shell > app-data-table .table-container {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  .table-scroll, .overflow-x-auto {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow: auto;
+  }
+  .c-actions-cells > div { gap: .2rem; }
+  .mat-column-available_amount, .mat-column-amount, .mat-column-movement_date,
+  .mat-column-issue_date, .mat-column-invoice_display, .mat-column-pending_amount,
+  .mat-column-receiver_name, .mat-column-reconciliation_percent {
+    padding-inline: 9px;
+    white-space: nowrap;
+  }
+  td.mat-column-receiver_name, td.mat-column-description_display {
+    max-width: 18rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.classification-bulk-selection {
+  flex-wrap: wrap;
+  padding: .5rem .65rem;
+  gap: .45rem;
+  background: #fffaf0;
+  border-color: #f3d59e;
+  &__actions { flex-wrap: wrap; gap: .35rem; }
+}
+.accounts-receivable-message--active {
+  background: #eff8ff;
+  color: #075985;
+  border: 1px solid #bae6fd;
+  overflow-wrap: anywhere;
+}
+.selected-bank-movement, .collection-preparation { overflow-wrap: anywhere; }
+.selected-bank-movement__actions, .collection-preparation { flex-wrap: wrap; }
+.accounts-receivable-button { max-width: 100%; white-space: normal; }
+
+@container cxc-workspace (min-width: 1150px) {
+  .treasury-accounts-receivable {
+    min-height: max(999px, calc(100dvh - 81px));
+    grid-template-rows: max-content minmax(min-content, 1fr);
+    align-content: stretch;
+  }
+  .accounts-receivable-workspace {
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr);
+  }
+  .accounts-receivable-table-shell {
+    flex: 1 0 var(--cxc-table-min);
+    height: auto;
+    max-height: max(var(--cxc-table-min), calc(max(1080px, 100dvh) - 300px));
+  }
+}
+
+.inflow-reconciliation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  color: #475569;
+  font-size: .75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &__track {
+    display: block;
+    flex: 0 0 2.75rem;
+    width: 2.75rem;
+    height: .35rem;
+    border-radius: 999px;
+    overflow: hidden;
+    background: #cbd5e1;
+
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: currentColor;
+    }
+  }
+
+  &--partial { color: #92400e; }
+  &--complete { color: #166534; }
+}

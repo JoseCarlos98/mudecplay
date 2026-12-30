@@ -91,6 +91,9 @@ export class TreasuryAccountsReceivableService {
           );
       }
 
+      for (const item of filters.company_ids ?? []) {
+        params = params.append('company_ids', String(item));
+      }
       if (
         filters.company_id !== undefined &&
         filters.company_id !== null
@@ -104,6 +107,9 @@ export class TreasuryAccountsReceivableService {
           );
       }
 
+      for (const item of filters.bank_ids ?? []) {
+        params = params.append('bank_ids', String(item));
+      }
       if (
         filters.bank_id !== undefined &&
         filters.bank_id !== null
@@ -117,6 +123,9 @@ export class TreasuryAccountsReceivableService {
           );
       }
 
+      for (const item of filters.bank_account_ids ?? []) {
+        params = params.append('bank_account_ids', String(item));
+      }
       if (
         filters.bank_account_id !== undefined &&
         filters.bank_account_id !== null
@@ -249,6 +258,9 @@ export class TreasuryAccountsReceivableService {
       // PROYECTO
       // ==========================
 
+      for (const item of filters.project_ids ?? []) {
+        params = params.append('project_ids', String(item));
+      }
       if (
         filters.project_id !==
         undefined &&
@@ -269,6 +281,9 @@ export class TreasuryAccountsReceivableService {
       // EMPRESA
       // ==========================
 
+      for (const item of filters.company_codes ?? []) {
+        params = params.append('company_codes', String(item));
+      }
       if (
         filters.company_code
           ?.trim()
