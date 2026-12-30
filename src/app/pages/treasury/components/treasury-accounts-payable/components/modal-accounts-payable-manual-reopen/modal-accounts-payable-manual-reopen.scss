@@ -92,4 +92,11 @@
   }
 }
 
-.movement-closed-status { @include history.status-badge; @include history.status-tone(closed); }
+.movement-reopen-status {
+  @include history.status-badge;
+  @include history.status-tone(closed);
+
+  &--partial {
+    @include history.status-tone(partial);
+  }
+}

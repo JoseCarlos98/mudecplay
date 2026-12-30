@@ -464,7 +464,9 @@ export class ModalReceivableMovementHistory
         return 'Cierre manual reabierto';
 
       case 'classification_change':
-        return 'Clasificación actualizada';
+        return action.metadata?.['classification_confirmed'] === true
+          ? 'Clasificación confirmada'
+          : 'Clasificación actualizada';
 
       default:
         return this.humanizeText(

@@ -1,3 +1,4 @@
+import { canConfirmCurrentClassification, movementUseBlockReason } from '../../config/treasury-classification-review';
 import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import {
   CommonModule,
@@ -983,10 +984,7 @@ export class TreasuryAccountsReceivable
       return rows.every(
         (row) =>
           row.status === 'unmatched' &&
-          row.requires_classification_review &&
-          this.isReviewClassification(
-            row.classification,
-          ),
+          canConfirmCurrentClassification(row),
       );
     });
 
@@ -1210,13 +1208,8 @@ export class TreasuryAccountsReceivable
         iconClass:
           'table-action-icon--success',
 
-        visible: (row) =>
-          row.status === 'unmatched' &&
-          row.requires_classification_review &&
-          !!row.classification,
-
-        disabled: () =>
-          this.loadingClassification(),
+        visible: (row) => canConfirmCurrentClassification(row),
+        disabled: () => this.loadingClassification() || this.loadingInflows(),
       },
       {
         type: 'changeClassification',
@@ -1238,37 +1231,8 @@ export class TreasuryAccountsReceivable
         icon:
           'check_circle',
 
-        tooltip: (
-          row,
-        ) => {
-
-          if (
-            row.requires_classification_review
-          ) {
-            return (
-              'Primero confirma o cambia la clasificación'
-            );
-          }
-
-          if (
-            !row.is_collectable
-          ) {
-            return (
-              'Esta clasificación no puede utilizarse para Cuentas por Cobrar'
-            );
-          }
-
-          return (
-            'Seleccionar movimiento para cobro'
-          );
-        },
-
-        disabled: (
-          row,
-        ) =>
-          row.requires_classification_review ||
-          !row.is_collectable,
-
+        tooltip: (row) => movementUseBlockReason(row) ?? 'Seleccionar movimiento para cobro',
+        disabled: (row) => !!movementUseBlockReason(row),
         visible: (
           row,
         ) =>
@@ -2415,14 +2379,11 @@ export class TreasuryAccountsReceivable
 
     if (
       this.loadingClassification() ||
-      !row?.id ||
-      row.status !== 'unmatched' ||
-      !row.classification ||
-      !row.requires_classification_review
+      this.loadingInflows() ||
+      !canConfirmCurrentClassification(row)
     ) {
       return;
     }
-
 
     this.loadingClassification.set(
       true,
@@ -2433,6 +2394,7 @@ export class TreasuryAccountsReceivable
       .updateBankMovementClassification(
         row.id,
         {
+          confirm_only: true,
           classification:
             row.classification as
             entity.TreasuryBankMovementInflowReviewClassification,
@@ -2462,6 +2424,9 @@ export class TreasuryAccountsReceivable
           error: unknown,
         ) => {
 
+          if (error && typeof error === 'object' && 'status' in error && error.status === 409) {
+            this.loadAvailableInflows();
+          }
           console.error(
             'Error confirmando clasificación de entrada:',
             error,
@@ -2544,12 +2509,7 @@ export class TreasuryAccountsReceivable
       TreasuryAvailableInflowTableRow,
   ): void {
 
-    if (
-      !row.is_collectable ||
-      row
-        .requires_classification_review
-    ) {
-
+    if (row.movement_type !== 'inflow' || movementUseBlockReason(row)) {
       return;
     }
 
@@ -3773,26 +3733,6 @@ export class TreasuryAccountsReceivable
           );
         },
       });
-  }
-
-  private isReviewClassification(
-    classification:
-      string |
-      null |
-      undefined,
-  ): classification is
-    entity.TreasuryBankMovementInflowReviewClassification {
-
-    return (
-      classification ===
-      'transferencia_entrada' ||
-      classification ===
-      'traspaso_interno_entrada' ||
-      classification ===
-      'pago_tercero' ||
-      classification ===
-      'prestamo'
-    );
   }
 
   openMovementHistory(

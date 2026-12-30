@@ -874,6 +874,7 @@ export interface TreasuryReversePaymentResponse {
   }>;
 }
 export interface TreasuryRegularizeHistoricalPaymentModalData {
+  onClassificationConfirmed?: () => void;
   payment: TreasuryHistoricalPaymentTableRow;
 }
 export interface TreasuryRegularizeHistoricalPaymentPayload {
@@ -1297,6 +1298,7 @@ export interface TreasuryCurrentPaymentReverseModalData {
 // REVISIÓN / CLASIFICACIÓN DE MOVIMIENTOS
 // =========================================================
 export interface TreasuryUpdateBankMovementClassificationPayload {
+  confirm_only?: boolean;
   classification:
   TreasuryBankMovementReviewClassification;
   reason: string;

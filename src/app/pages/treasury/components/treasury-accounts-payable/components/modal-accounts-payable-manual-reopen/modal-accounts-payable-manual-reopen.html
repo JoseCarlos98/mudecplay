@@ -14,7 +14,11 @@
             <strong>{{ referenceDisplay }}</strong>
           </div>
         </div>
-        <span class="movement-closed-status">Cerrado manualmente</span>
+        @if (movement.status === 'partially_matched') {
+          <span class="movement-reopen-status movement-reopen-status--partial">Parcial</span>
+        } @else {
+          <span class="movement-reopen-status">Cerrado manualmente</span>
+        }
       </div>
 
       <div class="c-modal-record-action__fields movement-modal-fields">
@@ -82,12 +86,14 @@
     </form>
 
     <div class="c-modal-help c-modal-help--info">
-        <mat-icon aria-hidden="true">info_outline</mat-icon>
-        <div class="c-modal-help__content">
-          Se restaurarán <strong>{{ manualClosedAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>
-          para aplicarlos nuevamente a conceptos pendientes. Los pagos ya registrados no se modificarán.
-        </div>
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content">
+        Al reabrir <strong>{{ manualClosedAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>,
+        el disponible pasará de <strong>{{ availableAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        a <strong>{{ availableAfterReopen | currency:'MXN':'symbol':'1.2-2' }}</strong>.
+        Los pagos ya registrados se conservarán.
       </div>
+    </div>
   </div>
 
   <app-btns-section type="save" saveMode="action" form="treasury-outflow-reopen-form"

@@ -1,3 +1,4 @@
+import { canReopenManualBalance } from '../../../../config/treasury-manual-reopen';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CommonModule } from '@angular/common';
 
@@ -231,11 +232,7 @@ export class ModalAccountsPayableManualReopen {
     return (
       !this.saving() &&
       this.form.valid &&
-      Boolean(this.movement?.id) &&
-      this.movement.movement_type === 'outflow' &&
-      this.manualClosedAmount > 0 &&
-      this.movement.status ===
-        'manually_closed'
+      canReopenManualBalance(this.movement, 'outflow')
     );
   }
 

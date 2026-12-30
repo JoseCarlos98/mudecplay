@@ -1214,6 +1214,7 @@ export type TreasuryBankMovementInflowReviewClassification =
 
 
 export interface TreasuryUpdateBankMovementClassificationPayload {
+  confirm_only?: boolean;
   classification:
   TreasuryBankMovementInflowReviewClassification;
 

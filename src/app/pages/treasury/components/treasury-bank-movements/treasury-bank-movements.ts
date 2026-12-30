@@ -1,3 +1,4 @@
+import { canReopenManualBalance } from '../../config/treasury-manual-reopen';
 import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import { CommonModule } from '@angular/common';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
@@ -836,7 +837,7 @@ export class TreasuryBankMovements implements OnInit {
         icon: 'lock_open',
 
         tooltip:
-          'Reabrir movimiento',
+          'Reabrir saldo cerrado de la salida',
 
         iconClass:
           'table-action-icon--info',
@@ -845,15 +846,7 @@ export class TreasuryBankMovements implements OnInit {
           'ADMIN_GENERAL',
         ],
 
-        visible: (row) =>
-          row.movement_type ===
-          'outflow' &&
-          row.status ===
-          'manually_closed' &&
-          Number(
-            row.manual_closed_amount ??
-            0,
-          ) > 0,
+        visible: (row) => canReopenManualBalance(row, 'outflow'),
       },
 
       {
@@ -864,7 +857,7 @@ export class TreasuryBankMovements implements OnInit {
           'lock_open',
 
         tooltip:
-          'Reabrir entrada CxC',
+          'Reabrir saldo cerrado de la entrada',
 
         iconClass:
           'table-action-icon--info',
@@ -873,19 +866,7 @@ export class TreasuryBankMovements implements OnInit {
           'ADMIN_GENERAL',
         ],
 
-        visible: (
-          row,
-        ) =>
-          row.movement_type ===
-          'inflow' &&
-
-          row.status ===
-          'manually_closed' &&
-
-          Number(
-            row.manual_closed_amount ??
-            0,
-          ) > 0,
+        visible: (row) => canReopenManualBalance(row, 'inflow'),
       },
     ];
 
@@ -1014,28 +995,9 @@ export class TreasuryBankMovements implements OnInit {
       entity.TreasuryBankMovementTableRow,
   ): void {
 
-    const manualClosedAmount =
-      Number(
-        row.manual_closed_amount ??
-        0,
-      );
-
-
-    if (
-      !row?.id ||
-
-      row.movement_type !==
-      'inflow' ||
-
-      row.status !==
-      'manually_closed' ||
-
-      manualClosedAmount <= 0
-    ) {
-
+    if (!this.permissions.isAdmin() || !canReopenManualBalance(row, 'inflow')) {
       return;
     }
-
 
     /*
      * Consultamos el movimiento desde el contexto CxC.
@@ -1078,20 +1040,12 @@ export class TreasuryBankMovements implements OnInit {
 
 
           if (
-            !movement?.id ||
-
-            movement.status !==
-            'manually_closed' ||
-
-            Number(
-              movement.manual_closed_amount ??
-              0,
-            ) <= 0
+            !canReopenManualBalance(movement, 'inflow') ||
+            String(movement.id) !== String(row.id)
           ) {
-
+            this.loadBankMovements();
             return;
           }
-
 
           const modalData:
             TreasuryReceivableManualReopenModalData = {
@@ -1236,23 +1190,11 @@ export class TreasuryBankMovements implements OnInit {
     row:
       entity.TreasuryBankMovementTableRow,
   ): void {
-    const manualClosedAmount =
-      Number(
-        row.manual_closed_amount ??
-        0,
-      );
-
-    if (
-      !row?.id ||
-      row.movement_type !==
-      'outflow' ||
-      row.status !==
-      'manually_closed' ||
-      manualClosedAmount <= 0
-    ) {
+    if (!this.permissions.isAdmin() || !canReopenManualBalance(row, 'outflow')) {
       return;
     }
 
+    const manualClosedAmount = Number(row.manual_closed_amount);
     const amount =
       Number(row.amount ?? 0);
 

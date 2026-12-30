@@ -1,3 +1,4 @@
+import { canConfirmCurrentClassification, movementUseBlockReason } from '../../../../config/treasury-classification-review';
 import { treasuryMovementStatusVariant } from '../../../../config/treasury-status-variants';
 import { SearchMultiSelect } from '../../../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { CommonModule } from '@angular/common';
@@ -86,6 +87,7 @@ import {
 
 // Helpers
 import {
+  getTreasuryMovementDescriptionDisplay,
   roundMoney,
 } from '../../../../../../shared/helpers/general-helpers';
 
@@ -148,6 +150,24 @@ const MOVEMENT_COLUMNS: ColumnsConfig[] = [
     label: 'Referencia',
   },
   {
+    key: 'available_amount',
+    label: 'Disponible',
+    type: 'money',
+    align: 'right',
+  },
+  {
+    key: 'classification_label',
+    label: 'Clasificación',
+  },
+  {
+    key: 'classification_review_label',
+    label: 'Revisión',
+    type: 'chip',
+    variantResolver: (row: entity.TreasuryAvailableOutflowTableRow): ColumnVariant =>
+      !row.is_payable || !row.classification ? 'chip-neutral' :
+        row.classification_reviewed ? 'chip-success' : 'chip-warning',
+  },
+  {
     key: 'description_display',
     label: 'Descripción',
   },
@@ -162,12 +182,6 @@ const MOVEMENT_COLUMNS: ColumnsConfig[] = [
   {
     key: 'bank_account_display',
     label: 'Cuenta',
-  },
-  {
-    key: 'available_amount',
-    label: 'Disponible',
-    type: 'money',
-    align: 'right',
   },
   {
     key: 'status_label',
@@ -287,6 +301,8 @@ export class ModalRegularizeHistoricalPayment
 
   readonly loadingMovements =
     signal(false);
+
+  readonly confirmingMovement = signal(false);
 
   readonly saving =
     signal(false);
@@ -445,43 +461,26 @@ export class ModalRegularizeHistoricalPayment
       entity.TreasuryAvailableOutflowTableRow
     >[] = [
       {
-        type:
-          'selectMovement',
-
-        icon:
-          'radio_button_unchecked',
-
-        tooltip:
-          'Seleccionar movimiento',
-
-        visible:
-          (
-            row:
-              entity.TreasuryAvailableOutflowTableRow,
-          ) =>
-            this.selectedMovement()?.id !==
-            row.id,
+        type: 'confirmClassification',
+        icon: 'task_alt',
+        iconClass: 'table-action-icon--success',
+        tooltip: (row) => `Confirmar «${row.classification_label}» y seleccionar para regularizar`,
+        visible: (row) => this.canConfirmForRegularization(row),
+        disabled: () => this.confirmingMovement() || this.loadingMovements() || this.saving(),
       },
       {
-        type:
-          'clearMovementSelection',
-
-        icon:
-          'check_circle',
-
-        tooltip:
-          'Movimiento seleccionado',
-
-        iconClass:
-          'table-action-icon--success',
-
-        visible:
-          (
-            row:
-              entity.TreasuryAvailableOutflowTableRow,
-          ) =>
-            this.selectedMovement()?.id ===
-            row.id,
+        type: 'selectMovement',
+        icon: 'radio_button_unchecked',
+        tooltip: (row) => this.selectionBlockReason(row) ?? 'Seleccionar movimiento',
+        visible: (row) => this.selectedMovement()?.id !== row.id && !this.canConfirmForRegularization(row),
+        disabled: (row) => !!this.selectionBlockReason(row) || this.confirmingMovement() || this.loadingMovements() || this.saving(),
+      },
+      {
+        type: 'clearMovementSelection',
+        icon: 'check_circle',
+        tooltip: 'Quitar selección',
+        iconClass: 'table-action-icon--success',
+        visible: (row) => this.selectedMovement()?.id === row.id,
       },
     ];
 
@@ -674,6 +673,7 @@ export class ModalRegularizeHistoricalPayment
   get canSave(): boolean {
     if (
       this.saving() ||
+      this.confirmingMovement() ||
       this.loadingCatalogs() ||
       this.loadingMovements() ||
       this.form.invalid ||
@@ -686,18 +686,7 @@ export class ModalRegularizeHistoricalPayment
       const movement =
         this.selectedMovement();
 
-      if (!movement) {
-        return false;
-      }
-
-      if (
-        Number(
-          movement.available_amount,
-        ) <
-        this.paymentAmount
-      ) {
-        return false;
-      }
+      return !!movement && !this.selectionBlockReason(movement);
     }
 
     return true;
@@ -775,7 +764,7 @@ export class ModalRegularizeHistoricalPayment
   // CARGA DE MOVIMIENTOS
   // =========================================================
 
-  loadAvailableMovements(): void {
+  loadAvailableMovements(confirmedId?: string): void {
     if (
       this.loadingMovements() ||
       !this.isMatchedTransfer
@@ -828,6 +817,14 @@ export class ModalRegularizeHistoricalPayment
                   row,
                 ),
             );
+
+          // Seleccionar únicamente después de volver a validar revisión y saldo en el servidor.
+          if (confirmedId && this.isMatchedTransfer) {
+            const confirmed = this.availableMovementRows.find(
+              (row) => String(row.id) === confirmedId,
+            );
+            if (confirmed) this.selectMovement(confirmed);
+          }
         },
 
         error: (
@@ -994,7 +991,13 @@ export class ModalRegularizeHistoricalPayment
         entity.TreasuryAvailableOutflowTableRow
       >,
   ): void {
+    if (this.saving() || this.loadingMovements() || this.confirmingMovement() || !this.isMatchedTransfer) return;
+
     switch (event.type) {
+      case 'confirmClassification':
+        this.confirmMovementClassification(event.row);
+        break;
+
       case 'selectMovement':
         this.selectMovement(
           event.row,
@@ -1010,22 +1013,50 @@ export class ModalRegularizeHistoricalPayment
     }
   }
 
-  private selectMovement(
-    row:
-      entity.TreasuryAvailableOutflowTableRow,
-  ): void {
-    if (
-      Number(
-        row.available_amount,
-      ) <
-      this.paymentAmount
-    ) {
-      return;
-    }
+  private hasSufficientBalance(row: entity.TreasuryAvailableOutflowTableRow): boolean {
+    return Number.isFinite(this.paymentAmount) && this.paymentAmount > 0 &&
+      Number(row.available_amount) >= this.paymentAmount;
+  }
 
-    this.selectedMovement.set(
-      row,
-    );
+  private canConfirmForRegularization(row: entity.TreasuryAvailableOutflowTableRow): boolean {
+    return row.movement_type === 'outflow' && row.is_payable &&
+      canConfirmCurrentClassification(row) && this.hasSufficientBalance(row);
+  }
+
+  private selectionBlockReason(row: entity.TreasuryAvailableOutflowTableRow): string | null {
+    if (row.movement_type !== 'outflow') return 'Selecciona una salida bancaria.';
+    return movementUseBlockReason(row) ??
+      (this.hasSufficientBalance(row) ? null : 'El saldo disponible no cubre el pago histórico.');
+  }
+
+  private confirmMovementClassification(row: entity.TreasuryAvailableOutflowTableRow): void {
+    if (!this.canConfirmForRegularization(row) || this.confirmingMovement() || !this.isMatchedTransfer) return;
+
+    this.confirmingMovement.set(true);
+    this.accountsPayableService.updateBankMovementClassification(row.id, {
+      classification: row.classification as entity.TreasuryBankMovementReviewClassification,
+      confirm_only: true,
+      reason: 'Clasificación confirmada al revisar un pago histórico de Cuentas por pagar.',
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.confirmingMovement.set(false)),
+    ).subscribe({
+      next: (response) => {
+        if (!response?.success) return;
+        this.data.onClassificationConfirmed?.();
+        this.clearMovementSelection();
+        this.loadAvailableMovements(String(row.id));
+      },
+      error: () => {
+        // Si otro usuario ya revisó el movimiento, actualizar la tabla sin seleccionarlo.
+        this.loadAvailableMovements();
+      },
+    });
+  }
+
+  private selectMovement(row: entity.TreasuryAvailableOutflowTableRow): void {
+    if (!this.isMatchedTransfer || this.selectionBlockReason(row)) return;
+    this.selectedMovement.set(row);
   }
 
   clearMovementSelection(): void {
@@ -1243,7 +1274,7 @@ export class ModalRegularizeHistoricalPayment
   // =========================================================
 
   closeModal(): void {
-    if (this.saving()) {
+    if (this.saving() || this.confirmingMovement()) {
       return;
     }
 
@@ -1292,6 +1323,8 @@ export class ModalRegularizeHistoricalPayment
           ?.trim() ||
         'Sin contraparte',
 
+      description_display: getTreasuryMovementDescriptionDisplay(row),
+
       status_label:
         this.getMovementStatusLabel(
           row.status,
@@ -1302,10 +1335,10 @@ export class ModalRegularizeHistoricalPayment
           row.classification,
         ),
 
-      classification_review_label:
-        row.classification_reviewed
-          ? 'Revisada'
-          : 'Pendiente',
+      classification_review_label: !row.classification ? 'Sin clasificación'
+        : !row.is_payable ? 'No conciliable'
+        : row.classification_reviewed ? 'Revisada'
+        : canConfirmCurrentClassification(row) ? 'Pendiente' : 'Revisar clasificación',
     };
   }
 

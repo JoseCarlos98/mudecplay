@@ -1,3 +1,4 @@
+import { canConfirmCurrentClassification, movementUseBlockReason } from '../../config/treasury-classification-review';
 import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -1417,10 +1418,7 @@ export class TreasuryAccountsPayable
       return rows.every(
         (row) =>
           row.status === 'unmatched' &&
-          row.requires_classification_review &&
-          this.isReviewClassification(
-            row.classification,
-          ),
+          canConfirmCurrentClassification(row),
       );
     });
 
@@ -1601,10 +1599,8 @@ export class TreasuryAccountsPayable
         iconClass:
           'table-action-icon--success',
 
-        visible: (row) =>
-          row.status === 'unmatched' &&
-          row.requires_classification_review &&
-          !!row.classification,
+        visible: (row) => canConfirmCurrentClassification(row),
+        disabled: () => this.loadingClassification() || this.loadingOutflows(),
       },
 
       {
@@ -1620,26 +1616,8 @@ export class TreasuryAccountsPayable
         type: 'selectMovement',
         icon: 'payments',
 
-        tooltip: (row) => {
-          if (
-            row.requires_classification_review
-          ) {
-            return 'Primero confirma o cambia la clasificación';
-          }
-
-          if (!row.is_payable) {
-            return 'Esta clasificación no es conciliable';
-          }
-
-          if (!this.canSelectMovementForPayment(row)) {
-            return 'El movimiento no tiene saldo disponible para pago';
-          }
-
-          return 'Seleccionar movimiento para pago bancario';
-        },
-
+        tooltip: (row) => movementUseBlockReason(row) ?? 'Seleccionar movimiento para pago bancario',
         disabled: (row) => !this.canSelectMovementForPayment(row),
-
         visible: (row) =>
           this.selectedMovement()?.id !==
           row.id,
@@ -3156,10 +3134,7 @@ export class TreasuryAccountsPayable
     if (
       this.loadingClassification() ||
       this.loadingOutflows() ||
-      !row?.id ||
-      row.status !== 'unmatched' ||
-      !row.classification ||
-      !row.requires_classification_review
+      !canConfirmCurrentClassification(row)
     ) {
       return;
     }
@@ -3172,6 +3147,7 @@ export class TreasuryAccountsPayable
       .updateBankMovementClassification(
         row.id,
         {
+          confirm_only: true,
           classification:
             row.classification as
             entity.TreasuryBankMovementReviewClassification,
@@ -3215,6 +3191,9 @@ export class TreasuryAccountsPayable
         },
 
         error: (error: unknown) => {
+          if (error && typeof error === 'object' && 'status' in error && error.status === 409) {
+            this.loadAvailableOutflows();
+          }
           console.error(
             'Error confirmando clasificación del movimiento:',
             error,
@@ -3232,11 +3211,7 @@ export class TreasuryAccountsPayable
   private canSelectMovementForPayment(
     row: entity.TreasuryAvailableOutflowTableRow,
   ): boolean {
-    const available = Number(row.available_amount);
-    return row.is_payable &&
-      !row.requires_classification_review &&
-      Number.isFinite(available) &&
-      available > 0;
+    return row.movement_type === 'outflow' && !movementUseBlockReason(row);
   }
 
   private selectMovement(row: entity.TreasuryAvailableOutflowTableRow): void {
@@ -4090,9 +4065,11 @@ export class TreasuryAccountsPayable
       return;
     }
 
+    let classificationConfirmed = false;
     const modalData:
       entity.TreasuryRegularizeHistoricalPaymentModalData = {
       payment: row,
+      onClassificationConfirmed: () => { classificationConfirmed = true; },
     };
 
     this.dialogService
@@ -4108,9 +4085,9 @@ export class TreasuryAccountsPayable
             | entity.TreasuryRegularizeHistoricalPaymentResponse
             | null,
         ) => {
-          if (
-            !result?.success
-          ) {
+          if (!result?.success) {
+            // La revisión se guarda incluso si se cancela la regularización.
+            if (classificationConfirmed) this.loadAvailableOutflows();
             return;
           }
 
@@ -4554,20 +4531,6 @@ export class TreasuryAccountsPayable
   // =========================================================
   // HELPERS
   // =========================================================
-  private isReviewClassification(
-    value: string | null | undefined,
-  ): value is entity.TreasuryBankMovementReviewClassification {
-    return [
-      'transferencia_salida',
-      'traspaso_interno_salida',
-      'pago_tercero',
-      'gasto_por_comprobar',
-      'prestamo',
-      'impuesto',
-      'caja_chica',
-    ].includes(String(value ?? ''));
-  }
-
   private getBankAccountDisplay(
     row: entity.TreasuryAvailableOutflow,
   ): string {

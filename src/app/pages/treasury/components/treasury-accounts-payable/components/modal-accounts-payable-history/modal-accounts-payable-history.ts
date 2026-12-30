@@ -442,7 +442,9 @@ export class ModalAccountsPayableHistory
 
       case 'classification_changed':
       case 'classification_change':
-        return 'Clasificación actualizada';
+        return action.metadata?.['classification_confirmed'] === true
+          ? 'Clasificación confirmada'
+          : 'Clasificación actualizada';
 
       default:
         return this.humanizeText(

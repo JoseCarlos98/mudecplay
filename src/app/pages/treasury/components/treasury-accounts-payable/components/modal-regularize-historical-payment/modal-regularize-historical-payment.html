@@ -1,9 +1,9 @@
-<div class="c-modal c-modal--record-action treasury-history-layout regularize-historical-payment-modal" [attr.aria-busy]="loadingCatalogs() || loadingMovements() || saving()">
+<div class="c-modal c-modal--record-action treasury-history-layout regularize-historical-payment-modal" [attr.aria-busy]="loadingCatalogs() || loadingMovements() || confirmingMovement() || saving()">
 
   <app-module-header title="Regularizar pago histórico" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-  <div class="c-modal-record-action__body regularize-historical-payment-modal__body">
+  <div class="c-modal-record-action__body regularize-historical-payment-modal__body" [attr.inert]="confirmingMovement() || saving() ? '' : null">
 
     <!-- ===============================================
          PAGO HISTÓRICO
@@ -155,6 +155,8 @@
                 '1.2-2'
                 }}
               </strong>.
+              Si la revisión está pendiente, confirma la clasificación para seleccionar la salida.
+              La confirmación se guarda aunque cierres el formulario sin regularizar el pago.
             </span>
           </div>
 
@@ -471,16 +473,17 @@
        =============================================== -->
 
   <app-btns-section class="regularize-historical-payment-modal__footer" type="save" saveMode="action" form="form" cancelLabel="Cerrar"
-    saveLabel="Regularizar pago" [cancelDisabled]="saving()" [saveDisabled]="!canSave"
+    saveLabel="Regularizar pago" [cancelDisabled]="saving() || confirmingMovement()" [saveDisabled]="!canSave"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 
   <app-loading-overlay [visible]="
       loadingCatalogs() ||
       loadingMovements() ||
+      confirmingMovement() ||
       saving()
     " [fullscreen]="false" [text]="
-      saving()
+      confirmingMovement() ? 'Confirmando clasificación...' : saving()
         ? 'Regularizando pago...'
         : 'Cargando información...'
     ">
