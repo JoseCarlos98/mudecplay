@@ -284,6 +284,10 @@ export interface TreasuryPendingReceivableFilters {
 }
 
 
+export interface TreasuryRegisteredReceivableFilters extends TreasuryPendingReceivableFilters {
+  statuses?: Array<'pending' | 'partial' | 'collected'>;
+}
+
 // =========================================================
 // CxC PENDIENTES:
 // FILA

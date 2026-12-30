@@ -1019,6 +1019,10 @@
     }
     strong { color: var(--color-secundary); font-size: .8rem; }
     span { color: #526174; font-size: .74rem; }
+    .classification-bulk-selection__outside {
+      font-weight: 600;
+      color: #92400e;
+    }
   }
 
   &__actions {
@@ -1038,6 +1042,7 @@
     }
   }
   &__action { display: inline-flex; max-width: 100%; }
+  &__actions .classification-bulk-selection__clear { min-width: 32px; padding: .3rem; }
 }
 
 @container cxc-panel (max-width: 430px) {
@@ -1214,3 +1219,94 @@
   .c-actions-cells > div { gap: 3px; }
   .c-actions-cells button { width: 32px !important; height: 36px !important; }
 }
+
+// Pestañas de consulta con el patrón del panel derecho de CxP.
+.accounts-receivable-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  margin: 0;
+  border: 1px solid #e4e7ec;
+  border-radius: 0.7rem;
+  background: #f8fafc;
+}
+
+.accounts-receivable-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.4rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #475467;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  mat-icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    font-size: 1.15rem;
+  }
+
+  &:hover {
+    color: var(--color-primary-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-strong);
+    outline-offset: 2px;
+  }
+
+  &--active {
+    background: #fff;
+    border-color: rgba(30, 134, 177, 0.28);
+    color: var(--color-primary-strong);
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.08);
+  }
+}
+
+@media (max-width: 640px) {
+  .accounts-receivable-mode-tab {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+}
+
+
+
+// El chip del movimiento usa los mismos tonos que la tabla y su historial.
+.selected-bank-movement__chip {
+  &.chip-neutral { color: var(--table-chip-neutral-fg) !important; background: var(--table-chip-neutral-bg); }
+  &.chip-success { color: var(--table-chip-success-fg) !important; background: var(--table-chip-success-bg); }
+  &.chip-warning { color: var(--table-chip-warning-fg) !important; background: var(--table-chip-warning-bg); }
+  &.chip-closed { color: var(--table-chip-closed-fg) !important; background: var(--table-chip-closed-bg); }
+  &.chip-danger { color: var(--table-chip-danger-fg) !important; background: var(--table-chip-danger-bg); }
+}
+.collection-preparation__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+  min-width: 0;
+}
+.collection-preparation__summary .collection-preparation__outside {
+  color: #92400e;
+  font-weight: 600;
+}
+.collection-draft-issue {
+  margin: 0;
+  padding: .65rem .8rem;
+  border: 1px solid #fde68a;
+  border-radius: .65rem;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: .8rem;
+  overflow-wrap: anywhere;
+}
+.accounts-receivable-mode-tab:disabled { cursor: default; opacity: .7; }
