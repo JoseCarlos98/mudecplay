@@ -712,3 +712,9 @@
     .movement-summary__header { align-items: flex-start; }
   }
 }
+
+
+.movement-history-modal .collection-history-card__reverse-button {
+  @include history.treasury-reverse-action;
+  flex: 0 0 auto;
+}

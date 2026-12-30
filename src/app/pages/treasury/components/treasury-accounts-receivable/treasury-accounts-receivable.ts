@@ -3609,7 +3609,14 @@ export class TreasuryAccountsReceivable
         ModalReceivableMovementHistory,
         modalData,
         'large',
-      );
+      )
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((changed: boolean | undefined) => {
+        if (!changed) return;
+        this.clearCollectionSelection();
+        this.reloadCollectionTables();
+      });
   }
 
   private normalizeAmountFilter(

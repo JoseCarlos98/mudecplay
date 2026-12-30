@@ -62,6 +62,13 @@ import {
   TreasuryAccountsReceivableService,
 } from '../../services/treasury-accounts-receivable.service';
 
+import { PermissionsService } from '../../../../../../auth/services/permissions.service';
+import { DialogService } from '../../../../../../shared/services/dialog.service';
+import {
+  ModalAccountsReceivableReverseCollection,
+  isBankCollectionReversible,
+} from '../modal-accounts-receivable-reverse-collection/modal-accounts-receivable-reverse-collection';
+
 
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
@@ -110,7 +117,8 @@ export class ModalReceivableMovementHistory
   private readonly dialogRef =
     inject(
       MatDialogRef<
-        ModalReceivableMovementHistory
+        ModalReceivableMovementHistory,
+        boolean
       >,
     );
 
@@ -134,6 +142,12 @@ export class ModalReceivableMovementHistory
   readonly headerConfig =
     HEADER_CONFIG;
 
+
+  private readonly permissions = inject(PermissionsService);
+  private readonly dialogService = inject(DialogService);
+
+  readonly historyChanged = signal(false);
+  readonly reversing = signal(false);
 
   readonly loading =
     signal(
@@ -329,6 +343,41 @@ export class ModalReceivableMovementHistory
       );
   }
 
+
+  // =======================================================
+  // REVERSIÓN DEL COBRO COMPLETO DESDE EL MOVIMIENTO
+  // =======================================================
+
+  canReverseCollection(
+    collection: entity.TreasuryReceivableBankMovementHistoryCollection,
+  ): boolean {
+    return this.permissions.isAdmin() &&
+      isBankCollectionReversible(this.movement, collection);
+  }
+
+  openReverseCollection(
+    collection: entity.TreasuryReceivableBankMovementHistoryCollection,
+  ): void {
+    const movement = this.movement;
+    if (!movement || this.loading() || this.reversing() ||
+        !this.canReverseCollection(collection)) {
+      return;
+    }
+
+    const data: entity.TreasuryReverseCollectionModalData = { movement, collection };
+    this.reversing.set(true);
+    this.dialogService.open(ModalAccountsReceivableReverseCollection, data, 'medium')
+      .afterClosed()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.reversing.set(false)),
+      )
+      .subscribe((result: entity.TreasuryReverseCollectionResponse | null) => {
+        if (!result?.success) return;
+        this.historyChanged.set(true);
+        this.loadHistory();
+      });
+  }
 
   // =======================================================
   // LABELS: MOVIMIENTO / COLLECTION
@@ -837,6 +886,7 @@ export class ModalReceivableMovementHistory
   closeModal():
     void {
 
-    this.dialogRef.close();
+    if (this.reversing()) return;
+    this.dialogRef.close(this.historyChanged());
   }
 }

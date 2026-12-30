@@ -1,0 +1,9 @@
+// Reutilizamos exactamente la distribución de CxP en el ámbito de este modal.
+@use '../../../treasury-accounts-payable/components/modal-accounts-payable-reverse-payment/modal-accounts-payable-reverse-payment';
+
+.accounts-receivable-reverse-collection-modal {
+  .reverse-payment-applications__table { min-width: 28rem; }
+  .reverse-payment-applications__expense-col { width: 24%; }
+  .reverse-payment-applications__concept-col { width: 52%; }
+  .reverse-payment-applications__amount-col { width: 24%; }
+}

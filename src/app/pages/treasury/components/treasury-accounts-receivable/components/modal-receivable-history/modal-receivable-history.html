@@ -18,13 +18,13 @@
            RESUMEN DE LA CxC
            ============================================= -->
 
-      <section class="c-modal-summary c-modal-summary--record receivable-summary-card">
+      <section class="c-modal-summary c-modal-summary--record concept-summary-card">
 
-        <div class="receivable-summary-card__header">
+        <div class="concept-summary-card__header">
 
-          <div class="receivable-summary-card__identity">
+          <div class="concept-summary-card__identity">
 
-            <span class="receivable-summary-card__icon">
+            <span class="concept-summary-card__icon">
 
               <mat-icon>
                 receipt_long
@@ -49,7 +49,7 @@
 
 
           <span
-            class="receivable-status"
+            class="concept-status"
             [ngClass]="financialStatusClass">
 
             {{ financialStatusLabel }}
@@ -59,7 +59,7 @@
         </div>
 
 
-        <div class="receivable-summary-card__grid">
+        <div class="concept-summary-card__grid">
 
           <div>
 
@@ -112,7 +112,19 @@
 
           </div>
 
+          <div>
+            <span>Fecha de emisión</span>
+            <strong>{{ response.receivable.issue_date | date:'dd/MM/yyyy':'UTC' }}</strong>
+          </div>
+
         </div>
+
+        @if (response.receivable.cfdi_uuid) {
+          <div class="concept-summary-card__uuid">
+            <span>UUID</span>
+            <strong>{{ response.receivable.cfdi_uuid }}</strong>
+          </div>
+        }
 
       </section>
 
@@ -201,7 +213,7 @@
           <div>
 
             <span>
-              Pendiente
+              Saldo pendiente
             </span>
 
             <strong class="current-balances__pending">
@@ -258,9 +270,9 @@
            BITÁCORA
            ============================================= -->
 
-      <section class="collection-history">
+      <section class="payment-history">
 
-        <div class="collection-history__header">
+        <div class="payment-history__header">
 
           <div>
 
@@ -275,7 +287,7 @@
           </div>
 
 
-          <span class="collection-history__count">
+          <span class="payment-history__count">
             {{ timelineEvents.length }}
           </span>
 
@@ -286,7 +298,7 @@
           timelineEvents.length > 0
         ) {
 
-          <div class="collection-timeline">
+          <div class="payment-timeline">
 
             @for (
               event
@@ -295,14 +307,14 @@
             ) {
 
               <article
-                class="collection-event"
+                class="payment-event"
                 [ngClass]="
                   getEventClass(
                     event
                   )
                 ">
 
-                <div class="collection-event__marker">
+                <div class="payment-event__marker">
 
                   <mat-icon>
                     {{
@@ -315,9 +327,9 @@
                 </div>
 
 
-                <div class="collection-event__content">
+                <div class="payment-event__content">
 
-                  <header class="collection-event__header">
+                  <header class="payment-event__header">
 
                     <div>
 
@@ -341,7 +353,7 @@
                     </div>
 
 
-                    <div class="collection-event__header-right">
+                    <div class="payment-event__header-right">
 
                       @if (
                         canReverseEvent(
@@ -351,9 +363,9 @@
 
                         <button
                           type="button"
-                          class="collection-event__reverse-button"
-                          title="Revertir esta aplicación de cobro" aria-label="Revertir esta aplicación de cobro"
-                          [disabled]="loading()"
+                          class="payment-event__reverse-button"
+                          matTooltip="Revertir el cobro completo y todas sus aplicaciones" [attr.aria-label]="'Revertir cobro completo #' + event.item.collection.id"
+                          [disabled]="loading() || reversing()"
                           (click)="
                             openReverseCollection(
                               event.item
@@ -403,7 +415,7 @@
                   </header>
 
 
-                  <div class="collection-event__amounts">
+                  <div class="payment-event__amounts">
 
                     <div>
 
@@ -443,7 +455,7 @@
                     </div>
 
 
-                    <span class="collection-event__arrow">
+                    <span class="payment-event__arrow">
 
                       <mat-icon>
                         arrow_forward
@@ -473,12 +485,12 @@
                   </div>
 
 
-                  <div class="collection-event__details">
+                  <div class="payment-event__details">
 
                     <div>
 
                       <span>
-                        Collection
+                        Cobro
                       </span>
 
                       <strong>
@@ -491,7 +503,7 @@
                     <div>
 
                       <span>
-                        Application
+                        Aplicación
                       </span>
 
                       <strong>
@@ -503,17 +515,9 @@
 
                     <div>
 
-                      <span>
-                        Origen
-                      </span>
+                      <span>Método</span>
 
-                      <strong>
-                        {{
-                          getOriginLabel(
-                            event.item.collection.origin
-                          )
-                        }}
-                      </strong>
+                      <strong>Transferencia</strong>
 
                     </div>
 
@@ -584,7 +588,7 @@
                     as eventReason
                   ) {
 
-                    <p class="collection-event__reason">
+                    <p class="payment-event__reason">
 
                       <mat-icon>
                         notes
@@ -608,7 +612,7 @@
 
         } @else if (!loading()) {
 
-          <div class="collection-history-empty">
+          <div class="payment-history-empty">
 
             <mat-icon>
               history
@@ -627,7 +631,7 @@
 
     } @else if (!loading()) {
 
-      <div class="collection-history-empty">
+      <div class="payment-history-empty">
 
         <mat-icon>
           error_outline

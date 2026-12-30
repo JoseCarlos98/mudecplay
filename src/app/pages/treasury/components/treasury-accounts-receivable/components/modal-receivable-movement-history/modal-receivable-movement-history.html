@@ -331,6 +331,17 @@
                     </strong>
 
 
+                    @if (canReverseCollection(collection)) {
+                      <button type="button" class="collection-history-card__reverse-button"
+                        [disabled]="loading() || reversing()"
+                        matTooltip="Revertir el cobro completo y sus aplicaciones"
+                        [attr.aria-label]="'Revertir cobro completo #' + collection.id"
+                        (click)="openReverseCollection(collection)">
+                        <mat-icon aria-hidden="true">undo</mat-icon>
+                        <span>Revertir</span>
+                      </button>
+                    }
+
                     <span
                       class="collection-status"
                       [ngClass]="

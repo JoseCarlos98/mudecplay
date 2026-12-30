@@ -1,0 +1,161 @@
+<div class="c-modal c-modal--record-action treasury-history-layout accounts-payable-reverse-payment-modal accounts-receivable-reverse-collection-modal"
+  [attr.aria-busy]="saving()">
+
+  <app-module-header title="Revertir cobro aplicado" [config]="headerConfig" (action)="closeModal()">
+  </app-module-header>
+
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record reverse-payment-card">
+      <div class="reverse-payment-card__header">
+        <div class="reverse-payment-card__identity">
+          <span class="reverse-payment-card__icon"><mat-icon aria-hidden="true">undo</mat-icon></span>
+          <div>
+            <span>Referencia del cobro</span>
+            <strong>{{ referenceDisplay }}</strong>
+          </div>
+        </div>
+        <span class="reverse-payment-status">Cobro activo</span>
+      </div>
+
+      <div class="reverse-payment-card__grid">
+        <div>
+          <span>Cobro</span>
+          <strong>#{{ collection.id }}</strong>
+        </div>
+        <div>
+          <span>Empresa</span>
+          <strong>{{ movement.company?.name || 'Empresa no identificada' }}</strong>
+        </div>
+        <div>
+          <span>Banco</span>
+          <strong>{{ movement.bank?.name || 'Sin banco' }}</strong>
+        </div>
+        <div>
+          <span>Cuenta</span>
+          <strong>{{ accountDisplay }}</strong>
+        </div>
+        <div>
+          <span>Fecha del cobro</span>
+          <strong>{{ collection.collection_date | date:'dd/MM/yyyy':'UTC' }}</strong>
+        </div>
+        <div>
+          <span>Método</span>
+          <strong>Transferencia</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="reverse-payment-amounts" aria-label="Impacto en el movimiento bancario">
+      <article matTooltip="Importe del cobro completo que se revertirá.">
+        <span class="reverse-payment-amounts__icon reverse-payment-amounts__icon--danger">
+          <mat-icon aria-hidden="true">payments</mat-icon>
+        </span>
+        <div>
+          <span>Cobro a revertir</span>
+          <strong class="reverse-payment-amount--danger">{{ collectionAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        </div>
+      </article>
+      <article matTooltip="Saldo disponible del movimiento antes de la reversión.">
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">account_balance_wallet</mat-icon></span>
+        <div>
+          <span>Disponible actual</span>
+          <strong>{{ currentAvailableAmount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        </div>
+      </article>
+      <article matTooltip="Saldo disponible del movimiento después de revertir el cobro.">
+        <span class="reverse-payment-amounts__icon reverse-payment-amounts__icon--success">
+          <mat-icon aria-hidden="true">restore</mat-icon>
+        </span>
+        <div>
+          <span>Disponible después</span>
+          <strong class="reverse-payment-amount--success">{{ availableAfterReverse | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        </div>
+      </article>
+      <article matTooltip="Importe que permanecerá aplicado al movimiento después de la reversión.">
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">receipt_long</mat-icon></span>
+        <div>
+          <span>Aplicado después</span>
+          <strong>{{ appliedAfterReverse | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        </div>
+      </article>
+    </section>
+
+    <section class="reverse-payment-applications">
+      <header class="reverse-payment-applications__header">
+        <div class="reverse-payment-applications__identity">
+          <mat-icon aria-hidden="true">list_alt</mat-icon>
+          <div>
+            <h3>Facturas que recuperarán saldo</h3>
+            <span>{{ activeApplications.length }} {{ activeApplications.length === 1 ? 'aplicación activa' : 'aplicaciones activas' }}</span>
+          </div>
+        </div>
+        <strong class="reverse-payment-applications__total" matTooltip="Importe total de las aplicaciones activas.">
+          {{ restoredApplicationsAmount | currency:'MXN':'symbol':'1.2-2' }}
+        </strong>
+      </header>
+      <div class="reverse-payment-applications__viewport" tabindex="0"
+        role="region" aria-label="Detalle de las aplicaciones activas">
+        <table class="reverse-payment-applications__table" aria-label="Facturas afectadas por la reversión">
+          <colgroup>
+            <col class="reverse-payment-applications__expense-col">
+            <col class="reverse-payment-applications__concept-col">
+            <col class="reverse-payment-applications__amount-col">
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">Factura</th>
+              <th scope="col">Cliente</th>
+              <th scope="col">Importe</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (application of activeApplications; track application.id) {
+              <tr>
+                <td><strong>{{ application.folio || ('CxC #' + application.account_receivable_id) }}</strong></td>
+                <td>{{ application.receiver_name || 'Cliente no identificado' }}</td>
+                <td class="reverse-payment-applications__amount">
+                  <strong>{{ application.applied_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="reverse-payment-applications__empty">No hay aplicaciones activas para revertir.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="reverse-payment-warning">
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <div>
+        <strong>Esta acción revertirá el cobro completo</strong>
+        @if (manualClosedAmount > 0) {
+          <p>El cierre manual de {{ manualClosedAmount | currency:'MXN':'symbol':'1.2-2' }} permanecerá sin cambios.</p>
+        }
+        <p>El importe regresará al saldo disponible del movimiento en Tesorería y las facturas relacionadas recuperarán su saldo pendiente. El cobro se conservará en el historial como revertido. Los saldos se revalidan al confirmar.</p>
+      </div>
+    </section>
+
+    @if (!validSnapshot) {
+      <div class="c-modal-help c-modal-help--info" role="status">
+        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <div class="c-modal-help__content">El cobro o sus aplicaciones no presentan saldos válidos para revertir. Cierra el modal y actualiza el historial.</div>
+      </div>
+    }
+
+    <form id="treasury-reverse-bank-collection-form" class="c-modal-record-action__form reverse-payment-form"
+      autocomplete="off" [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-field formControlName="reason" label="Motivo de la reversión" type="text"
+        [maxLength]="500" [showInfo]="true"
+        infoTooltip="Escribe un motivo claro de al menos 5 caracteres (máximo 500). Se guardará en la bitácora.">
+      </app-input-field>
+    </form>
+  </div>
+
+  <app-btns-section type="save" saveMode="action" form="treasury-reverse-bank-collection-form"
+    cancelLabel="Cerrar" [saveLabel]="saving() ? 'Revirtiendo…' : 'Revertir cobro'" saveVariant="danger"
+    [cancelDisabled]="saving()" [saveDisabled]="!canSave" (action)="onBtnsSectionAction($event)">
+  </app-btns-section>
+  <app-loading-overlay [visible]="saving()" [fullscreen]="false" text="Revirtiendo cobro...">
+  </app-loading-overlay>
+</div>
