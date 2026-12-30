@@ -81,7 +81,11 @@
             }
 
             <small class="c-form-field-helper">
-              Formatos permitidos: .txt y .pdf.
+              @if (retryPending) {
+                Se conservarán las filas procesadas. Quita el archivo para cambiar de cuenta.
+              } @else {
+                Formatos permitidos: .txt y .pdf.
+              }
             </small>
           </div>
         </div>
@@ -94,8 +98,8 @@
 
         <button type="button" class="btn-primary treasury-upload-actions__import" (click)="importMovements()"
           [disabled]="importDisabled">
-          <mat-icon>upload</mat-icon>
-          <span>Importar movimientos</span>
+          <mat-icon>{{ retryPending ? 'refresh' : 'upload' }}</mat-icon>
+          <span>{{ retryPending ? 'Reintentar filas con errores' : 'Importar movimientos' }}</span>
         </button>
       </div>
     </section>

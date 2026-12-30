@@ -50,6 +50,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     message: 'Importa movimientos desde archivos bancarios TXT o PDF.',
     items: [
       'Selecciona la cuenta bancaria a la que pertenece el archivo antes de cargarlo.',
+      'Si hay errores, reintenta aquí o vuelve a cargar el mismo archivo y confirma el reintento.',
       'El resultado muestra las filas procesadas, duplicadas, omitidas y con errores.',
     ],
     kind: 'info',
@@ -128,6 +129,10 @@ export class TreasuryBankMovementUpload implements OnInit {
   // =========================================================
   // GETTERS UI
   // =========================================================
+
+  get retryPending(): boolean {
+    return this.importResult?.status === 'processed_with_errors' && this.importResult.error_rows > 0;
+  }
 
   get importDisabled(): boolean {
     return this.form.invalid || !this.selectedFile || this.uploading();
@@ -219,6 +224,8 @@ export class TreasuryBankMovementUpload implements OnInit {
   }
 
   removeSelectedFile(): void {
+    if (this.retryPending) this.importResult = null;
+    this.form.controls.bank_account_id.enable({ emitEvent: false });
     this.selectedFile = null;
 
     if (this.fileInput?.nativeElement) {
@@ -251,6 +258,7 @@ export class TreasuryBankMovementUpload implements OnInit {
       return;
     }
 
+    this.removeSelectedFile();
     this.importResult = null;
     this.selectedFile = file;
   }
@@ -303,14 +311,24 @@ export class TreasuryBankMovementUpload implements OnInit {
     formData.append('bank_account_id', String(bankAccountId));
     formData.append('file', this.selectedFile);
 
+    if (this.retryPending && this.importResult) {
+      formData.append('retry_import_id', String(this.importResult.import_file_id));
+    }
+    this.form.controls.bank_account_id.disable({ emitEvent: false });
     this.uploading.set(true);
 
     this.treasuryService
       .importBankMovements(formData)
-      .pipe(finalize(() => this.uploading.set(false)))
+      .pipe(finalize(() => {
+        this.uploading.set(false);
+        if (!this.retryPending) this.form.controls.bank_account_id.enable({ emitEvent: false });
+      }))
       .subscribe({
         next: (response) => {
           this.importResult = response;
+
+          // Conservar el archivo y la cuenta para recuperar solo las filas fallidas.
+          if (this.retryPending) return;
 
           if (response?.success === true) {
             /**

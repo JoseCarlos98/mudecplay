@@ -42,7 +42,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     title: '¿Cómo funciona este módulo?',
     message: 'Consulta el resultado de cada importación de movimientos bancarios.',
     items: [
-      'Procesado con errores indica que la importación tuvo incidencias.',
+      'Para recuperar filas con errores, carga el archivo original en la misma cuenta y elige «Reintentar filas con errores».',
       'Revisa los conteos de filas insertadas, duplicadas y con errores antes de continuar con los movimientos.',
       'Puedes seleccionar varias empresas, bancos, cuentas y estatus; los filtros se combinan al buscar.',
     ],

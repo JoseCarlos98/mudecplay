@@ -14,11 +14,13 @@ import {
 
 import {
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   FormBuilder,
@@ -585,6 +587,9 @@ export class TreasuryAccountsReceivable
     inject(
       CatalogsService,
     );
+
+  private readonly destroyRef = inject(DestroyRef);
+  private movementChangeConfirmationOpen = false;
 
   private readonly dialogService =
     inject(
@@ -1164,7 +1169,7 @@ export class TreasuryAccountsReceivable
         const movement =
           this.selectedMovement();
 
-        if (!movement) {
+        if (!movement || !this.canSelectMovementForCollection(movement)) {
           return false;
         }
 
@@ -1545,22 +1550,16 @@ export class TreasuryAccountsReceivable
                 ),
             );
 
-          const selected =
-            this.selectedMovement();
+          const selected = this.selectedMovement();
+          if (!selected) return;
 
-          if (
-            selected &&
-            !this
-              .availableInflowRows
-              .some(
-                (
-                  row,
-                ) =>
-                  row.id ===
-                  selected.id,
-              )
-          ) {
-
+          const visible = this.availableInflowRows.find(row => row.id === selected.id);
+          if (visible) {
+            // Refrescar el saldo sin redistribuir los importes del borrador.
+            this.selectedMovement.set(visible);
+          } else if (!this.hasPreparedCollection()) {
+            // Paginar, ordenar o filtrar puede ocultar una entrada aún válida.
+            // Las acciones que invalidan el cobro lo limpian explícitamente.
             this.clearCollectionSelection();
           }
         },
@@ -2483,15 +2482,10 @@ export class TreasuryAccountsReceivable
           }
 
 
-          /*
-           * El residual quedó cerrado y el movimiento
-           * dejará de formar parte de available-inflows.
-           *
-           * También limpiamos las CxC seleccionadas
-           * porque ya no pueden utilizar ese movimiento.
-           */
-          this.clearCollectionSelection();
-
+          // Cerrar el saldo de otra entrada no invalida el cobro preparado.
+          if (this.selectedMovement()?.id === movement.id) {
+            this.clearCollectionSelection();
+          }
 
           /*
            * Refrescamos ambos paneles.
@@ -2504,44 +2498,50 @@ export class TreasuryAccountsReceivable
   }
 
 
-  private selectMovement(
-    row:
-      TreasuryAvailableInflowTableRow,
-  ): void {
+  private hasPreparedCollection(): boolean {
+    return this.selectedApplications().size > 0 || this.selectedReceivables().size > 0;
+  }
 
-    if (row.movement_type !== 'inflow' || movementUseBlockReason(row)) {
+  private canSelectMovementForCollection(row: TreasuryAvailableInflowTableRow): boolean {
+    return row.movement_type === 'inflow' && !movementUseBlockReason(row);
+  }
+
+  private selectMovement(row: TreasuryAvailableInflowTableRow): void {
+    if (this.movementChangeConfirmationOpen || !this.canSelectMovementForCollection(row)) return;
+
+    const current = this.selectedMovement();
+    if (!current || current.id === row.id || !this.hasPreparedCollection()) {
+      this.selectedMovement.set(row);
       return;
     }
 
-    const current =
-      this.selectedMovement();
+    const previousId = current.id;
+    const nextId = row.id;
+    const applications = this.selectedApplications();
+    const receivables = this.selectedReceivables();
 
-    if (
-      current &&
-      current.id !==
-      row.id
-    ) {
+    this.movementChangeConfirmationOpen = true;
+    this.dialogService.confirm({
+      title: 'Cambiar movimiento para cobro',
+      message: 'Tienes un cobro preparado. Si cambias de movimiento, se quitarán las cuentas por cobrar seleccionadas y sus importes. No se registrará ningún cobro.',
+      confirmText: 'Cambiar movimiento',
+      cancelText: 'Cancelar',
+      variant: 'primary',
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.movementChangeConfirmationOpen = false; }),
+    ).subscribe((confirmed) => {
+      if (confirmed !== true || this.selectedMovement()?.id !== previousId ||
+          this.selectedApplications() !== applications || this.selectedReceivables() !== receivables) return;
 
-      this.selectedApplications.set(
-        new Map<
-          number,
-          number
-        >(),
-      );
+      // La tabla pudo recargarse mientras se mostraba el aviso.
+      const fresh = this.availableInflowRows.find(item => item.id === nextId);
+      if (!fresh || !this.canSelectMovementForCollection(fresh)) return;
 
-      this.selectedReceivables.set(
-        new Map<
-          number,
-          TreasuryPendingReceivableTableRow
-        >(),
-      );
-    }
-
-    this.selectedMovement.set(
-      row,
-    );
+      this.clearCollectionSelection();
+      this.selectedMovement.set(fresh);
+    });
   }
-
 
   // =======================================================
   // ACCIONES: CxC

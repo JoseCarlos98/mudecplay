@@ -175,6 +175,7 @@ export interface TreasuryImportBankMovementsResponse {
   duplicate_rows: number;
   skipped_rows: number;
   error_rows: number;
+  failed_rows?: number[];
 
   message: string;
 }
