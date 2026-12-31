@@ -15,12 +15,14 @@ import {
 
 import {
   catchError,
-  debounceTime,
   EMPTY,
-  filter,
   finalize,
   merge,
+  type Observable,
   Subject,
+  switchMap,
+  takeUntil,
+  timer,
   tap,
 } from 'rxjs';
 
@@ -31,6 +33,7 @@ import {
 import {
   MatIconModule,
 } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import {
   MatPaginatorModule,
@@ -83,6 +86,7 @@ import {
   DataTable,
 } from '../../../../shared/ui/data-table/data-table';
 
+import { BtnsSection, ModuleFooterAction } from '../../../../shared/ui/btns-section/btns-section';
 import {
   LoadingOverlay,
 } from '../../../../shared/ui/loading-overlay/loading-overlay';
@@ -202,7 +206,7 @@ const DETAIL_COLUMNS:
     },
     {
       key: 'groupDisplayName',
-      label: 'Sobrenombre',
+      label: 'Grupo homologado',
     },
     {
       key: 'registeredName',
@@ -413,7 +417,9 @@ interface ExpenseAnalysisStoredState {
     ReactiveFormsModule,
 
     MatIconModule,
+    MatTooltipModule,
     MatPaginatorModule,
+    BtnsSection,
 
     InputDate,
     InputField,
@@ -509,6 +515,8 @@ export class ExpenseAnalysis
       false,
     );
 
+  readonly awaitingFilters = signal(false);
+
   readonly breakdownSearch =
     signal(
       '',
@@ -541,6 +549,8 @@ export class ExpenseAnalysis
     >(
       null,
     );
+
+  private readonly appliedFilters = signal<entity.ExpenseAnalysisFilters | null>(null);
 
   readonly summary =
     computed(
@@ -581,7 +591,7 @@ export class ExpenseAnalysis
       () => {
 
         return (
-          this.response()
+          (this.loading() ? null : this.response())
             ?.rows ??
           []
         )
@@ -653,20 +663,15 @@ export class ExpenseAnalysis
       [],
     );
 
+  private readonly selectedClassificationId = signal<number | null>(null);
+
   readonly groupOptions =
     computed<
       Catalog[]
     >(
       () => {
 
-        const classificationId =
-          this.getNumberId(
-            this.filtersForm
-              .get(
-                'classificationId',
-              )
-              ?.value,
-          );
+        const classificationId = this.selectedClassificationId();
 
         return this
           .groupCatalog()
@@ -933,178 +938,121 @@ export class ExpenseAnalysis
   // RECARGA
   // ==========================================================
 
-  private readonly reload$ =
-    new Subject<void>();
+  private readonly requests$ = new Subject<{
+    filters: entity.ExpenseAnalysisFilters;
+    ready: boolean;
+    delay: number;
+  }>();
+  private readonly exportInvalidated$ = new Subject<void>();
+  private lastRequestedSignature: string | null = null;
+  private lastScopeSignature: string | null = null;
 
-  private lastRegularFilterSignature =
-    '';
-
-
-  // ==========================================================
-  // INIT
-  // ==========================================================
-
-  ngOnInit():
-    void {
-
+  ngOnInit(): void {
     this.restoreState();
+    this.reconcileHomologation('restore');
 
-    // Estado efectivo inicial de los filtros.
-    // Evita que un blur sin cambios reales vuelva a consultar.
-    this.syncRegularFilterSignature();
+    // Una única secuencia de carga: al cambiar el filtro se cancelan tanto
+    // la espera de escritura como la llamada HTTP anterior.
+    this.requests$.pipe(
+      switchMap(({ filters, ready, delay }) => {
+        this.awaitingFilters.set(!ready);
+        if (!ready) {
+          this.loading.set(false);
+          return EMPTY;
+        }
 
-    this.filtersForm
-      .get(
-        'classificationId',
-      )
-      ?.valueChanges
-      .pipe(
-        takeUntilDestroyed(
-          this.destroyRef,
-        ),
-      )
-      .subscribe(
-        () => {
-
-          this.filtersForm
-            .get(
-              'groupId',
-            )
-            ?.setValue(
-              null,
-              {
-                emitEvent:
-                  false,
-              },
-            );
-        },
-      );
-
-    this.watchAutocompleteControl(
-      'projectId',
-    );
-
-    this.watchAutocompleteControl(
-      'supplierId',
-    );
-
-    this.watchAutocompleteControl(
-      'productId',
-    );
-
-    const regularFilterChanges$ =
-      merge(
-
-        this.filtersForm.controls.dateRange.valueChanges,
-
-        this.filtersForm.controls.classificationId.valueChanges,
-
-        this.filtersForm.controls.classificationState.valueChanges,
-
-        this.filtersForm.controls.groupId.valueChanges,
-
-        this.filtersForm.controls.groupState.valueChanges,
-
-        this.filtersForm.controls.registeredName.valueChanges,
-
-        this.filtersForm.controls.amountMin.valueChanges,
-
-        this.filtersForm.controls.amountMax.valueChanges,
-
-        this.filtersForm.controls.origin.valueChanges,
-
-        this.filtersForm.controls.isExtraWork.valueChanges,
-
-        this.filtersForm.controls.search.valueChanges,
-
-      )
-        .pipe(
-
-          debounceTime(
-            500,
-          ),
-
-          filter(
-            () => {
-
-              const dateRange =
-                this.filtersForm
-                  .controls
-                  .dateRange
-                  .value;
-
-              if (
-                !dateRange
-              ) {
-
-                return true;
-              }
-
-              const hasStart =
-                Boolean(
-                  dateRange.startDate,
-                );
-
-              const hasEnd =
-                Boolean(
-                  dateRange.endDate,
-                );
-
-              if (
-                hasStart !==
-                hasEnd
-              ) {
-
-                return false;
-              }
-
-              return true;
-            },
-          ),
-
-          // Comparamos el payload efectivo de filtros.
-          // Si el input emite lo mismo al perder el foco,
-          // no se vuelve a consultar el backend.
-          filter(
-            () =>
-              this.hasRegularFiltersChanged(),
-          ),
-
-          tap(
-            () => {
-
-              this.page.set(
-                1,
-              );
-
-              this.saveState();
-            },
-          ),
+        this.loading.set(true);
+        return timer(delay).pipe(
+          switchMap(() => this.service.getExpenseAnalysisData(filters)),
+          tap(response => {
+            this.response.set(response);
+            this.appliedFilters.set(filters);
+            this.mergeBreakdownCatalogs(response.breakdown);
+          }),
+          catchError(error => {
+            // El interceptor ya muestra el toast. No conservar cifras
+            // anteriores como si correspondieran a los nuevos filtros.
+            console.error('Error cargando análisis de gastos:', error);
+            this.response.set(null);
+            this.appliedFilters.set(null);
+            this.lastRequestedSignature = null;
+            return EMPTY;
+          }),
+          finalize(() => this.loading.set(false)),
         );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe();
+
+    const dependencies = ['classificationId', 'classificationState', 'groupId', 'groupState'] as const;
+    for (const control of dependencies) {
+      // Los controles tienen distintos tipos de valor; unificar solo el
+      // Observable evita la resolución ambigua de las sobrecargas de pipe().
+      const changes$: Observable<unknown> = this.filtersForm.controls[control].valueChanges;
+      changes$.pipe(
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe(() => this.reconcileHomologation(control));
+    }
+
+    this.watchAutocompleteControl('projectId');
+    this.watchAutocompleteControl('supplierId');
+    this.watchAutocompleteControl('productId');
 
     merge(
-      regularFilterChanges$,
-      this.reload$,
-    )
-      .pipe(
-        takeUntilDestroyed(
-          this.destroyRef,
-        ),
-      )
-      .subscribe(
-        () => {
-
-          this.loadData();
-        },
-      );
+      this.filtersForm.controls.dateRange.valueChanges,
+      this.filtersForm.controls.classificationId.valueChanges,
+      this.filtersForm.controls.classificationState.valueChanges,
+      this.filtersForm.controls.groupId.valueChanges,
+      this.filtersForm.controls.groupState.valueChanges,
+      this.filtersForm.controls.registeredName.valueChanges,
+      this.filtersForm.controls.amountMin.valueChanges,
+      this.filtersForm.controls.amountMax.valueChanges,
+      this.filtersForm.controls.origin.valueChanges,
+      this.filtersForm.controls.isExtraWork.valueChanges,
+      this.filtersForm.controls.search.valueChanges,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(() => this.queueLoad(500, true));
 
     this.loadClassificationCatalog();
-
     this.loadGroupCatalog();
-
-    this.loadData();
+    this.queueLoad();
   }
 
+  // Última selección válida prevalece; los controles dependientes se
+  // limpian sin emitir otra búsqueda.
+  private reconcileHomologation(
+    changed: 'classificationId' | 'classificationState' | 'groupId' | 'groupState' | 'restore',
+  ): void {
+    const c = this.filtersForm.controls;
+    const silent = { emitEvent: false };
+    const classificationId = this.getNumberId(c.classificationId.value);
+
+    if (changed === 'classificationId' && classificationId !== this.selectedClassificationId()) {
+      c.groupId.setValue(null, silent);
+      if (classificationId && c.classificationState.value === 'unclassified') {
+        c.classificationState.setValue('', silent);
+      }
+    }
+    if (changed === 'classificationState' && c.classificationState.value === 'unclassified') {
+      c.classificationId.setValue(null, silent);
+      c.groupId.setValue(null, silent);
+      c.groupState.setValue('', silent);
+    }
+    if (changed === 'groupState' && c.groupState.value === 'unassigned') {
+      c.groupId.setValue(null, silent);
+    }
+    if (changed !== 'classificationState' &&
+        (this.getNumberId(c.classificationId.value) || this.getNumberId(c.groupId.value) || c.groupState.value) &&
+        c.classificationState.value === 'unclassified') {
+      c.classificationState.setValue('', silent);
+    }
+    if (this.getNumberId(c.groupId.value) && c.groupState.value === 'unassigned') {
+      c.groupState.setValue('', silent);
+    }
+
+    this.selectedClassificationId.set(this.getNumberId(c.classificationId.value));
+  }
 
   // ==========================================================
   // AUTOCOMPLETE
@@ -1131,21 +1079,27 @@ export class ExpenseAnalysis
         },
       );
 
-    this.page.set(
-      1,
-    );
-
-    this.syncRegularFilterSignature();
-
-    this.saveState();
-
-    this.reload$.next();
+    this.queueLoad(0, true);
   }
-
 
   // ==========================================================
   // FILTROS ACTIVOS
   // ==========================================================
+
+  onFilterAction(action: ModuleFooterAction): void {
+    if (action === 'clean') {
+      this.clearFilters();
+    } else if (action === 'search' && !this.loading() && !this.awaitingFilters()) {
+      this.queueLoad(0, false, true);
+    }
+  }
+
+  get canExport(): boolean {
+    const applied = this.appliedFilters();
+    return !!applied && !!this.response() && !this.loading() && !this.exporting() &&
+      this.filtersAreReady() &&
+      JSON.stringify(applied) === JSON.stringify(this.buildBackendFilters());
+  }
 
   get hasActiveFilters():
     boolean {
@@ -1292,11 +1246,9 @@ export class ExpenseAnalysis
         >(),
       );
 
-    this.syncRegularFilterSignature();
-
+    this.selectedClassificationId.set(null);
+    this.queueLoad(0, false, true);
     this.removeStoredState();
-
-    this.reload$.next();
   }
 
 
@@ -1304,65 +1256,16 @@ export class ExpenseAnalysis
   // PERSISTENCIA
   // ==========================================================
 
-  private watchAutocompleteControl(
-    control:
-      ExpenseAnalysisAutocompleteControl,
-  ):
-    void {
-
-    this.filtersForm
-      .controls[
-      control
-    ]
-      .valueChanges
-      .pipe(
-        takeUntilDestroyed(
-          this.destroyRef,
-        ),
-      )
-      .subscribe(
-        value => {
-
-          /*
-           * Mientras el usuario escribe, Autocomplete manda
-           * texto al FormControl.
-           *
-           * Ese texto NO es todavía una selección válida y
-           * no debe recargar el reporte.
-           */
-          if (
-            typeof value ===
-            'string'
-          ) {
-
-            this.saveState();
-
-            return;
-          }
-
-          /*
-           * Cuando presiona la X del autocomplete,
-           * el componente manda null.
-           *
-           * Ahí sí quitamos el filtro y recargamos.
-           */
-          if (
-            value ===
-            null
-          ) {
-
-            this.page.set(
-              1,
-            );
-
-            this.syncRegularFilterSignature();
-
-            this.saveState();
-
-            this.reload$.next();
-          }
-        },
-      );
+  private watchAutocompleteControl(control: ExpenseAnalysisAutocompleteControl): void {
+    this.filtersForm.controls[control].valueChanges.pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(value => {
+      // La selección del catálogo se confirma en optionSelected. Escribir
+      // texto no debe ejecutar búsquedas por un ID parcial (ni exportarlas).
+      if (typeof value === 'string' || value === null) {
+        this.queueLoad(0, true);
+      }
+    });
   }
 
   private saveState():
@@ -1721,65 +1624,43 @@ export class ExpenseAnalysis
   // CARGAR REPORTE
   // ==========================================================
 
-  private loadData():
-    void {
+  private filtersAreReady(): boolean {
+    const value = this.filtersForm.getRawValue();
+    const hasStart = !!value.dateRange?.startDate;
+    const hasEnd = !!value.dateRange?.endDate;
+    if (hasStart !== hasEnd) return false;
 
-    const filters =
-      this.buildBackendFilters();
-
-    this.loading.set(
-      true,
-    );
-
-    this.service
-      .getExpenseAnalysisData(
-        filters,
-      )
-      .pipe(
-
-        catchError(
-          (
-            error,
-          ) => {
-
-            console.error(
-              'Error cargando análisis de gastos:',
-              error,
-            );
-
-            return EMPTY;
-          },
-        ),
-
-        finalize(
-          () => {
-
-            this.loading.set(
-              false,
-            );
-          },
-        ),
-
-        takeUntilDestroyed(
-          this.destroyRef,
-        ),
-      )
-      .subscribe(
-        (
-          response,
-        ) => {
-
-          this.response.set(
-            response,
-          );
-
-          this.mergeBreakdownCatalogs(
-            response.breakdown,
-          );
-        },
-      );
+    // Los autocompletados emiten texto libre mientras se busca. Solo
+    // Catalog seleccionado (o vacío) representa un filtro aplicable.
+    return ![value.projectId, value.supplierId, value.productId]
+      .some(item => typeof item === 'string' && item.trim() !== '');
   }
 
+  private queueLoad(delay = 0, resetPageOnChange = false, force = false): void {
+    const ready = this.filtersAreReady();
+    let filters = this.buildBackendFilters();
+    const { page: _page, limit: _limit, ...scope } = filters;
+    const scopeSignature = JSON.stringify({ ready, scope });
+    const scopeChanged = scopeSignature !== this.lastScopeSignature;
+
+    if (scopeChanged && resetPageOnChange) {
+      this.page.set(1);
+      filters = this.buildBackendFilters();
+    }
+
+    const signature = JSON.stringify({ ready, filters });
+    if (!force && signature === this.lastRequestedSignature) return;
+
+    if (scopeChanged || !ready) {
+      this.response.set(null);
+      this.appliedFilters.set(null);
+      this.exportInvalidated$.next();
+    }
+    this.lastScopeSignature = scopeSignature;
+    this.lastRequestedSignature = signature;
+    this.saveState();
+    this.requests$.next({ filters, ready, delay });
+  }
 
   // ==========================================================
   // BODY BACKEND
@@ -1914,6 +1795,8 @@ export class ExpenseAnalysis
   ):
     void {
 
+    if (this.loading() || !this.response() || this.awaitingFilters()) return;
+
     this.page.set(
       event.pageIndex +
       1,
@@ -1923,9 +1806,7 @@ export class ExpenseAnalysis
       event.pageSize,
     );
 
-    this.saveState();
-
-    this.reload$.next();
+    this.queueLoad();
   }
 
 
@@ -1936,15 +1817,12 @@ export class ExpenseAnalysis
   exportExcel():
     void {
 
-    if (
-      this.exporting()
-    ) {
+    const applied = this.appliedFilters();
+    if (!this.canExport || !applied) return;
 
-      return;
-    }
-
-    const filters =
-      this.buildBackendFilters();
+    // Exportar el filtro que produjo los datos visibles, no una captura
+    // nueva del formulario. El Excel incluye todo el conjunto filtrado.
+    const { page: _page, limit: _limit, ...filters } = applied;
 
     this.exporting.set(
       true,
@@ -1955,6 +1833,7 @@ export class ExpenseAnalysis
         filters,
       )
       .pipe(
+        takeUntil(this.exportInvalidated$),
 
         finalize(
           () => {
@@ -2460,48 +2339,6 @@ export class ExpenseAnalysis
   // HELPERS
   // ==========================================================
 
-  private hasRegularFiltersChanged():
-    boolean {
-
-    const signature =
-      this.buildRegularFilterSignature();
-
-    if (
-      signature ===
-      this.lastRegularFilterSignature
-    ) {
-
-      return false;
-    }
-
-    this.lastRegularFilterSignature =
-      signature;
-
-    return true;
-  }
-
-  private syncRegularFilterSignature():
-    void {
-
-    this.lastRegularFilterSignature =
-      this.buildRegularFilterSignature();
-  }
-
-  private buildRegularFilterSignature():
-    string {
-
-    const {
-      page: _page,
-      limit: _limit,
-      ...filters
-    } =
-      this.buildBackendFilters();
-
-    return JSON.stringify(
-      filters,
-    );
-  }
-
   private normalizeFilterText(
     value:
       unknown,
@@ -2536,12 +2373,7 @@ export class ExpenseAnalysis
         ),
       );
 
-    if (
-      !id ||
-      Number.isNaN(
-        id,
-      )
-    ) {
+    if (!Number.isInteger(id) || id <= 0) {
 
       return null;
     }
@@ -2789,6 +2621,13 @@ export class ExpenseAnalysis
                   ),
               ),
           );
+          const selectedGroup = this.getNumberId(this.filtersForm.controls.groupId.value);
+          const selectedClassification = this.selectedClassificationId();
+          const group = this.groupCatalog().find(item => item.id === selectedGroup);
+          if (group && selectedClassification && group.classificationId !== selectedClassification) {
+            this.filtersForm.controls.groupId.setValue(null, { emitEvent: false });
+            this.queueLoad(0, true);
+          }
         },
       );
   }

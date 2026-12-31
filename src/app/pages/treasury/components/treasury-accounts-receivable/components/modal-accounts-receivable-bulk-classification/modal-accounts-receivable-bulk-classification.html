@@ -1,157 +1,68 @@
-<div class="
-  c-modal
-  bulk-classification-modal
-">
-
-  <app-module-header
-    title="Cambiar clasificación"
-    [config]="headerConfig"
-    (action)="closeModal()">
+<div class="c-modal c-modal--record-action bulk-classification-modal" [attr.aria-busy]="saving()">
+  <app-module-header title="Cambiar clasificación de movimientos" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
-
-
-  <div class="bulk-classification-modal__body">
-
-    <section class="bulk-classification-summary">
-
-      <mat-icon>
-        checklist
-      </mat-icon>
-
-      <div>
-
-        <span>
-          Movimientos seleccionados
-        </span>
-
-        <strong>
-          {{ movementsCount }}
-        </strong>
-
-        <small>
-          Disponible total:
-          {{
-            totalAvailable
-              | currency:
-                'MXN':
-                'symbol':
-                '1.2-2'
-          }}
-        </small>
-
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__heading">
+        <div class="c-modal-record-action__identity">
+          <div class="c-modal-record-action__icon"><mat-icon aria-hidden="true">checklist</mat-icon></div>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Movimientos seleccionados</span>
+            <strong>{{ movementsCount }}</strong>
+          </div>
+        </div>
+        <div class="c-modal-record-action__amount">
+          <span class="c-modal-record-action__label">Disponible total</span>
+          <strong>{{ totalAvailable | currency:'MXN':'symbol':'1.2-2' }}</strong>
+        </div>
       </div>
-
+      <details class="movement-selection-details">
+        <summary>Ver movimientos seleccionados ({{ movementsCount }})</summary>
+        <div class="movement-selection-list" tabindex="0" role="region" aria-label="Movimientos seleccionados">
+          @for (movement of movements; track movement.id) {
+            <div class="movement-selection-row">
+              <div>
+                <strong>{{ movement.bank_reference?.trim() || movement.receipt_number?.trim() || movement.tracking_key?.trim() || ('Movimiento ' + movement.id) }}</strong>
+                <span>{{ getClassificationLabel(movement.classification) }} · {{ movement.movement_date | date:'dd/MM/yyyy':'UTC' }}</span>
+              </div>
+              <strong>{{ movement.available_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+            </div>
+          }
+        </div>
+      </details>
     </section>
-
-
-    <div class="bulk-classification-message">
-
-      <mat-icon>
-        info
-      </mat-icon>
-
-      <span>
-        La clasificación seleccionada
-        se aplicará a todos los
-        movimientos elegidos.
-      </span>
-
-    </div>
-
-
-    <form
-      id="bulkClassificationForm"
-      class="bulk-classification-form"
-      [formGroup]="form"
-      (ngSubmit)="saveData()">
-
-      <app-input-select
-        formControlName="classification"
-        label="Nueva clasificación"
+    <form id="treasury-inflow-bulk-classification-form" class="c-modal-record-action__form movement-modal-form"
+      [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-select formControlName="classification" label="Nueva clasificación"
         [options]="classificationOptions">
       </app-input-select>
-
-
-      <app-input-field
-        formControlName="reason"
-        label="Motivo"
-        type="text">
+      <app-input-field formControlName="reason" label="Motivo del cambio" type="text"
+        [maxLength]="500" [showInfo]="true"
+        errorMessage="Escribe un motivo de 5 a 500 caracteres."
+        infoTooltip="De 5 a 500 caracteres. El motivo se registra en la bitácora.">
       </app-input-field>
-
     </form>
-
-
-    @if (
-      selectedClassification ===
-      'traspaso_interno_entrada'
-    ) {
-
-      <div class="
-        bulk-classification-message
-        bulk-classification-message--warning
-      ">
-
-        <mat-icon>
-          sync_alt
-        </mat-icon>
-
-        <span>
-          Los movimientos quedarán confirmados
-          como traspasos internos y no podrán
-          utilizarse para cobrar CxC.
-        </span>
-
-      </div>
-
+    <div class="c-modal-help c-modal-help--info">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content">El cambio se aplicará a todos los movimientos seleccionados, incluidos los de otras páginas, y quedará registrado en la bitácora. No se registra un cobro.</div>
+    </div>
+    @if (selectedClassification === 'traspaso_interno_entrada') {
+    <div class="c-modal-help c-modal-help--warning">
+      <mat-icon aria-hidden="true">sync_alt</mat-icon>
+      <div class="c-modal-help__content"><strong>Traspaso interno.</strong> Las entradas seleccionadas quedarán confirmadas como traspasos internos y dejarán de aparecer entre las entradas disponibles para Cuentas por cobrar.</div>
+    </div>
+    } @else if (selectedClassification === 'prestamo') {
+    <div class="c-modal-help c-modal-help--warning">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content"><strong>Movimiento no conciliable.</strong> Las entradas permanecerán visibles para revisión y no podrán aplicarse a cuentas por cobrar.</div>
+    </div>
     }
-
-
-    @if (
-      selectedClassification ===
-      'prestamo'
-    ) {
-
-      <div class="
-        bulk-classification-message
-        bulk-classification-message--warning
-      ">
-
-        <mat-icon>
-          info
-        </mat-icon>
-
-        <span>
-          Los movimientos quedarán clasificados
-          como préstamo y no podrán utilizarse
-          para cobrar cuentas por cobrar.
-        </span>
-
-      </div>
-
-    }
-
   </div>
-
-
-  <app-btns-section
-    type="save"
-    form="bulkClassificationForm"
-    cancelLabel="Cerrar"
-    saveLabel="Aplicar clasificación"
-    [cancelDisabled]="saving()"
-    [saveDisabled]="!canSave"
-    (action)="
-      onBtnsSectionAction(
-        $event
-      )
-    ">
+  <app-btns-section type="save" saveMode="action" form="treasury-inflow-bulk-classification-form"
+    cancelLabel="Cerrar" [saveLabel]="saving() ? 'Actualizando movimientos…' : 'Aplicar clasificación'"
+    [cancelDisabled]="saving()" [saveDisabled]="!canSave"
+    (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    text="Actualizando movimientos...">
+  <app-loading-overlay [visible]="saving()" [fullscreen]="false" text="Actualizando movimientos...">
   </app-loading-overlay>
-
 </div>

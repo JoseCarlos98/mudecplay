@@ -17,6 +17,11 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonModule } from '@angular/material/button';
 import { MenuItems } from './models/siderbar-models';
 import { AuthService } from '../../auth/services/auth.service';
+import {
+  TREASURY_BANK_MOVEMENTS_ROLES,
+  TREASURY_BANK_MOVEMENTS_ROUTE,
+  treasuryBankMenuPath,
+} from '../../pages/treasury/config/treasury-bank-navigation';
 
 interface MenuRouteMatch {
   path: string;
@@ -101,31 +106,10 @@ export class Sidebar {
           roles: ['ADMIN_GENERAL', 'TESORERIA_CUENTAS_BANCARIAS_EDITOR'],
         },
         {
-          name: 'Cargar movimientos',
-          icon: 'upload_file',
-          route: '/tesoreria/cargar-movimientos',
-          roles: ['ADMIN_GENERAL', 'TESORERIA_MOVIMIENTOS_BANCARIOS_IMPORTADOR'],
-        },
-        {
           name: 'Movimientos bancarios',
           icon: 'receipt_long',
-          route: '/tesoreria/movimientos-bancarios',
-          roles: [
-            'ADMIN_GENERAL',
-            'TESORERIA_MOVIMIENTOS_BANCARIOS_CONSULTOR',
-            'TESORERIA_MOVIMIENTOS_BANCARIOS_IMPORTADOR',
-            'TESORERIA_CUENTAS_POR_COBRAR_EDITOR',
-          ],
-        },
-        {
-          name: 'Importaciones',
-          icon: 'folder_copy',
-          route: '/tesoreria/importaciones',
-          roles: [
-            'ADMIN_GENERAL',
-            'TESORERIA_MOVIMIENTOS_BANCARIOS_CONSULTOR',
-            'TESORERIA_MOVIMIENTOS_BANCARIOS_IMPORTADOR',
-          ],
+          route: TREASURY_BANK_MOVEMENTS_ROUTE,
+          roles: ['ADMIN_GENERAL', ...TREASURY_BANK_MOVEMENTS_ROLES],
         },
         // Fases siguientes: las activamos cuando exista backend/frontend.
         {
@@ -324,7 +308,7 @@ export class Sidebar {
   });
 
   private readonly activeMenu = computed(() => {
-    const path = this.currentPath();
+    const path = treasuryBankMenuPath(this.currentPath());
     const visibleItems = this.menuItems();
     const candidates: MenuRouteMatch[] = [];
 

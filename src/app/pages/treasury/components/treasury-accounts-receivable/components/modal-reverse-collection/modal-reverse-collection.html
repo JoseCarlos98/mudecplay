@@ -1,457 +1,105 @@
-<div class="c-modal reverse-collection-modal">
-
-  <!-- =====================================================
-       ENCABEZADO
-       ===================================================== -->
-
-  <app-module-header
-    title="Revertir cobro"
-    [config]="headerConfig"
-    (action)="closeModal()">
+<div class="c-modal c-modal--record-action treasury-history-layout reverse-payment-modal" [attr.aria-busy]="saving()">
+  <app-module-header title="Revertir cobro" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-
-  <!-- =====================================================
-       CONTENIDO
-       ===================================================== -->
-
-  <div class="reverse-collection-modal__body">
-
-    <!-- ===================================================
-         COBRO REGISTRADO
-         =================================================== -->
-
-    <section class="reverse-collection-card">
-
-      <div class="reverse-collection-card__header">
-
-        <div class="reverse-collection-card__identity">
-
-          <span class="reverse-collection-card__icon">
-            <mat-icon>
-              account_balance
-            </mat-icon>
-          </span>
-
-
+  <div class="c-modal-record-action__body reverse-payment-modal__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record reverse-payment-card">
+      <div class="reverse-payment-card__header">
+        <div class="reverse-payment-card__identity">
+          <span class="reverse-payment-card__icon"><mat-icon aria-hidden="true">account_balance</mat-icon></span>
           <div>
-
-            <span>
-              Cobro registrado
-            </span>
-
-            <strong>
-              Collection #{{ collection.id }}
-            </strong>
-
+            <span>Cobro registrado</span>
+            <strong>Cobro #{{ collection.id }}</strong>
           </div>
-
         </div>
-
-
-        <span class="reverse-collection-method">
-          Transferencia
-        </span>
-
+        <span class="reverse-payment-method reverse-payment-method--bank">Transferencia</span>
       </div>
 
-
-      <div class="reverse-collection-card__grid">
-
-        <div>
-
-          <span>
-            Fecha del cobro
-          </span>
-
-          <strong>
-            {{
-              collection.collection_date
-                | date:
-                  'dd/MM/yyyy':
-                  'UTC'
-            }}
-          </strong>
-
-        </div>
-
-
-        <div>
-
-          <span>
-            Empresa
-          </span>
-
-          <strong>
-            {{ companyDisplay }}
-          </strong>
-
-        </div>
-
-
-        <div>
-
-          <span>
-            Referencia
-          </span>
-
-          <strong>
-            {{ referenceDisplay }}
-          </strong>
-
-        </div>
-
-
-        <div>
-
-          <span>
-            Movimiento
-          </span>
-
-          <strong>
-            {{ movementDisplay }}
-          </strong>
-
-        </div>
-
-
-        <div>
-
-          <span>
-            Banco
-          </span>
-
-          <strong>
-            {{ bankDisplay }}
-          </strong>
-
-        </div>
-
-
-        <div>
-
-          <span>
-            Cuenta
-          </span>
-
-          <strong>
-            {{ accountDisplay }}
-          </strong>
-
-        </div>
-
+      <div class="reverse-payment-card__grid">
+        <div><span>Fecha del cobro</span><strong>{{ collection.collection_date | date:'dd/MM/yyyy':'UTC' }}</strong></div>
+        <div><span>Empresa</span><strong>{{ companyDisplay }}</strong></div>
+        <div><span>Referencia</span><strong>{{ referenceDisplay }}</strong></div>
+        <div><span>Movimiento</span><strong>{{ movementDisplay }}</strong></div>
+        <div><span>Banco</span><strong>{{ bankDisplay }}</strong></div>
+        <div><span>Cuenta</span><strong>{{ accountDisplay }}</strong></div>
+        <div><span>Origen</span><strong>{{ collection.origin === 'historical_migration' ? 'Migración histórica' : 'Nuevo' }}</strong></div>
       </div>
 
-
-      @if (
-        collectionNotes
-      ) {
-
-        <div class="reverse-collection-card__notes">
-
-          <span>
-            Notas del cobro
-          </span>
-
-          <strong>
-            {{ collectionNotes }}
-          </strong>
-
+      @if (collectionNotes) {
+        <div class="reverse-payment-card__notes">
+          <span>Notas del cobro</span>
+          <strong>{{ collectionNotes }}</strong>
         </div>
-
       }
-
     </section>
 
-
-    <!-- ===================================================
-         CUENTA POR COBRAR RELACIONADA
-         =================================================== -->
-
-    <section class="reverse-collection-receivable">
-
-      <header class="reverse-collection-receivable__header">
-
+    <section class="reverse-payment-concept">
+      <header class="reverse-payment-concept__header">
         <div>
-
-          <mat-icon>
-            receipt_long
-          </mat-icon>
-
-
-          <div>
-
-            <span>
-              Cuenta por cobrar relacionada
-            </span>
-
-            <strong>
-              Factura {{ invoiceDisplay }}
-            </strong>
-
-          </div>
-
+          <mat-icon aria-hidden="true">receipt_long</mat-icon>
+          <div><span>Cuenta por cobrar relacionada</span><strong>Factura {{ invoiceDisplay }}</strong></div>
         </div>
-
-
-        <span>
-          Application #{{ item.application_id }}
-        </span>
-
+        <span>Aplicación #{{ item.application_id }}</span>
       </header>
 
-
-      <div class="reverse-collection-receivable__description">
-
-        <span>
-          Cliente
-        </span>
-
-        <strong>
-          {{ clientDisplay }}
-        </strong>
-
+      <div class="reverse-payment-concept__description">
+        <span>Cliente</span><strong>{{ clientDisplay }}</strong>
+        <span>Proyecto</span><strong>{{ projectDisplay }}</strong>
       </div>
 
-
-      <div class="reverse-collection-receivable__grid">
-
+      <div class="reverse-payment-concept__grid">
         <div>
-
-          <span>
-            Total factura
-          </span>
-
-          <strong>
-            {{
-              receivable.total
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
-
+          <span>Total factura</span>
+          <strong>{{ receivable.total | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
-
         <div>
-
-          <span>
-            Aplicado a esta CxC
-          </span>
-
-          <strong class="amount-reversed">
-            {{
-              appliedAmount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
-
+          <span>Cobrado actualmente</span>
+          <strong class="amount-paid">{{ currentCollectedAmount === null ? '—' : (currentCollectedAmount | currency:'MXN':'symbol':'1.2-2') }}</strong>
         </div>
-
-
         <div>
-
-          <span>
-            Proyecto
-          </span>
-
-          <strong>
-            {{ projectDisplay }}
-          </strong>
-
+          <span>Saldo pendiente actual</span>
+          <strong class="amount-pending">{{ currentPendingAmount === null ? '—' : (currentPendingAmount | currency:'MXN':'symbol':'1.2-2') }}</strong>
         </div>
-
       </div>
-
     </section>
 
-
-    <!-- ===================================================
-         EFECTO DE LA REVERSIÓN
-         =================================================== -->
-
-    <section class="reverse-collection-amounts">
-
+    <section class="reverse-payment-amounts" aria-label="Impacto estimado de la reversión">
       <article>
-
-        <span class="reverse-collection-amounts__icon">
-          <mat-icon>
-            payments
-          </mat-icon>
-        </span>
-
-
-        <div>
-
-          <span>
-            Importe total del cobro
-          </span>
-
-          <strong>
-            {{
-              collectionAmount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
-
-        </div>
-
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">payments</mat-icon></span>
+        <div><span>Importe total del cobro</span><strong>{{ collectionAmount | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
       </article>
-
-
+      <article matTooltip="Importe de este cobro que se devolverá al pendiente de esta factura.">
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">undo</mat-icon></span>
+        <div><span>Aplicado a esta CxC</span><strong class="amount-reversed">{{ invoiceRestoredAmount | currency:'MXN':'symbol':'1.2-2' }}</strong></div>
+      </article>
       <article>
-
-        <span class="reverse-collection-amounts__icon">
-          <mat-icon>
-            undo
-          </mat-icon>
-        </span>
-
-
-        <div>
-
-          <span>
-            Aplicado a esta CxC
-          </span>
-
-          <strong class="amount-reversed">
-            {{
-              appliedAmount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
-
-        </div>
-
+        <span class="reverse-payment-amounts__icon"><mat-icon aria-hidden="true">pending_actions</mat-icon></span>
+        <div><span>Pendiente después</span><strong class="amount-pending">{{ pendingAfterReversal === null ? '—' : (pendingAfterReversal | currency:'MXN':'symbol':'1.2-2') }}</strong></div>
       </article>
-
-
-      <article>
-
-        <span class="reverse-collection-amounts__icon">
-          <mat-icon>
-            account_balance_wallet
-          </mat-icon>
-        </span>
-
-
-        <div>
-
-          <span>
-            Regresa al movimiento
-          </span>
-
-          <strong class="amount-pending">
-            {{
-              collectionAmount
-                | currency:
-                  'MXN':
-                  'symbol':
-                  '1.2-2'
-            }}
-          </strong>
-
-        </div>
-
-      </article>
-
     </section>
 
-
-    <!-- ===================================================
-         ADVERTENCIA
-         =================================================== -->
-
-    <section class="reverse-collection-warning">
-
-      <mat-icon>
-        warning
-      </mat-icon>
-
-
+    <section class="reverse-payment-warning">
+      <mat-icon aria-hidden="true">warning</mat-icon>
       <div>
-
-        <strong>
-          Esta acción no se puede deshacer directamente
-        </strong>
-
-
-        <p>
-          Se revertirá la Collection completa y todas sus
-          Applications activas, no solamente la aplicación
-          mostrada en esta cuenta por cobrar.
-        </p>
-
-
-        <p>
-          El importe regresará al saldo disponible del movimiento
-          bancario y las CxC afectadas recuperarán su saldo pendiente.
-          El cobro permanecerá visible en el historial como revertido.
-        </p>
-
+        <strong>Esta acción revertirá el cobro completo</strong>
+        <p>Se revertirán todas sus aplicaciones activas, no solamente la mostrada en esta factura.</p>
+        <p>El importe total regresará al disponible del movimiento en Tesorería y las facturas afectadas recuperarán su saldo pendiente. Los importes cerrados manualmente no cambian. El cobro se conservará en el historial como revertido. Los saldos se revalidan al confirmar.</p>
       </div>
-
     </section>
 
-
-    <!-- ===================================================
-         FORMULARIO
-         =================================================== -->
-
-    <form
-      id="reverseCollectionForm"
-      class="reverse-collection-form"
-      autocomplete="off"
-      [formGroup]="form"
-      (ngSubmit)="saveData()">
-
-      <app-input-field
-        formControlName="reason"
-        label="Motivo de la reversión"
-        type="text">
+    <form id="treasury-reverse-receivable-collection-form" class="c-modal-record-action__form reverse-payment-form"
+      autocomplete="off" [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-field formControlName="reason" label="Motivo de la reversión" type="text"
+        [maxLength]="500" [showInfo]="true"
+        infoTooltip="Escribe un motivo claro de al menos 5 caracteres (máximo 500). Se guardará en la bitácora.">
       </app-input-field>
-
     </form>
-
   </div>
 
-
-  <!-- =====================================================
-       FOOTER
-       ===================================================== -->
-
-  <app-btns-section
-    class="reverse-collection-modal__footer"
-    type="save"
-    form="reverseCollectionForm"
-    cancelLabel="Cerrar"
-    saveLabel="Revertir cobro"
-    saveVariant="danger"
-    [cancelDisabled]="saving()"
-    [saveDisabled]="!canSave"
-    (action)="onBtnsSectionAction($event)">
+  <app-btns-section type="save" saveMode="action" form="treasury-reverse-receivable-collection-form"
+    cancelLabel="Cerrar" [saveLabel]="saving() ? 'Revirtiendo…' : 'Revertir cobro'" saveVariant="danger"
+    [cancelDisabled]="saving()" [saveDisabled]="!canSave" (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-
-  <!-- =====================================================
-       LOADING
-       ===================================================== -->
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    text="Revirtiendo cobro...">
+  <app-loading-overlay [visible]="saving()" [fullscreen]="false" text="Revirtiendo cobro...">
   </app-loading-overlay>
-
 </div>

@@ -4922,3 +4922,171 @@
     width: fit-content;
   }
 }
+
+// =========================================================
+// HOM 06 — PENDIENTES: ALTO ÚTIL Y SCROLL INDEPENDIENTE
+// Aplica únicamente cuando está presente el workspace de Pendientes.
+// =========================================================
+:host {
+  container: expense-homologation / inline-size;
+}
+
+.expense-classifications:has(> .expense-classifications-workspace) {
+  display: grid;
+  height: auto !important;
+  min-height: 0;
+  grid-template-rows: max-content auto !important;
+
+  > .card-content {
+    height: auto !important;
+    margin-bottom: 0;
+  }
+
+  > .expense-classifications-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    min-height: 0;
+    align-items: stretch;
+    overflow: visible;
+  }
+
+  // Flex permite agregar avisos/controles sin crear filas implícitas
+  // ni empujar la tabla, el catálogo o el botón de homologar.
+  .expense-classifications-panel--pending,
+  .expense-classifications-panel--catalog {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+
+    > * {
+      flex: 0 0 auto;
+      min-width: 0;
+    }
+  }
+
+  // En pantallas estrechas los paneles se apilan; sus listas
+  // siguen acotadas y el contenido general se puede desplazar.
+  .expense-classifications-panel--pending > .expense-classifications-table-shell {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    width: 100%;
+    height: clamp(280px, 45dvh, 460px);
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+    box-sizing: border-box;
+
+    > app-data-table {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+  }
+
+  .expense-classifications-panel--catalog > .classification-list {
+    display: grid;
+    align-content: start;
+    grid-auto-rows: max-content;
+    height: clamp(220px, 40dvh, 400px);
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+    scrollbar-gutter: stable;
+    box-sizing: border-box;
+  }
+
+  .expense-classifications-panel--catalog > .classification-assignment {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+}
+
+// Reutiliza el scroll y el encabezado sticky de DataTable.
+// No se crea un segundo scroll en el shell ni en la tarjeta.
+:host ::ng-deep .expense-classifications-workspace
+  .expense-classifications-table-shell .table-container {
+  display: flex;
+  flex-direction: column;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+
+  .overflow-x-auto,
+  .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none !important;
+    overflow: auto;
+    overscroll-behavior-y: auto;
+  }
+}
+
+// Mismo alto útil mínimo de los listados existentes: 1080 - 50 - 30 - 1.
+// Puede crecer con un viewport más alto, no con la cantidad de registros.
+@container expense-homologation (min-width: 1050px) {
+  .expense-classifications:has(> .expense-classifications-workspace) {
+    height: max(calc(1080px - 50px - 30px - 1px), calc(100dvh - 50px - 30px - 1px)) !important;
+    min-height: calc(1080px - 50px - 30px - 1px);
+    grid-template-rows: max-content minmax(360px, 1fr) !important;
+
+    > .expense-classifications-workspace {
+      height: auto;
+      min-height: 0;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .expense-classifications-panel--pending,
+    .expense-classifications-panel--catalog {
+      height: auto;
+      min-height: 0;
+      align-self: stretch;
+    }
+
+    .expense-classifications-panel--pending > .expense-classifications-table-shell,
+    .expense-classifications-panel--catalog > .classification-list {
+      flex: 1 1 0;
+      height: 0;
+      min-height: 0;
+      max-height: none;
+    }
+  }
+}
+
+// Mantiene la proporción original de la pantalla anterior a HOM 01
+// cuando hay ancho suficiente para su catálogo y acciones.
+@container expense-homologation (min-width: 1250px) {
+  .expense-classifications:not(.expense-classifications--pending):has(> .expense-classifications-workspace)
+    > .expense-classifications-workspace {
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, .75fr);
+  }
+}
+
+// El pie de asignación nunca debe quedar recortado si el catálogo
+// dispone de menos ancho, incluso si el viewport incluye un sidebar.
+@container expense-homologation (min-width: 1050px) and (max-width: 1249px) {
+  .expense-classifications:has(> .expense-classifications-workspace)
+    .expense-classifications-panel--catalog > .classification-assignment {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+
+    > button {
+      grid-column: 1 / -1;
+      width: 100%;
+      min-width: 0;
+      white-space: normal;
+    }
+  }
+}

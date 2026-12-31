@@ -168,6 +168,9 @@ interface ExpenseClassificationPendingBase {
   itemCount: number;
 
   purchaseCount: number;
+
+  /** O.C. en revisión o autorizadas con importe aún no convertido a gasto. */
+  pendingPurchaseOrderCount?: number;
 }
 
 

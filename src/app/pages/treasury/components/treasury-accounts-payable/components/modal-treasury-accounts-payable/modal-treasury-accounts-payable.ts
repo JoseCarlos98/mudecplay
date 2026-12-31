@@ -1,7 +1,9 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   inject,
+  signal,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -16,6 +18,9 @@ import {
 import {
   finalize,
 } from 'rxjs';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 // UI compartida
 import {
   ModuleHeader,
@@ -29,6 +34,7 @@ import {
 import {
   InputField,
 } from '../../../../../../shared/ui/input-field/input-field';
+import { LoadingOverlay } from '../../../../../../shared/ui/loading-overlay/loading-overlay';
 // Helpers
 import {
   roundMoney,
@@ -63,6 +69,9 @@ type BankModalApplicationWithPurchaseOrder =
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    MatIconModule,
+    MatTooltipModule,
+    LoadingOverlay,
     ModuleHeader,
     BtnsSection,
     InputField,
@@ -98,7 +107,8 @@ export class ModalTreasuryAccountsPayable {
   // =========================================================
   readonly headerConfig =
     HEADER_CONFIG;
-  saving = false;
+  readonly saving = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
   // =========================================================
   // FORMULARIO
   // =========================================================
@@ -107,6 +117,7 @@ export class ModalTreasuryAccountsPayable {
       notes:
         this.fb.control<string | null>(
           null,
+          Validators.maxLength(1000),
         ),
     });
   /**
@@ -206,11 +217,23 @@ export class ModalTreasuryAccountsPayable {
       ),
     );
   }
+  get hasRepeatedApplications(): boolean {
+    const ids = this.data.applications.map(application => Number(application.item.expense_item_id));
+    return new Set(ids).size !== ids.length;
+  }
+
+  get hasInvalidApplicationAmounts(): boolean {
+    return this.data.applications.some(application => this.getApplicationAmountControl(application).invalid);
+  }
+
   get canApplyPayment(): boolean {
     if (
-      this.saving ||
+      this.saving() ||
       !this.movement?.id ||
-      this.applicationsCount === 0
+      this.form.invalid ||
+      this.applicationsCount === 0 ||
+      this.applicationsCount > 200 ||
+      this.hasRepeatedApplications
     ) {
       return false;
     }
@@ -241,7 +264,8 @@ export class ModalTreasuryAccountsPayable {
         return (
           control.valid &&
           Number.isFinite(amount) &&
-          amount > 0 &&
+          amount >= 0.01 &&
+          roundMoney(amount) === amount &&
           amount <= pendingAmount
         );
       },
@@ -429,6 +453,7 @@ export class ModalTreasuryAccountsPayable {
   }
   applyPayment(): void {
     if (!this.canApplyPayment) {
+      this.form.markAllAsTouched();
       this.markApplicationAmountControlsAsTouched();
       return;
     }
@@ -465,13 +490,14 @@ export class ModalTreasuryAccountsPayable {
         ),
       notes,
     };
-    this.saving = true;
+    this.saving.set(true);
     this.setFormsDisabled(true);
     this.accountsPayableService
       .applyBankMovement(payload)
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(() => {
-          this.saving = false;
+          this.saving.set(false);
           this.setFormsDisabled(false);
         }),
       )
@@ -516,7 +542,7 @@ export class ModalTreasuryAccountsPayable {
       });
   }
   closeModal(): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
     this.dialogRef.close(

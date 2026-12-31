@@ -1,14 +1,14 @@
-<div class="treasury-import-result" [ngClass]="cardClass">
+<div class="treasury-import-result" role="status" [ngClass]="cardClass">
   <div class="treasury-import-result__header">
     <div class="treasury-import-result__icon">
       <mat-icon>
-        {{ isSuccess ? 'check_circle' : 'error' }}
+        {{ result.status === 'processed_with_errors' ? 'warning' : (isSuccess ? 'check_circle' : 'error') }}
       </mat-icon>
     </div>
 
     <div>
       <h3 class="treasury-import-result__title">
-        Resultado de importación
+        Resultado de importación #{{ result.import_file_id }}
       </h3>
 
       <p class="treasury-import-result__subtitle">
@@ -54,5 +54,12 @@
       <span>Errores:</span>
       <strong>{{ result.error_rows }}</strong>
     </div>
+    @if (result.failed_rows?.length) {
+      <div class="treasury-import-result__pending">
+        <strong>Filas pendientes</strong>
+        <div>{{ result.failed_rows?.join(', ') }}</div>
+        <span>Los conteos corresponden al archivo completo. Las filas omitidas quedan fuera del reintento.</span>
+      </div>
+    }
   </div>
 </div>

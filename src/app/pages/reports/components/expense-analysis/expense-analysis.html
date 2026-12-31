@@ -1,314 +1,88 @@
-<section class="report-tab">
-
-  <!-- =======================================================
-       HEADER
-       ======================================================= -->
-
-  <header class="report-tab__header">
-
-    <h2 class="report-tab__title">
-      Análisis de gastos
-    </h2>
-
-    <p class="report-tab__desc">
-      Consulta, analiza y desglosa los gastos por clasificación,
-      sobrenombre, nombre registrado y transacción.
-    </p>
-
-  </header>
-
-
-  <div class="expense-analysis">
-
-    <!-- =======================================================
-         FILTROS
-         ======================================================= -->
-
-    <section class="card-content shadow-md expense-analysis-filters">
-
-      <header class="expense-analysis-section-header">
-
-        <div>
-
-          <h2>
-            Filtros de análisis
-          </h2>
-
-          <p>
-            La información se actualiza automáticamente conforme cambian los filtros.
-          </p>
-
-        </div>
-
-
-        <div class="expense-analysis-filter-actions">
-
-          <button type="button" class="btn-outline" [disabled]="!hasActiveFilters" (click)="clearFilters()">
-
-            <mat-icon>
-              restart_alt
-            </mat-icon>
-
-            <span>
-              Limpiar filtros
-            </span>
-
-          </button>
-
-
-          <button type="button" class="btn-primary" [disabled]="exporting()" (click)="exportExcel()">
-
-            <mat-icon>
-              download
-            </mat-icon>
-
-            <span>
-              {{ exporting() ? 'Exportando...' : 'Exportar Excel' }}
-            </span>
-
-          </button>
-
-        </div>
-
-      </header>
-
-
-      <form [formGroup]="filtersForm">
-
-        <div class="expense-analysis-filter-grid">
-
-
-          <!-- =====================================================
-         CONTEXTO GENERAL
-         ===================================================== -->
-
-          <!-- RANGO DE FECHA -->
-
-          <app-input-date formControlName="dateRange" label="Rango de fecha" mode="range">
-          </app-input-date>
-
-
-          <!-- PROYECTO -->
-
-          <!-- PROYECTO -->
-
-          <app-autocomplete formControlName="projectId" label="Proyecto" placeholder="Buscar proyecto" [remote]="true"
-            catalogType="project" (optionSelected)="
-            onAutocompleteSelected(
-              'projectId',
-              $event
-            )
-          ">
-          </app-autocomplete>
-
-
-          <!-- PROVEEDOR -->
-
-          <!-- PROVEEDOR -->
-
-          <app-autocomplete formControlName="supplierId" label="Proveedor" placeholder="Buscar proveedor"
-            [remote]="true" catalogType="supplier" (optionSelected)="
-              onAutocompleteSelected(
-                'supplierId',
-                $event
-              )
-            ">
-          </app-autocomplete>
-
-
-          <!-- PRODUCTO -->
-          <!-- PRODUCTO -->
-
-          <app-autocomplete formControlName="productId" label="Producto" placeholder="Buscar producto" [remote]="true"
-            catalogType="product" (optionSelected)="
-              onAutocompleteSelected(
-                'productId',
-                $event
-              )
-            ">
-          </app-autocomplete>
-
-
-          <!-- =====================================================
-         HOMOLOGACIÓN
-         ===================================================== -->
-
-          <!-- CLASIFICACIÓN -->
-
-          <app-input-select formControlName="classificationId" label="Clasificación"
-            [options]="classificationOptions()">
-          </app-input-select>
-
-
-          <!-- SOBRENOMBRE -->
-
-          <app-input-select formControlName="groupId" label="Sobrenombre" [options]="groupOptions()">
-          </app-input-select>
-
-
-          <!-- ESTADO CLASIFICACIÓN -->
-
-          <app-input-select formControlName="classificationState" label="Estado clasificación"
-            [options]="classificationStateOptions">
-          </app-input-select>
-
-
-          <!-- ESTADO SOBRENOMBRE -->
-
-          <app-input-select formControlName="groupState" label="Estado sobrenombre" [options]="groupStateOptions">
-          </app-input-select>
-
-
-
-          <!-- =====================================================
-         DATOS DEL GASTO
-         ===================================================== -->
-
-          <!-- NOMBRE REGISTRADO -->
-
-          <app-input-field formControlName="registeredName" label="Nombre registrado"
-            placeholder="Concepto original registrado" type="text" [isFilter]="true">
-          </app-input-field>
-
-
-          <!-- ORIGEN -->
-
-          <app-input-select formControlName="origin" label="Origen" [options]="originOptions">
-          </app-input-select>
-
-
-          <!-- TRABAJO EXTRA -->
-
-          <app-input-select formControlName="isExtraWork" label="Trabajo extra" [options]="extraWorkOptions">
-          </app-input-select>
-
-
-          <!-- RANGO DE IMPORTE -->
-
-          <div class="expense-analysis-amount-range">
-
-            <span class="expense-analysis-amount-range__label">
-              Rango de importe
-            </span>
-
-            <div class="expense-analysis-amount-range__controls">
-
-              <app-input-field formControlName="amountMin" type="money" placeholder="Desde" [isFilter]="true">
-              </app-input-field>
-
-              <span class="expense-analysis-amount-range__separator">
-                -
-              </span>
-
-              <app-input-field formControlName="amountMax" type="money" placeholder="Hasta" [isFilter]="true">
-              </app-input-field>
-
-            </div>
-
-          </div>
-
-
-
-          <!-- =====================================================
-         BÚSQUEDA GENERAL
-         ===================================================== -->
-
-          <app-input-field formControlName="search" label="Búsqueda general"
-            placeholder="Folio, proveedor, proyecto, concepto..." type="text" [isFilter]="true">
-          </app-input-field>
-
-
-        </div>
-
-      </form>
-
-
-      <div class="c-form-alert c-form-alert--info expense-analysis-auto-refresh">
-
-        <mat-icon class="c-form-alert__icon">
-          info
-        </mat-icon>
-
-        <div class="c-form-alert__content">
-          El reporte se actualiza automáticamente conforme cambian los filtros.
-        </div>
-
+<section class="report-tab expense-analysis">
+
+  <section class="card-content shadow-md expense-analysis-filters">
+    <header class="expense-analysis-section-header">
+      <div class="expense-analysis-title">
+        <h2>Análisis de gastos</h2>
+        <mat-icon class="expense-analysis-help" tabindex="0" aria-label="Ayuda de análisis de gastos"
+          matTooltip="El reporte se actualiza al cambiar los filtros. Selecciona una opción de los catálogos y un rango completo de fechas. El Excel utiliza los filtros del reporte consultado, sin paginación ni búsqueda local.">info_outline</mat-icon>
       </div>
+      <button type="button" class="btn-primary expense-analysis-export"
+        [disabled]="!canExport" (click)="exportExcel()">
+        <mat-icon>download</mat-icon>
+        {{ exporting() ? 'Exportando...' : 'Exportar Excel' }}
+      </button>
+    </header>
 
-    </section>
-
-
-    <!-- =======================================================
-         TOTALES
-         ======================================================= -->
-
-    <section class="card-content shadow-md expense-analysis-totals">
-
-      <div class="expense-analysis-total">
-
-        <span>
-          Importe total
-        </span>
-
-        <strong>
-          {{
-          summary().expenseAmount
-          | currency:'MXN':'symbol':'1.2-2'
-          }}
-        </strong>
-
+    <form [formGroup]="filtersForm">
+      <div class="c-filters expense-analysis-filter-grid">
+        <app-input-date formControlName="dateRange" label="Rango de fecha" mode="range"></app-input-date>
+        <app-autocomplete formControlName="projectId" label="Proyecto" placeholder="Buscar proyecto"
+          [remote]="true" catalogType="project"
+          (optionSelected)="onAutocompleteSelected('projectId', $event)"></app-autocomplete>
+        <app-autocomplete formControlName="supplierId" label="Proveedor" placeholder="Buscar proveedor"
+          [remote]="true" catalogType="supplier"
+          (optionSelected)="onAutocompleteSelected('supplierId', $event)"></app-autocomplete>
+        <app-autocomplete formControlName="productId" label="Producto" placeholder="Buscar producto"
+          [remote]="true" catalogType="product"
+          (optionSelected)="onAutocompleteSelected('productId', $event)"></app-autocomplete>
+        <app-input-select formControlName="origin" label="Origen" [options]="originOptions"></app-input-select>
+        <app-input-select formControlName="classificationId" label="Clasificación" placeholder="Todos"
+          [options]="classificationOptions()"></app-input-select>
+        <app-input-select formControlName="groupId" label="Grupo homologado" placeholder="Todos"
+          [options]="groupOptions()"></app-input-select>
+        <app-input-select formControlName="classificationState" label="Estado clasificación"
+          [options]="classificationStateOptions"></app-input-select>
+        <app-input-select formControlName="groupState" label="Estado de grupo"
+          [options]="groupStateOptions"></app-input-select>
+        <app-input-select formControlName="isExtraWork" label="Trabajo extra" [options]="extraWorkOptions"></app-input-select>
+        <app-input-field formControlName="registeredName" label="Nombre registrado"
+          placeholder="Concepto original" type="text" [isFilter]="true"></app-input-field>
+        <app-input-field formControlName="amountMin" label="Importe desde" type="money"
+          placeholder="Desde" [isFilter]="true"></app-input-field>
+        <app-input-field formControlName="amountMax" label="Importe hasta" type="money"
+          placeholder="Hasta" [isFilter]="true"></app-input-field>
+        <app-input-field formControlName="search" label="Búsqueda general"
+          placeholder="Folio, proveedor, concepto..." type="text" [isFilter]="true"></app-input-field>
+        <app-btns-section type="search" [hasActiveSearch]="!awaitingFilters()"
+          [hasActiveFilters]="hasActiveFilters" [searchDisabled]="loading()"
+          (action)="onFilterAction($event)"></app-btns-section>
       </div>
+    </form>
+  </section>
 
-
-      <div class="expense-analysis-total">
-
-        <span>
-          Pagado
-        </span>
-
-        <strong>
-          {{
-          summary().paidAmount
-          | currency:'MXN':'symbol':'1.2-2'
-          }}
-        </strong>
-
+  <section class="c-summary-grid expense-analysis-totals" aria-label="Totales del análisis">
+    <article class="c-summary-card c-summary-card--info"
+      matTooltip="Gastos reales del filtro aplicado. No incluye el compromiso pendiente de órdenes de compra.">
+      <mat-icon class="c-summary-card__icon">payments</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Importe total</span>
+        <strong class="c-summary-card__value">{{ response() ? (summary().expenseAmount | currency:'MXN':'symbol':'1.2-2') : '—' }}</strong>
       </div>
-
-
-      <div class="expense-analysis-total">
-
-        <span>
-          Saldo CxP
-        </span>
-
-        <strong>
-          {{
-          summary().cxpBalance
-          | currency:'MXN':'symbol':'1.2-2'
-          }}
-        </strong>
-
+    </article>
+    <article class="c-summary-card c-summary-card--success">
+      <mat-icon class="c-summary-card__icon">check_circle</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Pagado</span>
+        <strong class="c-summary-card__value">{{ response() ? (summary().paidAmount | currency:'MXN':'symbol':'1.2-2') : '—' }}</strong>
       </div>
-
-
-      <div class="expense-analysis-total">
-
-        <span>
-          Compromiso O.C.
-        </span>
-
-        <strong>
-          {{
-          summary().purchaseOrderCommitment
-          | currency:'MXN':'symbol':'1.2-2'
-          }}
-        </strong>
-
+    </article>
+    <article class="c-summary-card c-summary-card--warning">
+      <mat-icon class="c-summary-card__icon">account_balance_wallet</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Saldo CxP</span>
+        <strong class="c-summary-card__value">{{ response() ? (summary().cxpBalance | currency:'MXN':'symbol':'1.2-2') : '—' }}</strong>
       </div>
-
-    </section>
-
+    </article>
+    <article class="c-summary-card c-summary-card--purple"
+      matTooltip="Importe pendiente de órdenes de compra que aún no se ha convertido en gasto activo.">
+      <mat-icon class="c-summary-card__icon">receipt_long</mat-icon>
+      <div class="c-summary-card__content">
+        <span class="c-summary-card__label">Compromiso O.C.</span>
+        <strong class="c-summary-card__value">{{ response() ? (summary().purchaseOrderCommitment | currency:'MXN':'symbol':'1.2-2') : '—' }}</strong>
+      </div>
+    </article>
+  </section>
 
     <!-- =======================================================
          RESULTADOS
@@ -325,6 +99,7 @@
         <button type="button" class="expense-analysis-tab"
           [class.expense-analysis-tab--active]="activeTab() === 'summary'" (click)="setActiveTab('summary')">
 
+          <mat-icon>account_tree</mat-icon>
           Resumen agrupado
 
         </button>
@@ -344,7 +119,11 @@
            RESUMEN AGRUPADO
            ===================================================== -->
 
-      @if (activeTab() === 'summary') {
+      @if (awaitingFilters()) {
+        <div class="expense-analysis-empty">
+          Completa el rango de fechas o selecciona una opción del catálogo para consultar.
+        </div>
+      } @else if (activeTab() === 'summary') {
 
       <div class="expense-analysis-breakdown">
 
@@ -357,8 +136,7 @@
             </h2>
 
             <p>
-              Explora la información por clasificación, sobrenombre,
-              nombre registrado y transacción.
+              Clasificación, grupo homologado, nombre registrado y transacción.
             </p>
 
           </div>
@@ -366,15 +144,17 @@
 
           <div class="expense-analysis-breakdown__tools">
 
-            <span class="expense-analysis-count">
-              {{ classificationCount() }}
-              clasificación{{ classificationCount() === 1 ? '' : 'es' }}
-            </span>
+            @if (response()) {
+              <span class="expense-analysis-count">
+                {{ classificationCount() }}
+                clasificación{{ classificationCount() === 1 ? '' : 'es' }}
+              </span>
+            }
 
 
             <div class="expense-analysis-local-search">
 
-              <input type="text" placeholder="Buscar en resultados..." [value]="breakdownSearch()"
+              <input type="text" placeholder="Buscar en resultados..." aria-label="Buscar en resultados" [value]="breakdownSearch()"
                 (input)="onBreakdownSearch($event)" />
 
               <mat-icon>
@@ -441,7 +221,10 @@
 
               @if (row.node.children?.length) {
 
-              <button type="button" class="expense-analysis-expand" (click)="toggleBreakdownNode(row.node)">
+              <button type="button" class="expense-analysis-expand"
+                [attr.aria-expanded]="isExpanded(row.node) || !!breakdownSearch()"
+                [attr.aria-label]="'Desglose de ' + row.node.label"
+                (click)="toggleBreakdownNode(row.node)">
 
                 <mat-icon>
                   {{
@@ -464,7 +247,7 @@
 
               <div class="expense-analysis-breakdown-name__content">
 
-                <strong>
+                <strong [matTooltip]="row.node.label">
                   {{ row.node.label }}
                 </strong>
 
@@ -538,7 +321,7 @@
 
           }
 
-          } @else {
+          } @else if (response() && !loading()) {
 
           <div class="expense-analysis-empty">
 
@@ -547,7 +330,7 @@
             </strong>
 
             <span>
-              No hay información agrupada que coincida con los filtros actuales.
+              No hay información agrupada que coincida con la búsqueda.
             </span>
 
           </div>
@@ -565,7 +348,7 @@
            DETALLE
            ===================================================== -->
 
-      @if (activeTab() === 'detail') {
+      @if (activeTab() === 'detail' && !awaitingFilters()) {
 
       <div class="expense-analysis-detail">
 
@@ -584,24 +367,28 @@
           </div>
 
 
-          <span class="expense-analysis-count">
-            {{ pagination().total }}
-            movimiento{{ pagination().total === 1 ? '' : 's' }}
-          </span>
+          @if (response()) {
+            <span class="expense-analysis-count">
+              {{ pagination().total }}
+              movimiento{{ pagination().total === 1 ? '' : 's' }}
+            </span>
+          }
 
         </header>
 
 
         <div class="c-module-table expense-analysis-detail__table">
 
+          @if (response()) {
           <app-data-table [data]="detailRows()" [columnsConfig]="detailColumns"
             [displayedColumns]="detailDisplayedColumns" [actionPermissions]="tableActionPermissions">
           </app-data-table>
 
 
           <mat-paginator [length]="pagination().total" [pageSize]="limit()" [pageIndex]="page() - 1"
-            [pageSizeOptions]="[5, 10, 25, 50, 100]" (page)="onPageChange($event)" showFirstLastButtons>
+            [pageSizeOptions]="[5, 10, 25, 50, 100]" [disabled]="loading()" (page)="onPageChange($event)" showFirstLastButtons>
           </mat-paginator>
+          }
 
         </div>
 
@@ -609,16 +396,7 @@
 
       }
 
+      <app-loading-overlay [visible]="loading()" [fullscreen]="false" text="Actualizando análisis de gastos...">
+      </app-loading-overlay>
     </section>
-
-
-    <!-- =======================================================
-         LOADING
-         ======================================================= -->
-
-    <app-loading-overlay [visible]="loading()" [fullscreen]="true" text="Actualizando análisis de gastos...">
-    </app-loading-overlay>
-
-  </div>
-
 </section>

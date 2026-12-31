@@ -20,6 +20,7 @@ import {
 import {
   MatIconModule,
 } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import {
   finalize,
@@ -140,6 +141,7 @@ interface ReceivableHistoryRawEvent {
   imports: [
     CommonModule,
     MatIconModule,
+    MatTooltipModule,
 
     ModuleHeader,
     BtnsSection,
@@ -203,6 +205,8 @@ export class ModalReceivableHistory
   // =======================================================
   // UI
   // =======================================================
+
+  readonly reversing = signal(false);
 
   readonly historyChanged =
     signal(
@@ -435,16 +439,16 @@ export class ModalReceivableHistory
     ) {
 
       case 'collected':
-        return 'receivable-status--collected';
+        return 'concept-status--paid';
 
 
       case 'partial':
-        return 'receivable-status--partial';
+        return 'concept-status--partial';
 
 
       case 'pending':
       default:
-        return 'receivable-status--pending';
+        return 'concept-status--pending';
     }
   }
 
@@ -462,7 +466,7 @@ export class ModalReceivableHistory
     return source ===
       'treasury'
       ? 'Tesorería'
-      : 'Legacy';
+      : 'Histórico';
   }
 
 
@@ -538,8 +542,8 @@ export class ModalReceivableHistory
 
     return event.action_type ===
       'collection_reversed'
-      ? 'collection-event--reversed'
-      : 'collection-event--applied';
+      ? 'payment-event--reversed'
+      : 'payment-event--applied';
   }
 
 
@@ -1094,6 +1098,10 @@ export class ModalReceivableHistory
   closeModal():
     void {
 
+    if (this.reversing()) {
+      return;
+    }
+
     this.dialogRef.close(
       this.historyChanged(),
     );
@@ -1294,6 +1302,8 @@ export class ModalReceivableHistory
     return (
       this.permissionsService.isAdmin() &&
 
+      ['matched', 'partially_matched', 'manually_closed'].includes(item.bank_movement.status) &&
+
       item.application_status ===
       'active' &&
 
@@ -1323,6 +1333,8 @@ export class ModalReceivableHistory
 
     if (
       !receivable ||
+      this.loading() ||
+      this.reversing() ||
       !this.canReverseCollection(
         item,
       )
@@ -1338,7 +1350,18 @@ export class ModalReceivableHistory
         receivable,
 
         item,
+        balance: this.balance,
+        // El endpoint revierte todas las aplicaciones del cobro; sumar las
+        // activas de esta factura para que la vista previa sea correcta.
+        invoiceRestoredAmount: this.history
+          .filter(application =>
+            application.collection.id === item.collection.id &&
+            application.application_status === 'active')
+          .reduce((total, application) =>
+            total + this.moneyToCents(application.applied_amount), 0) / 100,
       };
+
+    this.reversing.set(true);
 
 
     this.dialogService
@@ -1348,6 +1371,10 @@ export class ModalReceivableHistory
         'medium',
       )
       .afterClosed()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.reversing.set(false)),
+      )
       .subscribe(
         (
           response:

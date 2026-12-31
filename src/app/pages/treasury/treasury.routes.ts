@@ -1,6 +1,11 @@
 import { Routes } from '@angular/router';
 import { rolesGuard } from '../../auth/guards/roles.guard';
 import { treasuryHomeRedirect } from '../../auth/guards/home-redirect';
+import {
+  TREASURY_BANK_IMPORTS_ROLES,
+  TREASURY_BANK_MOVEMENTS_ROLES,
+  TREASURY_BANK_UPLOAD_ROLES,
+} from './config/treasury-bank-navigation';
 
 export const TREASURY_ROUTES: Routes = [
   {
@@ -29,7 +34,7 @@ export const TREASURY_ROUTES: Routes = [
       ).then((m) => m.TreasuryBankMovementUpload),
     canActivate: [rolesGuard],
     data: {
-      roles: ['TESORERIA_MOVIMIENTOS_BANCARIOS_IMPORTADOR'],
+      roles: TREASURY_BANK_UPLOAD_ROLES,
     },
   },
 
@@ -41,11 +46,7 @@ export const TREASURY_ROUTES: Routes = [
       ),
     canActivate: [rolesGuard],
     data: {
-      roles: [
-        'TESORERIA_MOVIMIENTOS_BANCARIOS_CONSULTOR',
-        'TESORERIA_MOVIMIENTOS_BANCARIOS_IMPORTADOR',
-        'TESORERIA_CUENTAS_POR_COBRAR_EDITOR'
-      ],
+      roles: TREASURY_BANK_MOVEMENTS_ROLES,
     },
   },
 
@@ -57,10 +58,7 @@ export const TREASURY_ROUTES: Routes = [
       ),
     canActivate: [rolesGuard],
     data: {
-      roles: [
-        'TESORERIA_MOVIMIENTOS_BANCARIOS_CONSULTOR',
-        'TESORERIA_MOVIMIENTOS_BANCARIOS_IMPORTADOR',
-      ],
+      roles: TREASURY_BANK_IMPORTS_ROLES,
     },
   },
 

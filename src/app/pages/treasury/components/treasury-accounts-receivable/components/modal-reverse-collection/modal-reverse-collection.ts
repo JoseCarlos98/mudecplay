@@ -23,6 +23,8 @@ import {
 import {
   MatIconModule,
 } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { roundMoney } from '../../../../../../shared/helpers/general-helpers';
 
 import {
   takeUntilDestroyed,
@@ -82,6 +84,9 @@ export interface ReverseCollectionDialogData {
 
   item:
     entity.TreasuryReceivableHistoryApplication;
+
+  balance?: entity.TreasuryReceivableHistoryBalance | null;
+  invoiceRestoredAmount?: number;
 }
 
 
@@ -103,6 +108,7 @@ const HEADER_CONFIG:
     ReactiveFormsModule,
 
     MatIconModule,
+    MatTooltipModule,
 
     ModuleHeader,
     BtnsSection,
@@ -187,9 +193,12 @@ export class ModalReverseCollection {
             validators: [
               Validators.required,
 
-              Validators.minLength(
-                5,
-              ),
+              (control) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
 
               Validators.maxLength(
                 500,
@@ -251,6 +260,28 @@ export class ModalReverseCollection {
     );
   }
 
+
+  get currentCollectedAmount(): number | null {
+    return this.data.balance?.collected_amount ?? null;
+  }
+
+  get currentPendingAmount(): number | null {
+    return this.data.balance?.pending_amount ?? null;
+  }
+
+  get invoiceRestoredAmount(): number {
+    return this.data.invoiceRestoredAmount ?? this.appliedAmount;
+  }
+
+  get pendingAfterReversal(): number | null {
+    if (this.currentPendingAmount === null || this.currentCollectedAmount === null) {
+      return null;
+    }
+    // El saldo reportado por el backend es max(0, total - cobrado).
+    // Se conserva la lógica incluso si hubiera otros cobros en la factura.
+    return roundMoney(Math.max(0, Number(this.receivable.total) -
+      (this.currentCollectedAmount - this.invoiceRestoredAmount)));
+  }
 
   get invoiceDisplay():
     string {
@@ -388,6 +419,8 @@ export class ModalReverseCollection {
       this.item.application_status ===
       'active' &&
 
+      ['matched', 'partially_matched', 'manually_closed'].includes(this.movement.status) &&
+      this.appliedAmount > 0 &&
       this.collectionAmount > 0
     );
   }
@@ -488,7 +521,7 @@ export class ModalReverseCollection {
         ) => {
 
           console.error(
-            'Error al revertir la Collection:',
+            'Error al revertir el cobro:',
             error,
           );
         },

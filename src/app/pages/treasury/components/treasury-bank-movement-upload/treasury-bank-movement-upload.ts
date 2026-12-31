@@ -8,7 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 // Angular Material
@@ -29,6 +29,7 @@ import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-ov
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { TreasuryService } from '../../services/treasury.service';
+import { TREASURY_BANK_IMPORTS_ROUTE, TREASURY_IMPORT_RESULT_NAVIGATION, treasuryBankReturnRoute } from '../../config/treasury-bank-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -42,11 +43,14 @@ import { TreasuryImportResultCard } from '../treasury-import-result-card/treasur
 // =========================================================
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
+  showBack: true,
+  backLabel: 'Volver a movimientos bancarios',
   help: {
     title: '¿Cómo funciona este módulo?',
     message: 'Importa movimientos desde archivos bancarios TXT o PDF.',
     items: [
       'Selecciona la cuenta bancaria a la que pertenece el archivo antes de cargarlo.',
+      'Si hay errores, reintenta aquí o vuelve a cargar el mismo archivo y confirma el reintento.',
       'El resultado muestra las filas procesadas, duplicadas, omitidas y con errores.',
     ],
     kind: 'info',
@@ -84,6 +88,7 @@ export class TreasuryBankMovementUpload implements OnInit {
 
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly catalogsService = inject(CatalogsService);
   private readonly treasuryService = inject(TreasuryService);
   private readonly dialogService = inject(DialogService);
@@ -124,6 +129,10 @@ export class TreasuryBankMovementUpload implements OnInit {
   // =========================================================
   // GETTERS UI
   // =========================================================
+
+  get retryPending(): boolean {
+    return this.importResult?.status === 'processed_with_errors' && this.importResult.error_rows > 0;
+  }
 
   get importDisabled(): boolean {
     return this.form.invalid || !this.selectedFile || this.uploading();
@@ -215,6 +224,8 @@ export class TreasuryBankMovementUpload implements OnInit {
   }
 
   removeSelectedFile(): void {
+    if (this.retryPending) this.importResult = null;
+    this.form.controls.bank_account_id.enable({ emitEvent: false });
     this.selectedFile = null;
 
     if (this.fileInput?.nativeElement) {
@@ -247,6 +258,7 @@ export class TreasuryBankMovementUpload implements OnInit {
       return;
     }
 
+    this.removeSelectedFile();
     this.importResult = null;
     this.selectedFile = file;
   }
@@ -299,14 +311,24 @@ export class TreasuryBankMovementUpload implements OnInit {
     formData.append('bank_account_id', String(bankAccountId));
     formData.append('file', this.selectedFile);
 
+    if (this.retryPending && this.importResult) {
+      formData.append('retry_import_id', String(this.importResult.import_file_id));
+    }
+    this.form.controls.bank_account_id.disable({ emitEvent: false });
     this.uploading.set(true);
 
     this.treasuryService
       .importBankMovements(formData)
-      .pipe(finalize(() => this.uploading.set(false)))
+      .pipe(finalize(() => {
+        this.uploading.set(false);
+        if (!this.retryPending) this.form.controls.bank_account_id.enable({ emitEvent: false });
+      }))
       .subscribe({
         next: (response) => {
           this.importResult = response;
+
+          // Conservar el archivo y la cuenta para recuperar solo las filas fallidas.
+          if (this.retryPending) return;
 
           if (response?.success === true) {
             /**
@@ -362,8 +384,17 @@ export class TreasuryBankMovementUpload implements OnInit {
     this.importResult = null;
   }
 
+  onHeaderAction(action: string): void {
+    if (action !== 'back' || this.uploading()) return;
+
+    const origin = this.route.snapshot.queryParamMap.get('origen');
+    void this.router.navigateByUrl(treasuryBankReturnRoute(origin));
+  }
+
   goToImportFiles(): void {
-    this.router.navigateByUrl('/tesoreria/importaciones');
+    void this.router.navigateByUrl(TREASURY_BANK_IMPORTS_ROUTE, {
+      info: TREASURY_IMPORT_RESULT_NAVIGATION,
+    });
   }
 
   goToBankMovements(): void {

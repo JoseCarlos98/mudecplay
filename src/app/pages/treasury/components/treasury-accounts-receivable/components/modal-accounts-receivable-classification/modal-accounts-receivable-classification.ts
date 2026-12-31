@@ -81,7 +81,7 @@ const CLASSIFICATION_OPTIONS:
     },
     {
       id: 'pago_tercero',
-      name: 'Pago a tercero',
+      name: 'Pago de tercero',
     },
     {
       id: 'prestamo',
@@ -301,6 +301,7 @@ export class ModalAccountsReceivableClassification {
     return (
       !this.saving() &&
       this.form.valid &&
+      this.form.getRawValue().reason.trim().length >= 5 &&
       Boolean(this.movement?.id) &&
       this.movement.status ===
       'unmatched' &&
@@ -406,6 +407,10 @@ export class ModalAccountsReceivableClassification {
   ): void {
 
     switch (action) {
+
+      case 'save':
+        this.saveData();
+        break;
 
       case 'cancel':
         this.closeModal();

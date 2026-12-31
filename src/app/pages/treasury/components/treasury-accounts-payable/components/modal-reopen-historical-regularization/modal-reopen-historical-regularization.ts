@@ -64,6 +64,7 @@ import {
 
 // Módulo
 import * as entity from '../../interfaces/treasury-accounts-payable.interfaces';
+import { getHistoricalBankMovementReference } from '../../../../config/treasury-historical-movement-reference';
 
 import {
   TreasuryAccountsPayableService,
@@ -166,7 +167,12 @@ export class ModalReopenHistoricalRegularization {
 
             validators: [
               Validators.required,
-              Validators.minLength(5),
+              (control) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
               Validators.maxLength(500),
             ],
           },
@@ -305,15 +311,7 @@ export class ModalReopenHistoricalRegularization {
   }
 
   get movementReferenceDisplay(): string {
-    return (
-      this.bankMovement
-        ?.bank_reference
-        ?.trim() ||
-      this.payment
-        .bank_movement_reference ||
-      this.payment.reference ||
-      'Sin referencia'
-    );
+    return getHistoricalBankMovementReference(this.bankMovement);
   }
 
   get movementAvailableAmount(): number {
@@ -445,6 +443,9 @@ export class ModalReopenHistoricalRegularization {
       ModuleFooterAction,
   ): void {
     switch (action) {
+      case 'save':
+        this.saveData();
+        break;
       case 'cancel':
         this.closeModal();
         break;

@@ -14,138 +14,43 @@
          RESUMEN GENERAL
          =================================================== -->
 
-    <div class="accounts-receivable-summary">
-
-      <!-- CxC PENDIENTES -->
-
-      <!-- MOVIMIENTOS -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          account_balance
-        </mat-icon>
-
-        <div>
-
-          <span>
-            Entradas disponibles
-          </span>
-
-          <strong>
-            {{
-            inflowsTableData
-            .summary
-            .movements_count
-            }}
-          </strong>
-
+    <div class="c-summary-grid accounts-receivable-summary">
+      <article class="c-summary-card c-summary-card--info"
+        matTooltip="Entradas bancarias con saldo disponible según los filtros de movimientos. La clasificación determina si pueden utilizarse para cobros." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">account_balance</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Entradas disponibles</span>
+          <strong class="c-summary-card__value">{{ inflowsTableData.summary.movements_count }}</strong>
         </div>
-
       </article>
 
-
-      <!-- DISPONIBLE BANCARIO -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          payments
-        </mat-icon>
-
-        <div>
-
-          <span>
-            Saldo bancario disponible
-          </span>
-
-          <strong>
-            {{
-            inflowsTableData
-            .summary
-            .available_amount
-            | currency:
-            'MXN':
-            'symbol':
-            '1.2-2'
-            }}
-          </strong>
-
+      <article class="c-summary-card c-summary-card--success"
+        matTooltip="Suma del saldo disponible de las entradas encontradas. No representa el saldo total de las cuentas bancarias." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">payments</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Saldo bancario disponible</span>
+          <strong class="c-summary-card__value">{{ inflowsTableData.summary.available_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
         </div>
-
       </article>
 
-
-      <!-- CxC PENDIENTES -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          receipt_long
-        </mat-icon>
-
-        <div>
-
-          <span>
-            CxC pendientes
-          </span>
-
-          <strong>
-            {{
-            receivablesTableData
-            .summary
-            .receivables_count
-            }}
-          </strong>
-
+      <article class="c-summary-card c-summary-card--warning"
+        matTooltip="Número de cuentas por cobrar pendientes según los filtros de facturas." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">receipt_long</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">CxC pendientes</span>
+          <strong class="c-summary-card__value">{{ receivablesTableData.summary.receivables_count }}</strong>
         </div>
-
       </article>
 
-
-      <!-- SALDO POR COBRAR -->
-
-      <article class="accounts-receivable-summary__card">
-
-        <mat-icon>
-          request_quote
-        </mat-icon>
-
-        <div>
-
-          <span>
-            Saldo total por cobrar
-          </span>
-
-          <strong>
-            {{
-            receivablesTableData
-            .summary
-            .pending_amount
-            | currency:
-            'MXN':
-            'symbol':
-            '1.2-2'
-            }}
-          </strong>
-
-          <small>
-            Cobrado:
-            {{
-            receivablesTableData
-            .summary
-            .collected_amount
-            | currency:
-            'MXN':
-            'symbol':
-            '1.2-2'
-            }}
-          </small>
-
+      <article class="c-summary-card c-summary-card--warning"
+        matTooltip="Saldo pendiente y monto cobrado de las cuentas por cobrar que coinciden con los filtros actuales." tabindex="0">
+        <mat-icon class="c-summary-card__icon" aria-hidden="true">request_quote</mat-icon>
+        <div class="c-summary-card__content">
+          <span class="c-summary-card__label">Saldo total por cobrar</span>
+          <strong class="c-summary-card__value">{{ receivablesTableData.summary.pending_amount | currency:'MXN':'symbol':'1.2-2' }}</strong>
+          <small>Cobrado: <strong class="accounts-receivable-summary__collected">{{ receivablesTableData.summary.collected_amount | currency:'MXN':'symbol':'1.2-2' }}</strong></small>
         </div>
-
       </article>
-
     </div>
 
   </div>
@@ -178,9 +83,7 @@
           </h2>
 
           <p>
-            Selecciona una entrada bancaria
-            para aplicarla a una o varias
-            cuentas por cobrar.
+            Usa las casillas para clasificar en grupo o el botón de cobro para elegir una entrada.
           </p>
 
         </div>
@@ -223,26 +126,29 @@
 
 
           <app-input-field formControlName="search" label="Buscar movimiento"
-            placeholder="Referencia, descripción, contraparte o cuenta" type="text" [isFilter]="true">
+            placeholder="Referencia, descripción…" [showInfo]="true" infoTooltip="Busca por referencia, descripción, recibo, clave de rastreo, contraparte o cuenta." type="text" [isFilter]="true">
           </app-input-field>
 
-          <app-input-field formControlName="amount" label="Importe" placeholder="Monto original o disponible"
+          <app-input-field formControlName="amount" label="Importe" placeholder="Monto exacto" [showInfo]="true" infoTooltip="Importe original o saldo disponible exacto de la entrada."
             type="money" [isFilter]="true">
           </app-input-field>
 
-          <app-input-select formControlName="company_id" label="Empresa" [options]="companyOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="company_id" label="Empresas" [remote]="false" [data]="companyOptions"
+            valueMode="objects" searchPlaceholder="Buscar empresa">
+          </app-autocomplete-multiple>
 
 
-          <app-input-select formControlName="bank_id" label="Banco" [options]="bankOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="bank_id" label="Bancos" [remote]="false" [data]="bankOptions"
+            valueMode="objects" searchPlaceholder="Buscar banco">
+          </app-autocomplete-multiple>
 
 
-          <app-input-select formControlName="bank_account_id" label="Cuenta" [options]="bankAccountOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="bank_account_id" label="Cuentas" [remote]="false" [data]="bankAccountOptions"
+            valueMode="objects" searchPlaceholder="Buscar cuenta">
+          </app-autocomplete-multiple>
 
 
-          <app-btns-section type="search" [hasActiveFilters]="
+          <app-btns-section type="search" [searchDisabled]="loadingPage()" [hasActiveFilters]="
               hasActiveInflowFilters
             " (action)="
               onInflowBtnsSectionAction(
@@ -256,121 +162,6 @@
       </form>
 
       <!-- ===============================================
-     CLASIFICACIÓN MASIVA
-     =============================================== -->
-
-      @if (
-      selectedClassificationCount() > 0
-      ) {
-
-      <div class="classification-bulk-selection">
-
-        <div class="classification-bulk-selection__summary">
-
-          <mat-icon>
-            checklist
-          </mat-icon>
-
-          <div>
-
-            <strong>
-              {{
-              selectedClassificationCount()
-              }}
-
-              movimiento{{
-              selectedClassificationCount() === 1
-              ? ''
-              : 's'
-              }}
-
-              seleccionado{{
-              selectedClassificationCount() === 1
-              ? ''
-              : 's'
-              }}
-            </strong>
-
-            <span>
-              Disponible:
-              {{
-              selectedClassificationAmount()
-              | currency:
-              'MXN':
-              'symbol':
-              '1.2-2'
-              }}
-            </span>
-
-          </div>
-
-        </div>
-
-
-        <div class="classification-bulk-selection__actions">
-
-          <button type="button" class="
-          accounts-receivable-button
-          accounts-receivable-button--primary
-        " [disabled]="
-          !canConfirmSelectedClassifications() ||
-          loadingClassification()
-        " (click)="
-          confirmSelectedClassifications()
-        ">
-
-            <mat-icon>
-              task_alt
-            </mat-icon>
-
-            Confirmar seleccionados
-
-          </button>
-
-
-          <button type="button" class="
-          accounts-receivable-button
-          accounts-receivable-button--info
-        " [disabled]="
-          selectedClassificationCount() === 0 ||
-          loadingClassification()
-        " (click)="
-          openBulkClassificationModal()
-        ">
-
-            <mat-icon>
-              edit
-            </mat-icon>
-
-            Cambiar clasificación
-
-          </button>
-
-
-          <button type="button" class="
-          accounts-receivable-button
-          accounts-receivable-button--neutral
-        " [disabled]="
-          loadingClassification()
-        " (click)="
-          clearClassificationSelection()
-        ">
-
-            <mat-icon>
-              close
-            </mat-icon>
-
-            Limpiar selección
-
-          </button>
-
-        </div>
-
-      </div>
-
-      }
-
-      <!-- ===============================================
            TABLA DE MOVIMIENTOS
            =============================================== -->
 
@@ -379,7 +170,32 @@
           accounts-receivable-table-shell
         ">
 
-        <app-data-table [data]="availableInflowRows" [columnsConfig]="availableInflowColumns"
+        <ng-template #reconciliationCell let-row>
+          @let percent = reconciliationPercent(row);
+          <div class="inflow-reconciliation"
+            [class.inflow-reconciliation--complete]="percent === 100"
+            [class.inflow-reconciliation--partial]="percent > 0 && percent < 100"
+            matTooltip="Porcentaje del monto original aplicado a cobros. Excluye cierres manuales."
+            role="progressbar" aria-label="Porcentaje conciliado" aria-valuemin="0" aria-valuemax="100"
+            [attr.aria-valuenow]="percent">
+            <span class="inflow-reconciliation__track" aria-hidden="true">
+              <span [style.width.%]="percent"></span>
+            </span>
+            <span>
+              @if (percent > 0 && percent < 0.01) {
+                &lt;0.01%
+              } @else if (percent > 99.99 && percent < 100) {
+                &gt;99.99%
+              } @else {
+                {{ percent | number:'1.0-2' }}%
+              }
+            </span>
+          </div>
+        </ng-template>
+
+        <app-data-table class="available-inflow-table" actionsPreferenceKey="treasury.cxc.inflows"
+          [rowHighlightResolver]="inflowHighlight" [cellTemplates]="{ reconciliation_percent: reconciliationCell }"
+          [data]="availableInflowRows" [columnsConfig]="availableInflowColumns"
           [displayedColumns]="availableInflowDisplayedColumns" [extraActions]="inflowExtraActions" [sorts]="inflowSorts"
           [actionPermissions]="tableActionPermissions" (sortChange)="onAvailableInflowSortChange($event)"
           (action)="onInflowTableAction($event)">
@@ -404,6 +220,53 @@
       </div>
 
 
+      <!-- Acciones de clasificación, después de la tabla y su paginador. -->
+      @if (selectedClassificationCount() > 0) {
+        <div class="classification-bulk-selection" role="group" aria-label="Clasificación de movimientos seleccionados">
+          <div class="classification-bulk-selection__summary" aria-live="polite">
+            <mat-icon aria-hidden="true">checklist</mat-icon>
+            <div>
+              <strong>{{ selectedClassificationCount() }} movimiento{{ selectedClassificationCount() === 1 ? '' : 's' }} para clasificación</strong>
+              <span>Disponible: {{ selectedClassificationAmount() | currency:'MXN':'symbol':'1.2-2' }}</span>
+              @if (classificationSelectionOutsidePageCount > 0) {
+                <span class="classification-bulk-selection__outside">
+                  {{ classificationSelectionOutsidePageCount }} fuera de esta página
+                </span>
+              }
+            </div>
+          </div>
+          <div class="classification-bulk-selection__actions">
+            <span class="classification-bulk-selection__action"
+              [matTooltip]="canConfirmSelectedClassifications()
+                ? 'Confirma la clasificación actual de todos los movimientos seleccionados; no registra cobros.'
+                : 'Para confirmar, todos deben estar pendientes de revisión y tener una clasificación válida.'">
+              <button type="button" class="accounts-receivable-button accounts-receivable-button--primary"
+                aria-label="Confirmar clasificaciones seleccionadas"
+                [disabled]="!canConfirmSelectedClassifications() || loadingClassification() || loadingInflows()"
+                (click)="confirmSelectedClassifications()">
+                <mat-icon aria-hidden="true">task_alt</mat-icon>
+                Confirmar
+              </button>
+            </span>
+            <button type="button" class="accounts-receivable-button accounts-receivable-button--info"
+              aria-label="Cambiar clasificación de los movimientos seleccionados"
+              [disabled]="loadingClassification() || loadingInflows()"
+              (click)="openBulkClassificationModal()"
+              matTooltip="Cambia la clasificación de los movimientos seleccionados sin registrar cobros.">
+              <mat-icon aria-hidden="true">edit</mat-icon>
+              Clasificar
+            </button>
+            <button type="button" class="accounts-receivable-button accounts-receivable-button--neutral classification-bulk-selection__clear"
+              aria-label="Limpiar selección de clasificación"
+              [disabled]="loadingClassification()"
+              (click)="clearClassificationSelection()"
+              matTooltip="Quita todas las selecciones de clasificación, incluidas las de otras páginas.">
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+        </div>
+      }
+
       <!-- ===============================================
            MOVIMIENTO SELECCIONADO
            =============================================== -->
@@ -420,7 +283,7 @@
           <div>
 
             <span>
-              Movimiento seleccionado
+              Entrada para cobro
             </span>
 
             <strong>
@@ -432,7 +295,7 @@
           </div>
 
 
-          <span class="selected-bank-movement__chip">
+          <span class="selected-bank-movement__chip" [ngClass]="movementStatusVariant(movement.status)">
             {{
             movement.status_label
             }}
@@ -519,11 +382,6 @@
 
         <div class="selected-bank-movement__actions">
 
-          @if (
-          isAdmin &&
-          movement.available_amount > 0
-          ) {
-
           <button type="button" class="
             accounts-receivable-button
             accounts-receivable-button--info
@@ -541,6 +399,7 @@
 
           </button>
 
+          @if (isAdmin && movement.available_amount > 0) {
           <button type="button" class="
               accounts-receivable-button
               accounts-receivable-button--warning
@@ -554,7 +413,7 @@
               lock
             </mat-icon>
 
-            Cerrar saldo
+            Cerrar movimiento
 
           </button>
 
@@ -596,6 +455,64 @@
         accounts-receivable-panel
       ">
 
+      <nav class="accounts-receivable-mode-tabs" aria-label="Modalidad de conciliación">
+        <button type="button" class="accounts-receivable-mode-tab"
+          [class.accounts-receivable-mode-tab--active]="receivableView() === 'pending'"
+          [attr.aria-pressed]="receivableView() === 'pending'" [disabled]="loadingPage()"
+          (click)="setReceivableView('pending')">
+          <mat-icon aria-hidden="true">receipt_long</mat-icon>
+          Facturas pendientes
+        </button>
+        <button type="button" class="accounts-receivable-mode-tab"
+          [class.accounts-receivable-mode-tab--active]="receivableView() === 'registered'"
+          [attr.aria-pressed]="receivableView() === 'registered'" [disabled]="loadingPage()"
+          (click)="setReceivableView('registered')">
+          <mat-icon aria-hidden="true">history</mat-icon>
+          Cobros registrados
+        </button>
+      </nav>
+
+      @if (receivableView() === 'registered') {
+        <div class="accounts-receivable-panel__header">
+          <div>
+            <h2>Cobros registrados</h2>
+            <p>Consulta el historial de cobros de una factura, incluso si está liquidada o sus cobros fueron revertidos.</p>
+          </div>
+          <div class="accounts-receivable-panel__amount">
+            Resultados
+            <strong>{{ registeredTotal }}</strong>
+          </div>
+        </div>
+
+        <form [formGroup]="registeredFilterForm">
+          <div class="c-filters accounts-receivable-filters">
+            <app-input-field formControlName="search" label="Buscar factura" placeholder="Folio, cliente, RFC…" type="text"
+              [isFilter]="true"></app-input-field>
+            <app-autocomplete-multiple formControlName="statuses" label="Estados" [remote]="false"
+              [data]="registeredStatusOptions" valueMode="objects" searchPlaceholder="Buscar estado">
+            </app-autocomplete-multiple>
+            <app-btns-section type="search" [searchDisabled]="loadingPage()" [hasActiveFilters]="hasActiveRegisteredFilters"
+              (action)="onRegisteredBtnsSectionAction($event)"></app-btns-section>
+          </div>
+        </form>
+        @if (registeredError()) {
+          <p class="collection-draft-issue" role="alert">{{ registeredError() }}</p>
+        }
+
+        <div class="c-module-table accounts-receivable-table-shell cxc-registered-table">
+          <app-data-table actionsPreferenceKey="treasury.cxc.registered"
+            [data]="registeredRows" [columnsConfig]="registeredColumns"
+            [displayedColumns]="registeredDisplayedColumns" [extraActions]="registeredExtraActions"
+            [sorts]="registeredFilters.sorts ?? []" [actionPermissions]="tableActionPermissions"
+            (sortChange)="onRegisteredSortChange($event)" (action)="onReceivableTableAction($event)">
+          </app-data-table>
+          <mat-paginator [length]="registeredTotal" [pageSize]="registeredFilters.limit"
+            [pageIndex]="registeredFilters.page - 1" [pageSizeOptions]="[5, 10, 25, 50]"
+            (page)="onRegisteredPageChange($event)" showFirstLastButtons>
+          </mat-paginator>
+        </div>
+      } @else {
+
       <div class="accounts-receivable-panel__header">
 
         <div>
@@ -605,8 +522,7 @@
           </h2>
 
           <p>
-            Selecciona las facturas a las que
-            se aplicará el movimiento bancario.
+            Agrega las facturas que se cobrarán con la entrada seleccionada.
           </p>
 
         </div>
@@ -643,7 +559,7 @@
 
       <div class="
     accounts-receivable-message
-    accounts-receivable-message--success
+    accounts-receivable-message--active
   ">
 
         <mat-icon>
@@ -705,24 +621,26 @@
           </app-input-date>
 
 
-          <app-input-field formControlName="search" label="Buscar CxC" placeholder="Folio, cliente, RFC o UUID"
+          <app-input-field formControlName="search" label="Buscar factura" placeholder="Folio, cliente, RFC…" [showInfo]="true" infoTooltip="Busca por serie, folio, UUID, cliente, emisor, RFC o código de empresa."
             type="text" [isFilter]="true">
           </app-input-field>
 
-          <app-input-field formControlName="amount" label="Importe" placeholder="Saldo pendiente" type="money"
+          <app-input-field formControlName="amount" label="Saldo pendiente" placeholder="Monto exacto" [showInfo]="true" infoTooltip="Busca por el saldo pendiente exacto de la factura después de anticipos y cobros." type="money"
             [isFilter]="true">
           </app-input-field>
 
 
-          <app-input-select formControlName="company_code" label="Empresa" [options]="companyCodeOptions">
-          </app-input-select>
+          <app-autocomplete-multiple formControlName="company_code" label="Empresas" [remote]="false" [data]="companyCodeOptions"
+            valueMode="objects" searchPlaceholder="Buscar empresa">
+          </app-autocomplete-multiple>
 
 
-          <app-autocomplete formControlName="project_id" label="Proyecto" [remote]="true" catalogType="project">
-          </app-autocomplete>
+          <app-autocomplete-multiple formControlName="project_id" label="Proyectos" [remote]="true" catalogType="project"
+            valueMode="objects" searchPlaceholder="Buscar proyecto">
+          </app-autocomplete-multiple>
 
 
-          <app-btns-section type="search" [hasActiveFilters]="
+          <app-btns-section type="search" [searchDisabled]="loadingPage()" [hasActiveFilters]="
               hasActiveReceivableFilters
             " (action)="
               onReceivableBtnsSectionAction(
@@ -745,7 +663,8 @@
           accounts-receivable-table-shell
         ">
 
-        <app-data-table [data]="pendingReceivableRows" [columnsConfig]="pendingReceivableColumns"
+        <app-data-table actionsPreferenceKey="treasury.cxc.invoices" [rowHighlightResolver]="invoiceHighlight"
+          [data]="pendingReceivableRows" [columnsConfig]="pendingReceivableColumns"
           [displayedColumns]="pendingReceivableDisplayedColumns" [extraActions]="receivableExtraActions"
           [sorts]="receivableSorts" [actionPermissions]="tableActionPermissions"
           (sortChange)="onPendingReceivableSortChange($event)" (action)="onReceivableTableAction($event)">
@@ -774,6 +693,10 @@
            PREPARACIÓN DEL COBRO
            =============================================== -->
 
+      @if (collectionDraftIssue()) {
+        <p class="collection-draft-issue" role="alert">{{ collectionDraftIssue() }}</p>
+      }
+
       <footer class="collection-preparation">
 
         <div class="collection-preparation__summary">
@@ -786,9 +709,12 @@
 
             <strong>
               {{
-              selectedApplicationsCount()
+              selectedReceivables().size
               }}
             </strong>
+            @if (selectedReceivablesOutsidePageCount > 0) {
+              <span class="collection-preparation__outside">{{ selectedReceivablesOutsidePageCount }} fuera de esta página</span>
+            }
 
           </div>
 
@@ -852,27 +778,16 @@
         </div>
 
 
-        @if (
-        selectedApplicationsCount() > 0
-        ) {
-
-        <!-- <button type="button" class="
-              accounts-receivable-button
-              accounts-receivable-button--neutral
-            " (click)="
-              clearCollectionSelection()
-            ">
-
-          <mat-icon>
-            close
-          </mat-icon>
-
-          Limpiar selección
-
-        </button> -->
-
-        }
-
+        <div class="collection-preparation__actions">
+          @if (selectedReceivables().size > 0) {
+            <button type="button" class="accounts-receivable-button accounts-receivable-button--neutral"
+              aria-label="Limpiar facturas seleccionadas" [disabled]="loadingPage()"
+              matTooltip="Quita las facturas seleccionadas sin quitar la entrada bancaria."
+              (click)="clearSelectedReceivables()">
+              <mat-icon aria-hidden="true">close</mat-icon>
+              Limpiar facturas
+            </button>
+          }
         <button type="button" class="btn-primary" [disabled]="!canPrepareCollection()" (click)="prepareCollection()">
           <mat-icon>
             payments
@@ -880,7 +795,9 @@
 
           Aplicar cobro
         </button>
+        </div>
       </footer>
+      }
 
     </section>
 

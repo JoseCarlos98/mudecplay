@@ -7,7 +7,8 @@ import { TreasuryBankAccountTableRow } from '../../../../interfaces/treasury.int
 import { BtnsSection } from '../../../../../../shared/ui/btns-section/btns-section';
 import { ModuleHeader } from '../../../../../../shared/ui/module-header/module-header';
 import { TreasuryService } from '../../../../services/treasury.service';
-import { DialogService } from '../../../../../../shared/services/dialog.service';
+import { MatIconModule } from '@angular/material/icon';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 
 const HEADER_CONFIG: ModuleHeaderConfig = {
@@ -30,6 +31,7 @@ export interface ModalBankAccountStatusData {
     // UI
     ModuleHeader,
     BtnsSection,
+    MatIconModule,
   ],
   templateUrl: './modal-bank-account-status.html',
   styleUrl: './modal-bank-account-status.scss',
@@ -39,7 +41,7 @@ export class ModalBankAccountStatus {
 
   private readonly dialogRef = inject(MatDialogRef<ModalBankAccountStatus>);
   private readonly treasuryService = inject(TreasuryService);
-  private readonly dialogService = inject(DialogService);
+  private readonly snackBar = inject(MatSnackBar);
 
   readonly headerConfig = HEADER_CONFIG;
 
@@ -129,6 +131,11 @@ export class ModalBankAccountStatus {
            */
           if (response?.success !== false) {
             this.closeModal(true);
+          } else {
+            this.snackBar.open(response.message || `No se pudo ${this.actionText} la cuenta bancaria.`, '', {
+              horizontalPosition: 'end', verticalPosition: 'top', duration: 6000,
+              panelClass: ['snackbar-error'],
+            });
           }
         },
         error: (err) => {
@@ -137,19 +144,13 @@ export class ModalBankAccountStatus {
             err,
           );
 
-          this.dialogService
-            .confirm({
-              title: 'Error',
-              message: `No se pudo ${this.actionText} la cuenta bancaria.`,
-              confirmText: 'OK',
-              cancelText: '',
-            })
-            .subscribe();
+          // El interceptor ya notifica errores HTTP.
         },
       });
   }
 
   closeModal(saved?: boolean): void {
+    if (this.saving && !saved) return;
     this.dialogRef.close(!!saved);
   }
 }

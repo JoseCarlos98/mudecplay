@@ -21,6 +21,7 @@
       <div class="col-span-2 sm:col-span-1">
         <app-btns-section
           type="search"
+          [searchDisabled]="loadingPreview() || loadingCatalog()"
           [hasActiveSearch]="hasActiveSearch"
           [hasActiveFilters]="hasActiveFilters"
           (action)="onBtnsSectionAction($event)">

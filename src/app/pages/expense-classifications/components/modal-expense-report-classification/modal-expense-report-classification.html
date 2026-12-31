@@ -1,139 +1,69 @@
-<div
-  class="
-    c-modal
-    expense-report-classification-modal
-  ">
-
-  <!-- =====================================================
-       HEADER
-       ===================================================== -->
-
-  <app-module-header
-    [title]="modalTitle"
-    [config]="headerConfig"
-    (action)="closeModal()">
+<div class="c-modal c-modal--record-action homologation-action-modal" [attr.aria-busy]="saving()">
+  <app-module-header [title]="modalTitle" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-
-  <!-- =====================================================
-       BODY
-       ===================================================== -->
-
-  <div
-    class="
-      expense-report-classification-modal__body
-    ">
-
-
-    <!-- ===================================================
-         INFORMACIÓN
-         =================================================== -->
-
-    <section class="classification-info">
-
-      <mat-icon>
-        category
-      </mat-icon>
-
-
-      <div>
-
-        <strong>
-          Clasificación para reportes
-        </strong>
-
-        <span>
-          Agrupa conceptos equivalentes bajo una misma
-          categoría para utilizarlos posteriormente
-          en reportes.
-        </span>
-
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    @if (data.classification; as classification) {
+      <section class="c-modal-summary c-modal-summary--record">
+        <div class="c-modal-record-action__identity">
+          <div class="c-modal-record-action__icon">
+            <mat-icon aria-hidden="true">category</mat-icon>
+          </div>
+          <div class="c-modal-record-action__folio">
+            <span class="c-modal-record-action__label">Clasificación actual</span>
+            <div class="c-modal-record-action__tags">
+              <strong>{{ classification.name }}</strong>
+              <span [class.c-form-status--success]="classification.isActive" [class.c-form-status--neutral]="!classification.isActive">
+                <span class="c-form-status__tag">{{ classification.isActive ? 'Activa' : 'Inactiva' }}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    } @else {
+      <div class="c-modal-help c-modal-help--info">
+        <mat-icon aria-hidden="true">category</mat-icon>
+        <div class="c-modal-help__content">
+          <strong>Una categoría para conceptos equivalentes.</strong>
+          <p>Se utilizará en Análisis de gastos y en el reporte por clasificación. Después podrás asignarle conceptos.</p>
+        </div>
       </div>
+    }
 
-    </section>
-
-
-    <!-- ===================================================
-         FORMULARIO
-         =================================================== -->
-
-    <form
-      id="expenseReportClassificationForm"
-      class="classification-form"
-      [formGroup]="form"
-      (ngSubmit)="saveData()">
-
-      <app-input-field
-        formControlName="name"
-        label="Nombre de la clasificación"
-        placeholder="Ej. SOLVENTES"
-        type="text">
+    <form id="expenseReportClassificationForm" class="c-modal-record-action__form homologation-form"
+      [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-field formControlName="name" label="Nombre de la clasificación" placeholder="Ej. SOLVENTES"
+        type="text" [maxLength]="120">
       </app-input-field>
-
     </form>
 
-
-    <!-- ===================================================
-         EJEMPLO
-         =================================================== -->
-
-    <div class="classification-example">
-
-      <span>
-        Ejemplo
-      </span>
-
-      <strong>
-        THINNER STD · REDUCTOR · THINNER AMERICANO
-      </strong>
-
-      <div>
-
-        <mat-icon>
-          arrow_downward
-        </mat-icon>
-
-        <span>
-          SOLVENTES
-        </span>
-
+    @if (isCreateMode) {
+      <section class="homologation-example">
+        <span class="c-modal-record-action__label">Ejemplo</span>
+        <div class="homologation-example__flow">
+          <div>
+            <span class="c-modal-record-action__label">Conceptos</span>
+            <strong>THINNER STD · REDUCTOR · THINNER AMERICANO</strong>
+          </div>
+          <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+          <div class="homologation-example__target">
+            <span class="c-modal-record-action__label">Clasificación</span>
+            <strong>SOLVENTES</strong>
+          </div>
+        </div>
+      </section>
+    } @else {
+      <div class="c-modal-help c-modal-help--neutral">
+        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <div class="c-modal-help__content">
+          <p>Solo se cambia el nombre utilizado en los reportes. Se conservan las homologaciones, grupos e importes.</p>
+        </div>
       </div>
-
-    </div>
-
+    }
   </div>
 
-
-  <!-- =====================================================
-       FOOTER
-       ===================================================== -->
-
-  <app-btns-section
-    class="
-      expense-report-classification-modal__footer
-    "
-    type="save"
-    form="expenseReportClassificationForm"
-    cancelLabel="Cerrar"
-    [saveLabel]="saveLabel"
-    [cancelDisabled]="saving()"
-    [saveDisabled]="!canSave"
-    (action)="
-      onBtnsSectionAction(
-        $event
-      )
-    ">
+  <app-btns-section type="save" saveMode="submit" form="expenseReportClassificationForm"
+    cancelLabel="Volver" [saveLabel]="saving() ? loadingText : saveLabel" [cancelDisabled]="saving()"
+    [saveDisabled]="!canSave" (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-
-  <!-- =====================================================
-       LOADING
-       ===================================================== -->
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    [text]="loadingText">
-  </app-loading-overlay>
-
 </div>

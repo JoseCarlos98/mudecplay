@@ -4,7 +4,9 @@ import {
 
 import {
   Component,
+  DestroyRef,
   inject,
+  signal,
 } from '@angular/core';
 
 import {
@@ -22,6 +24,9 @@ import {
 import {
   finalize,
 } from 'rxjs';
+import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 
 // =========================================================
@@ -43,6 +48,7 @@ import {
 import {
   InputField,
 } from '../../../../../../shared/ui/input-field/input-field';
+import { LoadingOverlay } from '../../../../../../shared/ui/loading-overlay/loading-overlay';
 
 
 // =========================================================
@@ -90,6 +96,9 @@ const HEADER_CONFIG:
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    MatIconModule,
+    MatTooltipModule,
+    LoadingOverlay,
 
     ModuleHeader,
     BtnsSection,
@@ -151,8 +160,8 @@ export class ModalTreasuryAccountsReceivable {
     HEADER_CONFIG;
 
 
-  saving =
-    false;
+  readonly saving = signal(false);
+  private readonly destroyRef = inject(DestroyRef);
 
 
   // =======================================================
@@ -203,20 +212,28 @@ export class ModalTreasuryAccountsReceivable {
   }
 
 
-  get accountDisplay():
-    string {
+  get referenceDisplay(): string {
+    return this.movement.bank_reference?.trim() ||
+      this.movement.receipt_number?.trim() ||
+      this.movement.tracking_key?.trim() ||
+      `Movimiento ${this.movement.id}`;
+  }
 
-    return (
-      this.movement
-        .bank_account
-        ?.alias ||
 
-      this.movement
-        .bank_account
-        ?.account_identifier ||
+  get accountDisplay(): string {
+    const alias = this.movement.bank_account?.alias?.trim();
+    const identifier = this.movement.bank_account?.account_identifier?.trim();
+    return [alias, identifier && identifier !== alias ? identifier : null]
+      .filter(Boolean)
+      .join(' · ') || 'Sin cuenta';
+  }
 
-      'Sin cuenta'
-    );
+
+  getReceivableFolio(
+    application: entity.TreasuryApplyCollectionModalApplication,
+  ): string {
+    const { series, folio, id } = application.receivable;
+    return [series?.trim(), folio?.trim()].filter(Boolean).join('-') || `CxC #${id}`;
   }
 
 
@@ -313,75 +330,42 @@ export class ModalTreasuryAccountsReceivable {
   // VALIDACIÓN GENERAL
   // =======================================================
 
-  get canApplyCollection():
-    boolean {
-
-    if (
-      this.saving ||
-      !this.movement?.id ||
-      this.applicationsCount ===
-      0
-    ) {
-
-      return false;
-    }
+  get hasRepeatedApplications(): boolean {
+    const ids = this.data.applications.map(application => Number(application.receivable.id));
+    return new Set(ids).size !== ids.length;
+  }
 
 
-    if (
-      this.totalToApply <=
-      0 ||
-      this.movementExceededAmount >
-      0
-    ) {
+  isApplicationAmountValid(
+    application: entity.TreasuryApplyCollectionModalApplication,
+  ): boolean {
+    const control = this.getApplicationAmountControl(application);
+    const amount = Number(control.value);
+    const pendingAmount = roundMoney(Number(application.receivable.pending_amount || 0));
 
-      return false;
-    }
-
-
-    return (
-      this.data
-        .applications
-        .every(
-          (
-            application,
-          ) => {
-
-            const control =
-              this
-                .getApplicationAmountControl(
-                  application,
-                );
+    return !control.invalid &&
+      Number.isFinite(amount) &&
+      amount >= 0.01 &&
+      roundMoney(amount) === amount &&
+      amount <= pendingAmount;
+  }
 
 
-            const amount =
-              Number(
-                control.value,
-              );
+  get hasInvalidApplicationAmounts(): boolean {
+    return this.data.applications.some(application => !this.isApplicationAmountValid(application));
+  }
 
 
-            const pendingAmount =
-              roundMoney(
-                Number(
-                  application
-                    .receivable
-                    .pending_amount ||
-                  0,
-                ),
-              );
-
-
-            return (
-              control.valid &&
-              Number.isFinite(
-                amount,
-              ) &&
-              amount > 0 &&
-              amount <=
-              pendingAmount
-            );
-          },
-        )
-    );
+  get canApplyCollection(): boolean {
+    return !this.saving() &&
+      !!this.movement?.id &&
+      !this.form.invalid &&
+      this.applicationsCount > 0 &&
+      this.applicationsCount <= 200 &&
+      !this.hasRepeatedApplications &&
+      this.totalToApply > 0 &&
+      this.movementExceededAmount === 0 &&
+      !this.hasInvalidApplicationAmounts;
   }
 
 
@@ -450,84 +434,6 @@ export class ModalTreasuryAccountsReceivable {
   }
 
 
-  normalizeApplicationAmount(
-    application:
-      entity.TreasuryApplyCollectionModalApplication,
-  ):
-    void {
-
-    const control =
-      this
-        .getApplicationAmountControl(
-          application,
-        );
-
-
-    control.markAsTouched();
-
-
-    if (
-      control.value ===
-      null ||
-      control.value ===
-      undefined
-    ) {
-
-      return;
-    }
-
-
-    const amount =
-      Number(
-        control.value,
-      );
-
-
-    if (
-      !Number.isFinite(
-        amount,
-      )
-    ) {
-
-      return;
-    }
-
-
-    control.setValue(
-      roundMoney(
-        amount,
-      ),
-      {
-        emitEvent:
-          false,
-      },
-    );
-
-
-    control
-      .updateValueAndValidity({
-        emitEvent:
-          false,
-      });
-  }
-
-
-  selectAmountInput(
-    event:
-      FocusEvent,
-  ):
-    void {
-
-    const input =
-      event.target as
-        | HTMLInputElement
-        | null;
-
-
-    input?.select();
-  }
-
-
   // =======================================================
   // ERRORES DE IMPORTE
   // =======================================================
@@ -577,6 +483,11 @@ export class ModalTreasuryAccountsReceivable {
     ) {
 
       return null;
+    }
+
+
+    if (control.hasError('moneyFormat')) {
+      return 'Ingresa un importe válido con hasta dos decimales.';
     }
 
 
@@ -708,10 +619,15 @@ export class ModalTreasuryAccountsReceivable {
   applyCollection():
     void {
 
+    if (this.saving()) {
+      return;
+    }
+
     if (
       !this.canApplyCollection
     ) {
 
+      this.form.markAllAsTouched();
       this
         .markApplicationAmountControlsAsTouched();
 
@@ -777,8 +693,7 @@ export class ModalTreasuryAccountsReceivable {
     };
 
 
-    this.saving =
-      true;
+    this.saving.set(true);
 
 
     this
@@ -793,11 +708,11 @@ export class ModalTreasuryAccountsReceivable {
         payload,
       )
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(
           () => {
 
-            this.saving =
-              false;
+            this.saving.set(false);
 
 
             this
@@ -875,7 +790,7 @@ export class ModalTreasuryAccountsReceivable {
     void {
 
     if (
-      this.saving
+      this.saving()
     ) {
 
       return;

@@ -19,6 +19,7 @@ import {
 } from '@angular/material/dialog';
 
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import {
   takeUntilDestroyed,
@@ -71,6 +72,7 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     ReactiveFormsModule,
 
     MatIconModule,
+    MatTooltipModule,
 
     ModuleHeader,
     BtnsSection,
@@ -131,7 +133,12 @@ export class ModalAccountsPayableReversePayment {
 
             validators: [
               Validators.required,
-              Validators.minLength(5),
+              (control) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
               Validators.maxLength(500),
             ],
           },
@@ -336,6 +343,9 @@ export class ModalAccountsPayableReversePayment {
     action: ModuleFooterAction,
   ): void {
     switch (action) {
+      case 'save':
+        this.saveData();
+        break;
       case 'cancel':
         this.closeModal();
         break;

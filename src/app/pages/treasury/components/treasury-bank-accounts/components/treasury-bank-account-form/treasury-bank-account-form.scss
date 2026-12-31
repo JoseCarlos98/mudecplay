@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: bank-account-form / inline-size;
+}
+
+.bank-account-form-modal {
+  .c-modal-record-action__body > * {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  .bank-account-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+
+    > app-input-field,
+    > app-input-select {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+}
+
+@container bank-account-form (max-width: 420px) {
+  .bank-account-form-modal .bank-account-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

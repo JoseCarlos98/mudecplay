@@ -1,147 +1,50 @@
-<div
-  class="
-    c-modal
-    reassign-expense-classification-modal
-  ">
-
-  <!-- =====================================================
-       HEADER
-       ===================================================== -->
-
-  <app-module-header
-    title="Cambiar clasificación"
-    [config]="headerConfig"
-    (action)="closeModal()">
+<div class="c-modal c-modal--record-action homologation-action-modal" [attr.aria-busy]="saving()">
+  <app-module-header title="Cambiar clasificación" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-
-  <!-- =====================================================
-       BODY
-       ===================================================== -->
-
-  <div
-    class="
-      reassign-expense-classification-modal__body
-    ">
-
-
-    <!-- ===================================================
-         CONCEPTO / PRODUCTO
-         =================================================== -->
-
-    <section class="mapping-summary">
-
-      <div class="mapping-summary__icon">
-
-        <mat-icon>
-          swap_horiz
-        </mat-icon>
-
+  <div class="c-modal-record-action__body" [attr.inert]="saving() ? '' : null">
+    <section class="c-modal-summary c-modal-summary--record">
+      <div class="c-modal-record-action__identity">
+        <div class="c-modal-record-action__icon">
+          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+        </div>
+        <div class="c-modal-record-action__folio">
+          <span class="c-modal-record-action__label">{{ sourceTypeLabel }}</span>
+          <div class="c-modal-record-action__tags">
+            <strong>{{ mapping.displayName }}</strong>
+            <span class="c-form-status--success"><span class="c-form-status__tag">Activa</span></span>
+          </div>
+        </div>
       </div>
-
-
-      <div class="mapping-summary__content">
-
-        <span>
-          {{ sourceTypeLabel }}
-        </span>
-
-        <strong>
-          {{ mapping.displayName }}
-        </strong>
-
+      <div class="c-modal-record-action__fields">
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Clasificación actual</span>
+          <strong>{{ mapping.classification.name }}</strong>
+        </div>
+        <div class="c-modal-record-action__field">
+          <span class="c-modal-record-action__label">Grupo actual</span>
+          <strong>{{ mapping.group?.name || 'Sin asignar' }}</strong>
+        </div>
       </div>
-
     </section>
 
-
-    <!-- ===================================================
-         CLASIFICACIÓN ACTUAL
-         =================================================== -->
-
-    <section class="current-classification">
-
-      <span>
-        Clasificación actual
-      </span>
-
-      <strong>
-        {{ mapping.classification.name }}
-      </strong>
-
-    </section>
-
-
-    <!-- ===================================================
-         FORMULARIO
-         =================================================== -->
-
-    <form
-      id="reassignExpenseClassificationForm"
-      class="reassign-form"
-      [formGroup]="form"
-      (ngSubmit)="saveData()">
-
-      <app-input-select
-        formControlName="classificationId"
-        label="Nueva clasificación"
-        [options]="classificationOptions">
+    <form id="reassignExpenseClassificationForm" class="c-modal-record-action__form homologation-form"
+      [formGroup]="form" (ngSubmit)="saveData()">
+      <app-input-select formControlName="classificationId" label="Nueva clasificación" [options]="classificationOptions">
       </app-input-select>
-
     </form>
 
-
-    <!-- ===================================================
-         AYUDA
-         =================================================== -->
-
-    <div class="reassign-help">
-
-      <mat-icon>
-        info
-      </mat-icon>
-
-      <span>
-        Esta acción cambia la clasificación asignada
-        al concepto o producto. La homologación seguirá
-        activa y quedará registrada en la auditoría.
-      </span>
-
+    <div class="c-modal-help c-modal-help--warning">
+      <mat-icon aria-hidden="true">info_outline</mat-icon>
+      <div class="c-modal-help__content">
+        <strong>El grupo quedará sin asignar.</strong>
+        <p>La homologación seguirá activa en la nueva clasificación. Los reportes reflejarán el cambio sin modificar importes; quedará registrado en auditoría.</p>
+      </div>
     </div>
-
   </div>
 
-
-  <!-- =====================================================
-       FOOTER
-       ===================================================== -->
-
-  <app-btns-section
-    class="
-      reassign-expense-classification-modal__footer
-    "
-    type="save"
-    form="reassignExpenseClassificationForm"
-    cancelLabel="Cerrar"
-    saveLabel="Cambiar clasificación"
-    [cancelDisabled]="saving()"
-    [saveDisabled]="!canSave"
-    (action)="
-      onBtnsSectionAction(
-        $event
-      )
-    ">
+  <app-btns-section type="save" saveMode="submit" form="reassignExpenseClassificationForm" cancelLabel="Volver"
+    [saveLabel]="saving() ? 'Cambiando…' : 'Cambiar clasificación'" [cancelDisabled]="saving()"
+    [saveDisabled]="!canSave" (action)="onBtnsSectionAction($event)">
   </app-btns-section>
-
-
-  <!-- =====================================================
-       LOADING
-       ===================================================== -->
-
-  <app-loading-overlay
-    [visible]="saving()"
-    [fullscreen]="false"
-    text="Cambiando clasificación...">
-  </app-loading-overlay>
-
 </div>

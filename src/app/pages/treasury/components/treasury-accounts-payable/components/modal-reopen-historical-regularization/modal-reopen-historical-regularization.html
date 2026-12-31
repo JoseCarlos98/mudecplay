@@ -1,20 +1,15 @@
-<div class="
-    c-modal
-    reopen-historical-regularization-modal
-  ">
+<div class="c-modal c-modal--record-action treasury-history-layout reopen-historical-regularization-modal" [attr.aria-busy]="saving()">
 
     <app-module-header title="Reabrir regularización histórica" [config]="headerConfig" (action)="closeModal()">
     </app-module-header>
 
-    <div class="
-      reopen-historical-regularization-modal__body
-    ">
+    <div class="c-modal-record-action__body reopen-historical-regularization-modal__body">
 
         <!-- ===============================================
          PAGO HISTÓRICO
          =============================================== -->
 
-        <section class="reopen-historical-payment-card">
+        <section class="c-modal-summary c-modal-summary--record reopen-historical-payment-card">
 
             <div class="
           reopen-historical-payment-card__header
@@ -466,11 +461,9 @@
          FORMULARIO
          =============================================== -->
 
-        <form id="form" class="
-        reopen-historical-form
-      " [formGroup]="form" (ngSubmit)="saveData()">
+        <form id="form" class="c-modal-record-action__form reopen-historical-form" [formGroup]="form" (ngSubmit)="saveData()">
 
-            <app-input-field formControlName="reason" label="Motivo de la reapertura" type="text">
+            <app-input-field formControlName="reason" label="Motivo de la reapertura" type="text" [maxLength]="500" [showInfo]="true" infoTooltip="Escribe un motivo claro de al menos 5 caracteres (máximo 500). Se guardará en la bitácora.">
             </app-input-field>
 
         </form>
@@ -483,7 +476,7 @@
 
     <app-btns-section class="
       reopen-historical-regularization-modal__footer
-    " type="save" form="form" cancelLabel="Cerrar" saveLabel="Reabrir regularización" saveVariant="danger"
+    " type="save" saveMode="action" form="form" cancelLabel="Cerrar" saveLabel="Reabrir regularización" saveVariant="danger"
         [cancelDisabled]="saving()" [saveDisabled]="!canSave" (action)="
       onBtnsSectionAction(
         $event

@@ -91,6 +91,9 @@ export class TreasuryAccountsReceivableService {
           );
       }
 
+      for (const item of filters.company_ids ?? []) {
+        params = params.append('company_ids', String(item));
+      }
       if (
         filters.company_id !== undefined &&
         filters.company_id !== null
@@ -104,6 +107,9 @@ export class TreasuryAccountsReceivableService {
           );
       }
 
+      for (const item of filters.bank_ids ?? []) {
+        params = params.append('bank_ids', String(item));
+      }
       if (
         filters.bank_id !== undefined &&
         filters.bank_id !== null
@@ -117,6 +123,9 @@ export class TreasuryAccountsReceivableService {
           );
       }
 
+      for (const item of filters.bank_account_ids ?? []) {
+        params = params.append('bank_account_ids', String(item));
+      }
       if (
         filters.bank_account_id !== undefined &&
         filters.bank_account_id !== null
@@ -184,9 +193,18 @@ export class TreasuryAccountsReceivableService {
   // OBLIGACIONES CON SALDO PENDIENTE
   // =========================================================
 
-  getPendingReceivables(
+  getPendingReceivables(filters?: entity.TreasuryPendingReceivableFilters): Observable<entity.TreasuryPendingReceivablesResponse> {
+    return this.getReceivables('pending-receivables', filters);
+  }
+
+  getRegisteredReceivables(filters: entity.TreasuryRegisteredReceivableFilters): Observable<entity.TreasuryPendingReceivablesResponse> {
+    return this.getReceivables('registered-receivables', filters);
+  }
+
+  private getReceivables(
+    endpoint: 'pending-receivables' | 'registered-receivables',
     filters?:
-      entity.TreasuryPendingReceivableFilters,
+      entity.TreasuryRegisteredReceivableFilters,
   ): Observable<
     entity.TreasuryPendingReceivablesResponse
   > {
@@ -211,6 +229,10 @@ export class TreasuryAccountsReceivableService {
             filters.limit,
           ),
         );
+
+      if (endpoint === 'registered-receivables') {
+        for (const status of filters.statuses ?? []) params = params.append('statuses', status);
+      }
 
       // ==========================
       // IMPORTE
@@ -249,6 +271,9 @@ export class TreasuryAccountsReceivableService {
       // PROYECTO
       // ==========================
 
+      for (const item of filters.project_ids ?? []) {
+        params = params.append('project_ids', String(item));
+      }
       if (
         filters.project_id !==
         undefined &&
@@ -269,6 +294,9 @@ export class TreasuryAccountsReceivableService {
       // EMPRESA
       // ==========================
 
+      for (const item of filters.company_codes ?? []) {
+        params = params.append('company_codes', String(item));
+      }
       if (
         filters.company_code
           ?.trim()
@@ -343,7 +371,7 @@ export class TreasuryAccountsReceivableService {
     return this.http.get<
       entity.TreasuryPendingReceivablesResponse
     >(
-      `${this.apiUrl}/pending-receivables`,
+      `${this.apiUrl}/${endpoint}`,
       {
         params,
       },

@@ -1,4 +1,4 @@
-<div class="c-table-page">
+<div class="c-table-page c-table-page--min-height bank-accounts-page">
   <div class="card-content shadow-md">
     <app-module-header
       title="Cuentas bancarias"
@@ -6,15 +6,8 @@
       (action)="onHeaderAction($event)">
     </app-module-header>
 
-    <form [formGroup]="formFilters">
-      <div
-        class="
-          c-filters
-          grid
-          grid-cols-2
-          sm:grid-cols-4
-          lg:grid-cols-5
-        ">
+    <form [formGroup]="formFilters" class="bank-accounts-filter-form">
+      <div class="c-filters bank-accounts-filters">
 
         <app-input-field
           formControlName="search"
@@ -24,17 +17,25 @@
           [isFilter]="true">
         </app-input-field>
 
-        <app-input-select
-          formControlName="company_id"
-          label="Empresa"
-          [options]="companyOptions">
-        </app-input-select>
+        <app-autocomplete-multiple
+          formControlName="companies"
+          label="Empresas"
+          placeholder="Todos"
+          searchPlaceholder="Buscar empresa"
+          [remote]="false"
+          valueMode="objects"
+          [data]="companyOptions">
+        </app-autocomplete-multiple>
 
-        <app-input-select
-          formControlName="bank_id"
-          label="Banco"
-          [options]="bankOptions">
-        </app-input-select>
+        <app-autocomplete-multiple
+          formControlName="banks"
+          label="Bancos"
+          placeholder="Todos"
+          searchPlaceholder="Buscar banco"
+          [remote]="false"
+          valueMode="objects"
+          [data]="bankOptions">
+        </app-autocomplete-multiple>
 
         <app-input-select
           formControlName="is_active"
@@ -44,7 +45,8 @@
 
         <app-btns-section
           type="search"
-          [hasActiveFilters]="hasActiveFilters"
+          [hasActiveFilters]="hasActiveFilters && !loadingTable()"
+          [searchDisabled]="loadingTable()"
           (action)="onBtnsSectionAction($event)">
         </app-btns-section>
 
@@ -52,7 +54,7 @@
     </form>
   </div>
 
-  <div class="c-module-table">
+  <section class="c-module-table" aria-label="Cuentas bancarias" [attr.aria-busy]="loadingTable()">
     <app-data-table
       [data]="treasuryBankAccountsTableData"
       [columnsConfig]="columnsConfig"
@@ -66,7 +68,7 @@
       (sortChange)="onSortChange($event)"
       (action)="onTableAction($event)">
     </app-data-table>
-  </div>
+  </section>
 </div>
 
 <app-loading-overlay

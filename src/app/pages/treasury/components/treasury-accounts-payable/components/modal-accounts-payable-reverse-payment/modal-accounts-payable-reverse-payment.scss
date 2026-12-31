@@ -1,493 +1,223 @@
+@use "../../../treasury-history-ui" as history;
+@use "../treasury-payment-history-layout" as *;
+
+// Mismo contenedor, ancho de diálogo y tratamiento visual de la reversión
+// del concepto. En este caso conservamos el resumen de movimiento y el detalle
+// de todas las aplicaciones del pago.
 .accounts-payable-reverse-payment-modal {
-  position: relative;
-
-  max-height: 90vh;
-
-  display: grid;
-  grid-template-rows:
-    auto
-    minmax(0, 1fr)
-    auto;
-
-  overflow: hidden;
-
-  &__body {
-    min-height: 0;
-
-    padding: 0.85rem 1rem 1rem;
-
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-
-    overflow-y: auto;
-  }
-
-  &__footer {
-    flex-shrink: 0;
-  }
-}
-
-/* =========================================================
- * PAGO
- * ========================================================= */
-
-.reverse-payment-card {
-  padding: 0.9rem;
-
-  border: 1px solid #d9e2ec;
-  border-radius: 0.75rem;
-
-  background: #f8fafc;
-
-  &__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  &__identity {
-    min-width: 0;
-
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-
-    > div:last-child {
-      min-width: 0;
-
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-    }
-
-    span {
-      color: #64748b;
-      font-size: 0.72rem;
-    }
-
-    strong {
-      color: #172033;
-      font-size: 0.9rem;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  &__icon {
-    width: 2.35rem;
-    height: 2.35rem;
-
-    flex-shrink: 0;
-
-    display: grid;
-    place-items: center;
-
-    border-radius: 0.65rem;
-
-    background: #fee2e2;
-    color: #dc2626;
-
-    mat-icon {
-      width: 1.25rem;
-      height: 1.25rem;
-
-      font-size: 1.25rem;
-    }
-  }
-
-  &__grid {
-    margin-top: 0.85rem;
-
-    display: grid;
-    grid-template-columns:
-      repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-
-    div {
-      min-width: 0;
-
-      display: flex;
-      flex-direction: column;
-      gap: 0.15rem;
-    }
-
-    span {
-      color: #64748b;
-      font-size: 0.68rem;
-    }
-
-    strong {
-      color: #172033;
-      font-size: 0.76rem;
-      overflow-wrap: anywhere;
-    }
-  }
-}
-
-.reverse-payment-status {
-  flex-shrink: 0;
-
-  padding: 0.3rem 0.65rem;
-
-  border-radius: 999px;
-
-  background: #dcfce7;
-  color: #15803d;
-
-  font-size: 0.68rem;
-  font-weight: 700;
-}
-
-/* =========================================================
- * IMPORTES
- * ========================================================= */
-
-.reverse-payment-amounts {
-  display: grid;
-  grid-template-columns:
-    repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
-.reverse-payment-amount-card {
-  min-width: 0;
-
-  padding: 0.72rem 0.75rem;
-
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-
-  border: 1px solid #dbe4ee;
-  border-radius: 0.7rem;
-
-  background: #ffffff;
-
-  &--restored {
-    border-color: #bbf7d0;
-    background: #f0fdf4;
-  }
-
-  &__icon {
-    width: 2rem;
-    height: 2rem;
-
-    flex-shrink: 0;
-
-    display: grid;
-    place-items: center;
-
-    border-radius: 0.55rem;
-
-    background: #eff6ff;
-    color: #0284c7;
-
-    mat-icon {
-      width: 1.1rem;
-      height: 1.1rem;
-
-      font-size: 1.1rem;
-    }
-  }
-
-  > div:last-child {
-    min-width: 0;
-
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-  }
-
-  span {
-    color: #64748b;
-    font-size: 0.66rem;
-  }
-
-  strong {
-    color: #172033;
-    font-size: 0.8rem;
-    overflow-wrap: anywhere;
-  }
-}
-
-.reverse-payment-amount--danger {
-  color: #dc2626 !important;
-}
-
-.reverse-payment-amount--success {
-  color: #15803d !important;
-}
-
-/* =========================================================
- * APLICACIONES
- * ========================================================= */
-
-.reverse-payment-applications {
-  overflow: hidden;
-
-  border: 1px solid #dbe4ee;
-  border-radius: 0.75rem;
-
-  background: #ffffff;
-
-  &__header {
-    padding: 0.7rem 0.8rem;
-
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-
-    border-bottom: 1px solid #e2e8f0;
-
+  .reverse-payment-card {
+    border: 1px solid #dbe4ee;
+    border-radius: .75rem;
     background: #f8fafc;
 
-    > div {
-      min-width: 0;
+    &__header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 10px;
+    }
 
+    &__identity {
       display: flex;
       align-items: center;
-      gap: 0.55rem;
-
-      > div {
-        min-width: 0;
-
-        display: flex;
-        flex-direction: column;
-        gap: 0.1rem;
-      }
-    }
-
-    mat-icon {
-      color: #64748b;
-    }
-
-    strong {
-      color: #172033;
-      font-size: 0.76rem;
-    }
-
-    span {
-      color: #64748b;
-      font-size: 0.66rem;
-    }
-  }
-
-  &__total {
-    flex-shrink: 0;
-
-    color: #dc2626 !important;
-    font-size: 0.82rem !important;
-  }
-
-  &__table {
-    max-height: 190px;
-    overflow-y: auto;
-  }
-
-  &__row {
-    padding: 0.6rem 0.8rem;
-
-    display: grid;
-    grid-template-columns:
-      0.9fr
-      1.5fr
-      1.2fr
-      0.75fr;
-    gap: 0.7rem;
-    align-items: center;
-
-    border-bottom: 1px solid #edf2f7;
-
-    &:last-child {
-      border-bottom: 0;
-    }
-
-    strong,
-    span {
+      gap: .65rem;
       min-width: 0;
 
-      font-size: 0.69rem;
-      overflow-wrap: anywhere;
+      > div { display: grid; gap: .12rem; min-width: 0; }
+      > div > span { color: #64748b; font-size: .70rem; }
+      strong { color: #172033; font-size: .88rem; }
     }
 
-    strong {
-      color: #172033;
+    &__icon {
+      flex: 0 0 2.2rem;
+      width: 2.2rem;
+      height: 2.2rem;
+      display: grid;
+      place-items: center;
+      border-radius: .6rem;
+      background: #fee2e2;
+      color: #dc2626;
+
+      mat-icon { width: 1.2rem; height: 1.2rem; font-size: 1.2rem; }
     }
 
-    span {
-      color: #475569;
+    &__grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px 12px;
+
+      > div { min-width: 0; display: grid; gap: .12rem; }
+      span { color: #64748b; font-size: .69rem; }
+      strong { color: #263247; font-size: .76rem; line-height: 1.35; }
+    }
+  }
+
+  .reverse-payment-status {
+    @include history.status-badge;
+    @include history.status-tone(success);
+  }
+
+  .reverse-payment-amounts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+
+    article {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      padding: .65rem;
+      min-width: 0;
+      border: 1px solid #dbe4ee;
+      border-radius: .68rem;
+      background: #fff;
+
+      > div { min-width: 0; display: grid; gap: .12rem; }
+      > div > span { color: #64748b; font-size: .66rem; line-height: 1.25; }
+      strong { color: #172033; font-size: .82rem; line-height: 1.3; }
     }
 
-    &--header {
-      position: sticky;
-      top: 0;
-      z-index: 1;
+    &__icon {
+      flex: 0 0 1.9rem;
+      width: 1.9rem;
+      height: 1.9rem;
+      display: grid;
+      place-items: center;
+      border-radius: .5rem;
+      background: #eff6ff;
+      color: #0284c7;
 
+      mat-icon { width: 1rem; height: 1rem; font-size: 1rem; }
+      &--danger { background: #fef2f2; color: #dc2626; }
+      &--success { background: #e6f8ef; color: #15803d; }
+    }
+  }
+
+  .reverse-payment-amount--danger { color: #dc2626 !important; }
+  .reverse-payment-amount--success { color: #15803d !important; }
+
+  .reverse-payment-applications {
+    // El contenedor principal no se encoge; el área de registros tiene su
+    // propio límite. Con una sola aplicación se muestra la fila completa.
+    flex: 0 0 auto;
+    min-width: 0;
+    border: 1px solid #dbe4ee;
+    border-radius: .7rem;
+    background: #fff;
+    overflow: hidden;
+
+    &__header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px 12px;
+      padding: 9px 10px;
       background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
 
-      span {
+    &__identity {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      min-width: 0;
+
+      > mat-icon { flex: 0 0 20px; width: 20px; height: 20px; font-size: 20px; color: #64748b; }
+      > div { display: grid; gap: 2px; min-width: 0; }
+      h3 { margin: 0; color: #172033; font-size: .82rem; font-weight: 750; }
+      span { color: #64748b; font-size: .70rem; }
+    }
+
+    &__total { color: #dc2626; font-size: .87rem; }
+
+    &__viewport {
+      min-width: 0;
+      min-height: 4.25rem;
+      max-height: clamp(9rem, 30dvh, 17rem);
+      overflow: auto;
+      overscroll-behavior-y: auto;
+      scrollbar-gutter: stable;
+      &:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: -2px; }
+    }
+
+    &__table {
+      border-collapse: separate;
+      border-spacing: 0;
+      table-layout: fixed;
+      width: 100%;
+      min-width: 34rem;
+      font-size: .73rem;
+      color: #475569;
+
+      th, td {
+        padding: 8px 10px;
+        text-align: start;
+        vertical-align: middle;
+        line-height: 1.35;
+        overflow-wrap: anywhere;
+        border-bottom: 1px solid #edf2f7;
+      }
+
+      th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: #f8fafc;
         color: #64748b;
-        font-size: 0.63rem;
+        font-size: .65rem;
         font-weight: 700;
         text-transform: uppercase;
       }
+
+      th:last-child, td:last-child { text-align: end; }
+      tbody tr:last-child td { border-bottom: 0; }
+      td strong { color: #172033; }
     }
+
+    &__expense-col { width: 21%; }
+    &__concept-col { width: 35%; }
+    &__supplier-col { width: 25%; }
+    &__amount-col { width: 19%; }
+    &__amount strong { color: #dc2626 !important; font-variant-numeric: tabular-nums; }
+    &__table td.reverse-payment-applications__empty { text-align: center; padding: 12px; color: #64748b; }
   }
 
-  &__amount {
-    color: #dc2626 !important;
-    text-align: right;
-  }
-}
-
-/* =========================================================
- * ADVERTENCIA
- * ========================================================= */
-
-.reverse-payment-warning {
-  padding: 0.8rem 0.85rem;
-
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-
-  border: 1px solid #fecaca;
-  border-radius: 0.7rem;
-
-  background: #fef2f2;
-  color: #991b1b;
-
-  > mat-icon {
-    width: 1.25rem;
-    height: 1.25rem;
-
-    flex-shrink: 0;
-
-    font-size: 1.25rem;
-  }
-
-  div {
-    min-width: 0;
-
-    display: flex;
-    flex-direction: column;
-    gap: 0.2rem;
-  }
-
-  strong {
-    font-size: 0.76rem;
-  }
-
-  p {
-    margin: 0;
-
-    font-size: 0.7rem;
-    line-height: 1.45;
-  }
-}
-
-/* =========================================================
- * FORMULARIO
- * ========================================================= */
-
-.reverse-payment-form {
-  width: 100%;
-
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-
-  app-input-field {
-    width: 100%;
-  }
-
-  &__helper {
-    padding: 0 0.15rem;
-
+  .reverse-payment-warning {
     display: flex;
     align-items: flex-start;
-    gap: 0.35rem;
+    gap: .6rem;
+    padding: 10px;
+    border: 1px solid #fecaca;
+    border-radius: .7rem;
+    background: #fef2f2;
+    color: #991b1b;
 
-    color: #64748b;
-
-    mat-icon {
-      width: 0.95rem;
-      height: 0.95rem;
-
-      margin-top: 0.05rem;
-
-      flex-shrink: 0;
-
-      font-size: 0.95rem;
-    }
-
-    span {
-      font-size: 0.66rem;
-      line-height: 1.4;
-    }
+    > mat-icon { flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; font-size: 1.25rem; }
+    > div { display: grid; gap: .2rem; min-width: 0; }
+    strong { font-size: .80rem; }
+    p { margin: 0; font-size: .73rem; line-height: 1.45; }
   }
-}
 
-/* =========================================================
- * RESPONSIVE
- * ========================================================= */
+  .reverse-payment-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding: 0 0 2px;
+    > * { min-width: 0; width: 100%; }
+  }
 
-@media screen and (max-width: 820px) {
-  .reverse-payment-card {
-    &__grid {
-      grid-template-columns:
-        repeat(2, minmax(0, 1fr));
+  @container treasury-history (max-width: 740px) {
+    .reverse-payment-card__grid, .reverse-payment-amounts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  .reverse-payment-amounts {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media screen and (max-width: 620px) {
-  .reverse-payment-applications {
-    &__row {
-      grid-template-columns:
-        minmax(0, 1fr)
-        minmax(0, 1fr);
-
-      &--header {
-        display: none;
-      }
+  @container treasury-history (max-width: 440px) {
+    .reverse-payment-card__grid, .reverse-payment-amounts {
+      grid-template-columns: minmax(0, 1fr);
     }
-
-    &__amount {
-      text-align: left;
-    }
-  }
-}
-
-@media screen and (max-width: 520px) {
-  .accounts-payable-reverse-payment-modal {
-    max-height: 94vh;
-
-    &__body {
-      padding-inline: 0.75rem;
-    }
-  }
-
-  .reverse-payment-card {
-    &__header {
-      flex-direction: column;
-    }
-
-    &__grid {
-      grid-template-columns:
-        minmax(0, 1fr);
-    }
-  }
-
-  .reverse-payment-amounts {
-    grid-template-columns:
-      minmax(0, 1fr);
   }
 }

@@ -50,14 +50,7 @@ import {
   InputField,
 } from '../../../../shared/ui/input-field/input-field';
 
-import {
-  LoadingOverlay,
-} from '../../../../shared/ui/loading-overlay/loading-overlay';
-
-// Servicios compartidos
-import {
-  DialogService,
-} from '../../../../shared/services/dialog.service';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 // Helpers
 import {
@@ -80,6 +73,15 @@ import {
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
     modal: true,
+    help: {
+      title: 'Clasificación para reportes',
+      message: 'Agrupa conceptos equivalentes de gastos y órdenes de compra bajo una misma categoría.',
+      items: [
+        'Crear una clasificación no homologa conceptos automáticamente.',
+        'Cambiar el nombre conserva las homologaciones existentes y sus importes.',
+      ],
+      kind: 'info',
+    },
   };
 
 
@@ -102,7 +104,6 @@ const HEADER_CONFIG:
     ModuleHeader,
     BtnsSection,
     InputField,
-    LoadingOverlay,
   ],
 
   templateUrl:
@@ -139,10 +140,7 @@ export class ModalExpenseReportClassification {
     );
 
 
-  private readonly dialogService =
-    inject(
-      DialogService,
-    );
+  private readonly snackBar = inject(MatSnackBar);
 
 
   private readonly fb =
@@ -203,12 +201,8 @@ export class ModalExpenseReportClassification {
   }
 
 
-  get loadingText():
-    string {
-
-    return this.isCreateMode
-      ? 'Creando clasificación...'
-      : 'Actualizando clasificación...';
+  get loadingText(): string {
+    return this.isCreateMode ? 'Creando…' : 'Guardando…';
   }
 
 
@@ -384,23 +378,10 @@ export class ModalExpenseReportClassification {
             );
         },
 
-        error: (
-          error:
-            unknown,
-        ) => {
-
-          console.error(
-            'Error creando clasificación de gasto:',
-            error,
-          );
-
-
-          this.showError(
-            this.resolveErrorMessage(
-              error,
-              'No fue posible crear la clasificación.',
-            ),
-          );
+        error: (error: unknown) => {
+          // El interceptor HTTP muestra el error en el toast.
+          // No abrir un segundo modal encima del formulario.
+          console.error('Error creando clasificación de gasto:', error);
         },
       });
   }
@@ -474,23 +455,9 @@ export class ModalExpenseReportClassification {
             );
         },
 
-        error: (
-          error:
-            unknown,
-        ) => {
-
-          console.error(
-            'Error actualizando clasificación de gasto:',
-            error,
-          );
-
-
-          this.showError(
-            this.resolveErrorMessage(
-              error,
-              'No fue posible actualizar la clasificación.',
-            ),
-          );
+        error: (error: unknown) => {
+          // El interceptor HTTP muestra el error en el toast.
+          console.error('Error actualizando clasificación de gasto:', error);
         },
       });
   }
@@ -579,76 +546,13 @@ export class ModalExpenseReportClassification {
   }
 
 
-  private showError(
-    message:
-      string,
-  ): void {
-
-    this.dialogService
-      .confirm({
-        title:
-          this.isCreateMode
-            ? 'No se pudo crear la clasificación'
-            : 'No se pudo actualizar la clasificación',
-
-        message,
-
-        confirmText:
-          'Aceptar',
-
-        cancelText:
-          '',
-      })
-      .subscribe();
-  }
-
-
-  private resolveErrorMessage(
-    error:
-      unknown,
-
-    fallback:
-      string,
-  ): string {
-
-    const backendMessage =
-      (
-        error as {
-          error?: {
-            message?:
-              | string
-              | string[];
-          };
-        }
-      )
-        ?.error
-        ?.message;
-
-
-    if (
-      Array.isArray(
-        backendMessage,
-      )
-    ) {
-
-      return backendMessage
-        .join(
-          '\n',
-        );
-    }
-
-
-    if (
-      typeof backendMessage ===
-        'string' &&
-      backendMessage.trim()
-    ) {
-
-      return backendMessage
-        .trim();
-    }
-
-
-    return fallback;
+  private showError(message: string): void {
+    // Validación local: no hay petición HTTP que dispare el interceptor.
+    this.snackBar.open(message, '', {
+      horizontalPosition: 'end',
+      verticalPosition: 'top',
+      duration: 6000,
+      panelClass: ['snackbar-error'],
+    });
   }
 }

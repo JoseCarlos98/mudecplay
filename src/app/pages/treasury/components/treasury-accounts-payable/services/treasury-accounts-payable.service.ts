@@ -110,6 +110,10 @@ export class TreasuryAccountsPayableService {
         );
       }
 
+      for (const id of filters.company_ids ?? []) params = params.append('company_ids', String(id));
+      for (const id of filters.bank_ids ?? []) params = params.append('bank_ids', String(id));
+      for (const id of filters.bank_account_ids ?? []) params = params.append('bank_account_ids', String(id));
+
       if (filters.date_from?.trim()) {
         params = params.set(
           'date_from',
@@ -413,6 +417,10 @@ export class TreasuryAccountsPayableService {
           'regularization_status',
           filters.regularization_status,
         );
+      }
+
+      for (const type of filters.regularization_types ?? []) {
+        params = params.append('regularization_types', type);
       }
 
       if (filters.regularization_type) {
@@ -840,6 +848,8 @@ getRegisteredPaymentItems(
   if (filters.folio?.trim()) {
     params = params.set('folio', filters.folio.trim());
   }
+
+  for (const status of filters.statuses ?? []) params = params.append('statuses', status);
 
   if (filters.status) {
     params = params.set('status', filters.status);

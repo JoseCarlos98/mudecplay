@@ -1,14 +1,16 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { finalize, forkJoin } from 'rxjs';
+import { Router } from '@angular/router';
+import { catchError, finalize, forkJoin, of } from 'rxjs';
 
 // Angular Material
 import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 // UI compartidos
-import { ModuleHeader } from '../../../../shared/ui/module-header/module-header';
+import { TreasuryBankHeader } from '../treasury-bank-header/treasury-bank-header';
 import { ModuleHeaderConfig } from '../../../../shared/ui/module-header/interfaces/module-header-interface';
 import { DataTable } from '../../../../shared/ui/data-table/data-table';
 import {
@@ -16,7 +18,7 @@ import {
   ColumnVariant,
   DataTableSortEvent,
 } from '../../../../shared/ui/data-table/interfaces/table-interfaces';
-import { InputSelect } from '../../../../shared/ui/input-select/input-select';
+import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 import { BtnsSection } from '../../../../shared/ui/btns-section/btns-section';
 import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-overlay';
 
@@ -24,6 +26,7 @@ import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-ov
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
 import { LocalStorageService } from '../../../../shared/services/local-storage.service';
 import { TreasuryService } from '../../services/treasury.service';
+import { TREASURY_IMPORT_RESULT_NAVIGATION } from '../../config/treasury-bank-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -41,8 +44,9 @@ const HEADER_CONFIG: ModuleHeaderConfig = {
     title: '¿Cómo funciona este módulo?',
     message: 'Consulta el resultado de cada importación de movimientos bancarios.',
     items: [
-      'Procesado con errores indica que la importación tuvo incidencias.',
+      'Para recuperar filas con errores, carga el archivo original en la misma cuenta y elige «Reintentar filas con errores».',
       'Revisa los conteos de filas insertadas, duplicadas y con errores antes de continuar con los movimientos.',
+      'Puedes seleccionar varias empresas, bancos, cuentas y estatus; los filtros se combinan al buscar.',
     ],
     kind: 'info',
   },
@@ -53,6 +57,14 @@ const IMPORT_STATUS_OPTIONS: Catalog[] = [
   { id: 'processed_with_errors', name: 'Procesado con errores' },
   { id: 'rejected', name: 'Rechazado' },
 ];
+
+// Lee también el formato v1 anterior, con una selección por campo.
+type StoredImportFileFilters = Partial<entity.TreasuryImportFileUiFilters> & {
+  company_id?: Catalog | number | string | null;
+  bank_id?: Catalog | number | string | null;
+  bank_account_id?: Catalog | number | string | null;
+  status?: Catalog | string | null;
+};
 
 const COLUMNS_CONFIG: ColumnsConfig[] = [
   {
@@ -100,20 +112,30 @@ const COLUMNS_CONFIG: ColumnsConfig[] = [
   {
     key: 'total_rows',
     label: 'Total',
+    align: 'right',
     sortable: true,
     sortKey: 'total_rows',
   },
   {
     key: 'inserted_rows',
     label: 'Insertadas',
+    align: 'right',
+    sortable: true,
+    sortKey: 'inserted_rows',
   },
   {
     key: 'duplicate_rows',
     label: 'Duplicadas',
+    align: 'right',
+    sortable: true,
+    sortKey: 'duplicate_rows',
   },
   {
     key: 'error_rows',
     label: 'Errores',
+    align: 'right',
+    sortable: true,
+    sortKey: 'error_rows',
   },
 ];
 
@@ -144,10 +166,10 @@ function resolveImportStatusVariant(
     CommonModule,
 
     // UI
-    ModuleHeader,
+    TreasuryBankHeader,
     DataTable,
     BtnsSection,
-    InputSelect,
+    SearchMultiSelect,
     LoadingOverlay,
 
     // Angular Material
@@ -170,6 +192,10 @@ export class TreasuryImportFiles implements OnInit {
   private readonly catalogsService = inject(CatalogsService);
   private readonly fb = inject(FormBuilder);
   private readonly storage = inject(LocalStorageService);
+  private readonly destroyRef = inject(DestroyRef);
+  // El contexto de navegación es transitorio: no se persiste al recargar o volver.
+  private readonly openedFromImportResult =
+    inject(Router).getCurrentNavigation()?.extras.info === TREASURY_IMPORT_RESULT_NAVIGATION;
 
   // =========================================================
   // CONFIG UI
@@ -196,239 +222,166 @@ export class TreasuryImportFiles implements OnInit {
   filters: entity.TreasuryImportFileFilters = {
     page: 1,
     limit: 10,
-    company_id: null,
-    bank_id: null,
-    bank_account_id: null,
-    status: null,
+    company_ids: [],
+    bank_ids: [],
+    bank_account_ids: [],
+    statuses: [],
     sorts: [],
   };
 
-  importFilesTableData!: entity.TreasuryImportFilesPaginatedResponse;
+  importFilesTableData: entity.TreasuryPaginatedResponse<entity.TreasuryImportFileTableRow> = {
+    data: [],
+    meta: { page: 1, limit: 10, total: 0, total_pages: 0 },
+  };
 
   formFilters = this.fb.group({
-    company_id: this.fb.control<Catalog | number | string | null>(null),
-    bank_id: this.fb.control<Catalog | number | string | null>(null),
-    bank_account_id: this.fb.control<Catalog | number | string | null>(null),
-    status: this.fb.control<entity.TreasuryImportFileStatus | ''>(''),
+    companies: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    banks: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    bankAccounts: this.fb.control<Catalog[]>([], { nonNullable: true }),
+    statuses: this.fb.control<Catalog[]>([], { nonNullable: true }),
   });
 
-  // =========================================================
-  // CICLO DE VIDA
-  // =========================================================
-
   ngOnInit(): void {
-    this.restoreFiltersFromStorage();
     this.loadCatalogs();
   }
 
-  // =========================================================
-  // GETTERS UI
-  // =========================================================
-
   get hasActiveFilters(): boolean {
     const form = this.formFilters.getRawValue();
-
-    const hasCompany = !!this.getCatalogValue(form.company_id ?? null);
-    const hasBank = !!this.getCatalogValue(form.bank_id ?? null);
-    const hasBankAccount = !!this.getCatalogValue(
-      form.bank_account_id ?? null,
+    const applied = this.filters;
+    return !!(
+      form.companies.length || form.banks.length || form.bankAccounts.length ||
+      form.statuses.length || applied.company_ids?.length ||
+      applied.bank_ids?.length || applied.bank_account_ids?.length ||
+      applied.statuses?.length || this.sorts.length
     );
-    const hasStatus = !!form.status;
-
-    return hasCompany || hasBank || hasBankAccount || hasStatus;
   }
-
-  // =========================================================
-  // CARGA DE CATÁLOGOS
-  // =========================================================
 
   private loadCatalogs(): void {
     this.loadingCatalogs.set(true);
 
+    // El fallo de un catálogo no inutiliza los demás. El interceptor
+    // existente muestra los errores HTTP; no duplicamos los toasts.
     forkJoin({
-      companies: this.catalogsService.treasuryCompaniesCatalog(),
-      banks: this.catalogsService.treasuryBanksCatalog(),
-      bankAccounts: this.catalogsService.treasuryBankAccountsCatalog(false),
+      companies: this.catalogsService.treasuryCompaniesCatalog().pipe(
+        catchError((err) => {
+          console.error('Error cargando empresas:', err);
+          return of([] as Catalog[]);
+        }),
+      ),
+      banks: this.catalogsService.treasuryBanksCatalog().pipe(
+        catchError((err) => {
+          console.error('Error cargando bancos:', err);
+          return of([] as Catalog[]);
+        }),
+      ),
+      bankAccounts: this.catalogsService.treasuryBankAccountsCatalog(false).pipe(
+        catchError((err) => {
+          console.error('Error cargando cuentas bancarias:', err);
+          return of([] as Catalog[]);
+        }),
+      ),
     })
-      .pipe(finalize(() => this.loadingCatalogs.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingCatalogs.set(false)),
+      )
       .subscribe({
         next: ({ companies, banks, bankAccounts }) => {
           this.companyOptions = companies ?? [];
           this.bankOptions = banks ?? [];
           this.bankAccountOptions = bankAccounts ?? [];
-        },
-        error: (err) => {
-          console.error('Error cargando catálogos de importaciones:', err);
+          this.restoreFiltersFromStorage();
         },
       });
   }
 
-  // =========================================================
-  // FILTROS + BÚSQUEDA
-  // =========================================================
-
   searchWithFilters(): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
 
-    const value =
-      this.formFilters
-        .getRawValue();
-
-    const uiState:
-      entity.TreasuryImportFileUiFilters = {
-
-      company_id:
-        value.company_id ??
-        null,
-
-      bank_id:
-        value.bank_id ??
-        null,
-
-      bank_account_id:
-        value.bank_account_id ??
-        null,
-
-      status:
-        value.status ||
-        '',
-
-      sorts: [
-        ...this.sorts,
-      ],
-
-      page:
-        1,
-
-      limit:
-        this.filters.limit,
+    const value = this.formFilters.getRawValue();
+    const uiState: entity.TreasuryImportFileUiFilters = {
+      company_ids: this.normalizeFilterIds(value.companies),
+      bank_ids: this.normalizeFilterIds(value.banks),
+      bank_account_ids: this.normalizeFilterIds(value.bankAccounts),
+      statuses: this.normalizeStatuses(value.statuses),
+      sorts: [...this.sorts],
+      page: 1,
+      limit: this.filters.limit,
     };
 
-    this.filters =
-      this.buildBackendFiltersFromUi(
-        uiState,
-      );
-
-    this.saveFiltersToStorage(
-      uiState,
-    );
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage();
     this.loadImportFiles();
   }
 
   clearAllAndSearch(): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
 
-    this.formFilters.reset(
-      {
-        company_id:
-          null,
-
-        bank_id:
-          null,
-
-        bank_account_id:
-          null,
-
-        status:
-          '',
-      },
-      {
-        emitEvent:
-          false,
-      },
-    );
+    this.formFilters.reset({
+      companies: [],
+      banks: [],
+      bankAccounts: [],
+      statuses: [],
+    }, { emitEvent: false });
 
     this.sorts = [];
-
     this.filters = {
-
-      page:
-        1,
-
-      limit:
-        this.filters.limit,
-
-      company_id:
-        null,
-
-      bank_id:
-        null,
-
-      bank_account_id:
-        null,
-
-      status:
-        null,
-
+      page: 1,
+      limit: this.filters.limit,
+      company_ids: [],
+      bank_ids: [],
+      bank_account_ids: [],
+      statuses: [],
       sorts: [],
     };
 
-    this.storage.removeItem(
-      TREASURY_IMPORT_FILES_FILTERS_KEY,
-    );
-
+    this.storage.removeItem(TREASURY_IMPORT_FILES_FILTERS_KEY);
     this.loadImportFiles();
   }
+
   loadImportFiles(): void {
     if (this.loadingTable()) return;
 
     this.loadingTable.set(true);
-
-    this.treasuryService
-      .getImportFiles(this.filters)
-      .pipe(finalize(() => this.loadingTable.set(false)))
+    this.treasuryService.getImportFiles(this.filters)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingTable.set(false)),
+      )
       .subscribe({
         next: (response) => {
-          const data = (response.data ?? []).map((row) =>
-            this.mapImportFileRow(row),
-          );
-
           this.importFilesTableData = {
             ...response,
-            data,
+            data: (response.data ?? []).map((row) => this.mapImportFileRow(row)),
           };
         },
         error: (err) => {
           console.error('Error cargando importaciones bancarias:', err);
+          // No presentar resultados de la consulta anterior con filtros nuevos.
+          this.importFilesTableData = {
+            data: [],
+            meta: {
+              page: this.filters.page,
+              limit: this.filters.limit,
+              total: 0,
+              total_pages: 0,
+            },
+          };
         },
       });
   }
 
   private buildBackendFiltersFromUi(
-    ui:
-      entity.TreasuryImportFileUiFilters,
-  ):
-    entity.TreasuryImportFileFilters {
-
+    ui: entity.TreasuryImportFileUiFilters,
+  ): entity.TreasuryImportFileFilters {
     return {
-
-      page:
-        ui.page,
-
-      limit:
-        ui.limit,
-
-      company_id:
-        this.getNumberId(
-          ui.company_id,
-        ),
-
-      bank_id:
-        this.getNumberId(
-          ui.bank_id,
-        ),
-
-      bank_account_id:
-        this.getNumberId(
-          ui.bank_account_id,
-        ),
-
-      status:
-        ui.status ||
-        null,
-
-      sorts: [
-        ...(ui.sorts ?? []),
-      ],
+      page: ui.page,
+      limit: ui.limit,
+      company_ids: this.normalizeFilterIds(ui.company_ids),
+      bank_ids: this.normalizeFilterIds(ui.bank_ids),
+      bank_account_ids: this.normalizeFilterIds(ui.bank_account_ids),
+      statuses: this.normalizeStatuses(ui.statuses),
+      sorts: [...ui.sorts],
     };
   }
 
@@ -464,6 +417,7 @@ export class TreasuryImportFiles implements OnInit {
   // =========================================================
 
   onPageChange(event: PageEvent): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
     this.filters.page = event.pageIndex + 1;
     this.filters.limit = event.pageSize;
 
@@ -475,26 +429,13 @@ export class TreasuryImportFiles implements OnInit {
   // ORDENAMIENTO
   // =========================================================
 
-  onSortChange(
-    event: DataTableSortEvent,
-  ): void {
+  onSortChange(event: DataTableSortEvent): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
 
-    this.sorts = [
-      ...event.sorts,
-    ];
-
-    this.filters = {
-      ...this.filters,
-
-      page: 1,
-
-      sorts: [
-        ...this.sorts,
-      ],
-    };
+    this.sorts = this.normalizeSorts(event.sorts);
+    this.filters = { ...this.filters, page: 1, sorts: [...this.sorts] };
 
     this.saveFiltersToStorage();
-
     this.loadImportFiles();
   }
 
@@ -521,139 +462,115 @@ export class TreasuryImportFiles implements OnInit {
   // LOCAL STORAGE
   // =========================================================
 
-  private restoreFiltersFromStorage():
-    void {
+  private restoreFiltersFromStorage(): void {
+    const saved = this.storage.getItem<StoredImportFileFilters>(
+      TREASURY_IMPORT_FILES_FILTERS_KEY,
+    );
 
-    const saved =
-      this.storage.getItem<
-        entity.TreasuryImportFileUiFilters
-      >(
-        TREASURY_IMPORT_FILES_FILTERS_KEY,
-      );
-
-    if (!saved) {
-
-      this.sorts = [];
-
+    if (this.openedFromImportResult) {
+      // Abrir sin los filtros previos y con el orden predeterminado (más recientes primero).
+      // Los filtros y la página ya se inicializan vacíos; conservar el tamaño de página.
+      const savedLimit = saved?.limit ?? this.filters.limit;
+      if (Number.isInteger(savedLimit) && savedLimit > 0 && savedLimit <= 100) {
+        this.filters.limit = savedLimit;
+      }
+      this.saveFiltersToStorage();
       this.loadImportFiles();
-
       return;
     }
 
-    this.sorts = [
-      ...(saved.sorts ?? []),
-    ];
+    if (!saved) {
+      this.loadImportFiles();
+      return;
+    }
 
-    this.formFilters.patchValue(
-      {
+    this.sorts = this.normalizeSorts(saved.sorts);
 
-        company_id:
-          saved.company_id ??
-          null,
+    const savedPage = saved.page ?? 1;
+    const savedLimit = saved.limit ?? this.filters.limit;
 
-        bank_id:
-          saved.bank_id ??
-          null,
+    const uiState: entity.TreasuryImportFileUiFilters = {
+      company_ids: this.normalizeFilterIds(saved.company_ids ?? saved.company_id),
+      bank_ids: this.normalizeFilterIds(saved.bank_ids ?? saved.bank_id),
+      bank_account_ids: this.normalizeFilterIds(saved.bank_account_ids ?? saved.bank_account_id),
+      statuses: this.normalizeStatuses(saved.statuses ?? saved.status),
+      sorts: [...this.sorts],
+      page: Number.isSafeInteger(savedPage) && savedPage > 0 ? savedPage : 1,
+      limit: Number.isInteger(savedLimit) && savedLimit > 0 && savedLimit <= 100
+        ? savedLimit : this.filters.limit,
+    };
 
-        bank_account_id:
-          saved.bank_account_id ??
-          null,
+    this.formFilters.patchValue({
+      companies: this.restoreCatalogSelections(uiState.company_ids, this.companyOptions, 'Empresa'),
+      banks: this.restoreCatalogSelections(uiState.bank_ids, this.bankOptions, 'Banco'),
+      bankAccounts: this.restoreCatalogSelections(uiState.bank_account_ids, this.bankAccountOptions, 'Cuenta'),
+      statuses: this.restoreCatalogSelections(uiState.statuses, this.importStatusOptions, 'Estatus'),
+    }, { emitEvent: false });
 
-        status:
-          saved.status ??
-          '',
-      },
-      {
-        emitEvent:
-          false,
-      },
-    );
-
-    this.filters =
-      this.buildBackendFiltersFromUi({
-
-        company_id:
-          saved.company_id ??
-          null,
-
-        bank_id:
-          saved.bank_id ??
-          null,
-
-        bank_account_id:
-          saved.bank_account_id ??
-          null,
-
-        status:
-          saved.status ??
-          '',
-
-        sorts: [
-          ...(saved.sorts ?? []),
-        ],
-
-        page:
-          saved.page ??
-          1,
-
-        limit:
-          saved.limit ??
-          this.filters.limit,
-      });
-
+    this.filters = this.buildBackendFiltersFromUi(uiState);
+    this.saveFiltersToStorage();
     this.loadImportFiles();
   }
 
-  private saveFiltersToStorage(
-    state?:
-      entity.TreasuryImportFileUiFilters,
-  ): void {
-
-    if (!state) {
-
-      const value =
-        this.formFilters
-          .getRawValue();
-
-      state = {
-
-        company_id:
-          value.company_id ??
-          null,
-
-        bank_id:
-          value.bank_id ??
-          null,
-
-        bank_account_id:
-          value.bank_account_id ??
-          null,
-
-        status:
-          value.status ||
-          '',
-
-        sorts: [
-          ...this.sorts,
-        ],
-
-        page:
-          this.filters.page,
-
-        limit:
-          this.filters.limit,
-      };
-    }
-
-    this.storage.setItem(
-      TREASURY_IMPORT_FILES_FILTERS_KEY,
-      state,
-    );
+  private saveFiltersToStorage(): void {
+    // Persiste la consulta aplicada, no cambios sin buscar al paginar u ordenar.
+    const applied = this.filters;
+    const uiState: entity.TreasuryImportFileUiFilters = {
+      company_ids: applied.company_ids ?? [],
+      bank_ids: applied.bank_ids ?? [],
+      bank_account_ids: applied.bank_account_ids ?? [],
+      statuses: applied.statuses ?? [],
+      sorts: [...this.sorts],
+      page: applied.page,
+      limit: applied.limit,
+    };
+    this.storage.setItem(TREASURY_IMPORT_FILES_FILTERS_KEY, uiState);
   }
 
-  // =========================================================
-  // HELPERS
-  // =========================================================
+  private normalizeFilterIds(value: unknown): number[] {
+    const values = Array.isArray(value) ? value : [value];
+    return [...new Set(values.flatMap((item) => {
+      const raw = item && typeof item === 'object' && 'id' in item ? item.id : item;
+      if (typeof raw !== 'number' &&
+          (typeof raw !== 'string' || !/^\s*\d+\s*$/.test(raw))) return [];
+      const id = Number(raw);
+      return Number.isSafeInteger(id) && id > 0 && id <= 4294967295 ? [id] : [];
+    }))];
+  }
+
+  private normalizeStatuses(value: unknown): entity.TreasuryImportFileStatus[] {
+    const values = Array.isArray(value) ? value : [value];
+    return [...new Set(values.flatMap((item) => {
+      const raw = item && typeof item === 'object' && 'id' in item ? item.id : item;
+      return raw === 'processed' || raw === 'processed_with_errors' || raw === 'rejected'
+        ? [raw] : [];
+    }))];
+  }
+
+  private normalizeSorts(value: unknown): entity.TreasurySortItem[] {
+    if (!Array.isArray(value)) return [];
+    const allowed = new Set(this.columnsConfig.filter((column) => column.sortable)
+      .map((column) => column.sortKey ?? column.key));
+    const seen = new Set<string>();
+    const sorts: entity.TreasurySortItem[] = [];
+    for (const item of value) {
+      if (!item || typeof item.key !== 'string' || !allowed.has(item.key) ||
+          seen.has(item.key) || (item.direction !== 'asc' && item.direction !== 'desc')) continue;
+      seen.add(item.key);
+      sorts.push({ key: item.key, direction: item.direction });
+    }
+    return sorts;
+  }
+
+  private restoreCatalogSelections(
+    ids: (number | string)[], options: Catalog[], label: string,
+  ): Catalog[] {
+    const byId = new Map(options.map((option) => [String(option.id), option]));
+    // No perder un filtro histórico si la cuenta/el catálogo ya no está disponible.
+    return ids.map((id) => byId.get(String(id)) ?? {
+      id, name: `${label} ${id} (no disponible)`,
+    });
+  }
 
   private getBankAccountDisplay(row: entity.TreasuryImportFile): string | null {
     const alias = row.bank_account?.alias?.trim();
@@ -682,29 +599,4 @@ export class TreasuryImportFiles implements OnInit {
     }
   }
 
-  private getCatalogValue(
-    value: Catalog | number | string | null,
-  ): string | number | null {
-    if (value === null || value === undefined || value === '') {
-      return null;
-    }
-
-    if (typeof value === 'number' || typeof value === 'string') {
-      return value;
-    }
-
-    return value.id;
-  }
-
-  private getNumberId(value: unknown): number | null {
-    const rawId = this.getCatalogValue(
-      value as Catalog | number | string | null,
-    );
-
-    const id = Number(rawId);
-
-    if (!id || Number.isNaN(id)) return null;
-
-    return id;
-  }
 }

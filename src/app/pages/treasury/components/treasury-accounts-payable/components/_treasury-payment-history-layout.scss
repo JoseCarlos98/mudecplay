@@ -1,0 +1,4 @@
+// Compatibilidad con los modales TES 09-11; la base vive en Tesorería.
+@forward "../../treasury-history-ui" show compact-history-empty;
+@use "../../treasury-history-ui" as history;
+@include history.layout;

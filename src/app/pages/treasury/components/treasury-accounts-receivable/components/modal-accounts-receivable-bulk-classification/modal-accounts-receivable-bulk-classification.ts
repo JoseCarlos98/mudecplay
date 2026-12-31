@@ -275,6 +275,16 @@ export class ModalAccountsReceivableBulkClassification {
   }
 
 
+  getClassificationLabel(classification: string | null): string {
+    const value = classification?.trim();
+    if (!value) return 'Sin clasificación';
+    const label = this.classificationOptions.find((item) => String(item.id) === value)?.name;
+    if (label) return label;
+    const readable = value.replace(/_/g, ' ');
+    return readable.charAt(0).toUpperCase() + readable.slice(1);
+  }
+
+
   get canSave():
     boolean {
 
@@ -289,6 +299,7 @@ export class ModalAccountsReceivableBulkClassification {
           'unmatched',
       ) &&
       this.form.valid &&
+      this.form.getRawValue().reason.trim().length >= 5 &&
       this.selectedClassification !==
       null
     );
@@ -405,6 +416,10 @@ export class ModalAccountsReceivableBulkClassification {
     switch (
       action
     ) {
+
+      case 'save':
+        this.saveData();
+        break;
 
       case 'cancel':
 

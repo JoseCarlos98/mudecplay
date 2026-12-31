@@ -1,0 +1,56 @@
+@use "../treasury-history-ui" as history;
+
+:host {
+  @include history.table-status-palette;
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+
+.bank-accounts-filter-form {
+  container: bank-account-filters / inline-size;
+}
+
+.bank-accounts-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) max-content;
+  align-items: end;
+}
+
+.bank-accounts-filters > app-btns-section {
+  width: auto;
+  max-width: 100%;
+  grid-column: auto;
+  justify-self: start;
+}
+
+@container bank-account-filters (max-width: 1040px) {
+  .bank-accounts-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bank-accounts-filters > app-btns-section {
+    grid-column: 1 / -1;
+  }
+}
+
+@container bank-account-filters (max-width: 530px) {
+  .bank-accounts-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// El listado no tiene paginador. Solo DataTable maneja el scroll.
+.bank-accounts-page > .c-module-table {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+@media screen and (max-width: 875px) {
+  .bank-accounts-page > .c-module-table {
+    height: clamp(340px, 60dvh, 500px) !important;
+    min-height: 340px;
+    grid-template-rows: minmax(0, 1fr);
+
+    > app-data-table { height: 100%; min-height: 0; }
+  }
+}

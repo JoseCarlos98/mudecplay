@@ -1,3 +1,5 @@
+import { canReopenManualBalance } from '../../../../config/treasury-manual-reopen';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -8,6 +10,7 @@ import {
 } from '@angular/core';
 
 import {
+  AbstractControl,
   FormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -93,6 +96,8 @@ export class ModalAccountsPayableManualReopen {
   // INYECCIONES
   // =========================================================
 
+  private readonly snackBar = inject(MatSnackBar);
+
   readonly data =
     inject<
       entity.TreasuryManualReopenBankMovementModalData
@@ -138,7 +143,12 @@ export class ModalAccountsPayableManualReopen {
 
             validators: [
               Validators.required,
-              Validators.minLength(5),
+              (control: AbstractControl) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
               Validators.maxLength(500),
             ],
           },
@@ -222,10 +232,7 @@ export class ModalAccountsPayableManualReopen {
     return (
       !this.saving() &&
       this.form.valid &&
-      Boolean(this.movement?.id) &&
-      this.manualClosedAmount > 0 &&
-      this.movement.status ===
-        'manually_closed'
+      canReopenManualBalance(this.movement, 'outflow')
     );
   }
 
@@ -282,7 +289,13 @@ export class ModalAccountsPayableManualReopen {
           response:
             entity.TreasuryManualReopenBankMovementResponse,
         ) => {
-          if (!response.success) {
+          if (!response?.success) {
+            this.snackBar.open(response?.message || 'No se pudo reabrir el movimiento.', '', {
+              horizontalPosition: 'end',
+              verticalPosition: 'top',
+              duration: 5000,
+              panelClass: ['snackbar-error'],
+            });
             return;
           }
 
@@ -308,6 +321,10 @@ export class ModalAccountsPayableManualReopen {
     action: ModuleFooterAction,
   ): void {
     switch (action) {
+      case 'save':
+        this.saveData();
+        break;
+
       case 'cancel':
         this.closeModal();
         break;

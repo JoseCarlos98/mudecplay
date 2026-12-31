@@ -16,6 +16,9 @@ import { ReportsApiService } from '../../services/reports-api.service';
 import { LaborHoursReportFilters } from '../../interfaces/reports-interfaces';
 import { EmployeesService } from '../../../labour/employees/services/employees.service';
 
+// Debe coincidir con el límite del DTO del reporte en backend.
+const MAX_REPORT_EMPLOYEES = 500;
+
 @Component({
   selector: 'app-labor-hours-report',
   standalone: true,
@@ -49,7 +52,7 @@ export class LaborHoursReport implements OnDestroy {
   private request: Subscription | null = null;
 
   get hasActiveSearch(): boolean {
-    return this.buildPayloadOrNull() !== null;
+    return !this.loadingCatalog() && this.buildPayloadOrNull() !== null;
   }
 
 
@@ -63,7 +66,12 @@ export class LaborHoursReport implements OnDestroy {
         this.request = null;
 
         this.loadingPreview.set(false);
-        this.errorPreview.set(null);
+        const ids = this.formFilters.controls.employeeIds.value ?? [];
+        this.errorPreview.set(
+          Array.isArray(ids) && new Set(ids.map(Number)).size > MAX_REPORT_EMPLOYEES
+            ? `Puedes seleccionar hasta ${MAX_REPORT_EMPLOYEES} trabajadores por reporte.`
+            : null,
+        );
         this.clearPdf();
       });
   }
@@ -88,17 +96,26 @@ export class LaborHoursReport implements OnDestroy {
     }
   }
 
+  private isValidDate(value: string | null): value is string {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  }
+
   private buildPayloadOrNull(): LaborHoursReportFilters | null {
     const range = this.formFilters.controls.dateRange.value;
     const startDate = toApiDate(range?.startDate);
     const endDate = toApiDate(range?.endDate);
     const ids = this.formFilters.controls.employeeIds.value ?? [];
+    if (!Array.isArray(ids)) return null;
     const employeeIds = ids.map(Number);
-    if (!startDate || !endDate || startDate > endDate ||
-      !employeeIds.length || employeeIds.some((id) => !Number.isInteger(id) || id < 1)) {
+    const uniqueEmployeeIds = Array.from(new Set(employeeIds));
+    if (!this.isValidDate(startDate) || !this.isValidDate(endDate) || startDate > endDate ||
+      !uniqueEmployeeIds.length || uniqueEmployeeIds.length > MAX_REPORT_EMPLOYEES ||
+      uniqueEmployeeIds.some((id) => !Number.isSafeInteger(id) || id < 1)) {
       return null;
     }
-    return { startDate, endDate, employeeIds: Array.from(new Set(employeeIds)) };
+    return { startDate, endDate, employeeIds: uniqueEmployeeIds };
   }
 
   private getFiltersKey(payload: LaborHoursReportFilters): string {
@@ -114,13 +131,15 @@ export class LaborHoursReport implements OnDestroy {
   }
 
   preview(): void {
-    if (this.loadingPreview()) return;
+    if (this.loadingPreview() || this.loadingCatalog()) return;
     const payload = this.buildPayloadOrNull();
     if (!payload) {
       this.formFilters.markAllAsTouched();
       this.errorPreview.set('Selecciona un rango válido y al menos un trabajador.');
       return;
     }
+    // Una nueva generación invalida el PDF anterior, incluso si falla.
+    this.clearPdf();
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
     this.request = this.api.previewLaborHoursReport(payload)
@@ -137,7 +156,7 @@ export class LaborHoursReport implements OnDestroy {
   }
 
   downloadPdf(): void {
-    if (this.loadingPreview()) return;
+    if (this.loadingPreview() || this.loadingCatalog()) return;
     const payload = this.buildPayloadOrNull();
     if (!payload) {
       this.errorPreview.set('Selecciona un rango válido y al menos un trabajador.');
@@ -148,6 +167,8 @@ export class LaborHoursReport implements OnDestroy {
       this.forceDownload(this.lastObjectUrl);
       return;
     }
+    // Una nueva generación invalida el PDF anterior, incluso si falla.
+    this.clearPdf();
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
     this.request = this.api.previewLaborHoursReport(payload)

@@ -1,8 +1,5 @@
 <div
-  class="
-    c-modal
-    historical-payment-history-modal
-  ">
+  class="c-modal c-modal--record-action treasury-history-layout historical-payment-history-modal" [attr.aria-busy]="loading()">
 
   <app-module-header
     title="Historial del pago histórico"
@@ -11,16 +8,14 @@
   </app-module-header>
 
   <div
-    class="
-      historical-payment-history-modal__body
-    ">
+    class="c-modal-record-action__body historical-payment-history-modal__body">
 
     <!-- ===============================================
          RESUMEN DEL PAGO
          =============================================== -->
 
     <section
-      class="historical-payment-summary">
+      class="c-modal-summary c-modal-summary--record historical-payment-summary">
 
       <div
         class="
@@ -90,7 +85,7 @@
               paymentDate
                 ? (
                     paymentDate
-                    | date:'dd/MM/yyyy'
+                    | date:'dd/MM/yyyy':'UTC'
                   )
                 : 'Sin fecha'
             }}
@@ -163,8 +158,7 @@
           </h3>
 
           <p>
-            Información vigente de la
-            regularización histórica.
+            {{ historyResponse ? 'Información vigente de la regularización histórica.' : (loading() ? 'Consultando información vigente…' : 'Información disponible en el listado; no se pudo actualizar el historial.') }}
           </p>
 
         </div>
@@ -398,7 +392,7 @@
             history-section__total
           ">
 
-          {{ actions.length }}
+          {{ historyResponse ? actions.length : '—' }}
 
         </span>
 
@@ -733,15 +727,16 @@
           <mat-icon>
             history
           </mat-icon>
+          <div class="history-empty-copy">
 
           <strong>
-            Sin eventos registrados
+            {{ historyResponse ? 'Sin eventos registrados' : 'No fue posible consultar el historial' }}
           </strong>
 
           <span>
-            Este pago histórico todavía no
-            tiene acciones de regularización.
+            {{ historyResponse ? 'Este pago histórico todavía no tiene acciones de regularización.' : 'Intenta abrir el historial nuevamente para consultar la información vigente.' }}
           </span>
+          </div>
 
         </div>
 

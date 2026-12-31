@@ -149,3 +149,20 @@
   background: #f1f5f9;
   color: #475569 !important;
 }
+
+.treasury-import-result__pending {
+  padding: 0.75rem;
+  border-radius: 0.625rem;
+  background: #fef3c7;
+  color: #854d0e;
+  font-size: 0.85rem;
+  line-height: 1.45;
+
+  div {
+    margin: 0.25rem 0;
+    max-height: 6rem;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+}

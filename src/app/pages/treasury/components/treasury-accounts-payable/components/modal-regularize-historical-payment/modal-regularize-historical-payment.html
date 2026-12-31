@@ -1,15 +1,15 @@
-<div class="c-modal regularize-historical-payment-modal">
+<div class="c-modal c-modal--record-action treasury-history-layout regularize-historical-payment-modal" [attr.aria-busy]="loadingCatalogs() || loadingMovements() || confirmingMovement() || saving()">
 
   <app-module-header title="Regularizar pago histórico" [config]="headerConfig" (action)="closeModal()">
   </app-module-header>
 
-  <div class="regularize-historical-payment-modal__body">
+  <div class="c-modal-record-action__body regularize-historical-payment-modal__body" [attr.inert]="confirmingMovement() || saving() ? '' : null">
 
     <!-- ===============================================
          PAGO HISTÓRICO
          =============================================== -->
 
-    <section class="historical-payment-card">
+    <section class="c-modal-summary c-modal-summary--record historical-payment-card">
 
       <div class="historical-payment-card__header">
 
@@ -118,7 +118,7 @@
          FORMULARIO PRINCIPAL
          =============================================== -->
 
-    <form id="form" class="regularization-form" [formGroup]="form" (ngSubmit)="saveData()">
+    <form id="form" class="c-modal-record-action__form regularization-form" [formGroup]="form" (ngSubmit)="saveData()">
 
       <app-input-select formControlName="regularization_type" label="Forma de pago"
         [options]="regularizationTypeOptions">
@@ -155,6 +155,8 @@
                 '1.2-2'
                 }}
               </strong>.
+              Si la revisión está pendiente, confirma la clasificación para seleccionar la salida.
+              La confirmación se guarda aunque cierres el formulario sin regularizar el pago.
             </span>
           </div>
 
@@ -171,30 +173,27 @@
           </app-input-date>
 
           <app-input-field class="movement-filter movement-filter--search" formControlName="search"
-            label="Buscar movimiento" placeholder="Referencia, descripción, empresa, banco o cuenta" type="text"
+            label="Buscar movimiento" placeholder="Referencia, descripción…" type="text" [showInfo]="true" infoTooltip="Busca por referencia, descripción, empresa, banco o cuenta."
             [isFilter]="true">
           </app-input-field>
 
           <app-input-field class="
     movement-filter
     movement-filter--amount
-  " formControlName="amount" label="Importe" placeholder="Monto original o disponible" type="money" [isFilter]="true">
+  " formControlName="amount" label="Importe" placeholder="Monto exacto" type="money" [showInfo]="true" infoTooltip="Coincide con el importe original o el disponible del movimiento." [isFilter]="true">
           </app-input-field>
 
-          <app-input-select class="movement-filter movement-filter--company" formControlName="company_id"
-            label="Empresa" [options]="companyOptions">
-          </app-input-select>
+          <app-autocomplete-multiple class="movement-filter movement-filter--company" formControlName="companies" label="Empresas" [remote]="false" [data]="movementCompanyOptions" valueMode="objects" searchPlaceholder="Buscar empresa">
+          </app-autocomplete-multiple>
 
-          <app-input-select class="movement-filter movement-filter--bank" formControlName="bank_id" label="Banco"
-            [options]="bankOptions">
-          </app-input-select>
+          <app-autocomplete-multiple class="movement-filter movement-filter--bank" formControlName="banks" label="Bancos" [remote]="false" [data]="bankOptions" valueMode="objects" searchPlaceholder="Buscar banco">
+          </app-autocomplete-multiple>
 
-          <app-input-select class="movement-filter movement-filter--account" formControlName="bank_account_id"
-            label="Cuenta" [options]="bankAccountOptions">
-          </app-input-select>
+          <app-autocomplete-multiple class="movement-filter movement-filter--account" formControlName="bankAccounts" label="Cuentas" [remote]="false" [data]="bankAccountOptions" valueMode="objects" searchPlaceholder="Buscar cuenta">
+          </app-autocomplete-multiple>
 
           <app-btns-section class="movement-filter movement-filter--actions" type="search"
-            [hasActiveFilters]="hasActiveMovementFilters" (action)="onMovementBtnsSectionAction($event)">
+            [hasActiveFilters]="hasActiveMovementFilters" [searchDisabled]="loadingMovements()" (action)="onMovementBtnsSectionAction($event)">
           </app-btns-section>
         </div>
 
@@ -234,7 +233,7 @@
             <div class="
         c-module-table
         movement-selection-table__viewport
-      ">
+      " role="region" aria-label="Movimientos disponibles para regularizar el pago">
 
               <app-data-table [data]="availableMovementRows" [columnsConfig]="movementColumns"
                 [displayedColumns]="movementDisplayedColumns" [extraActions]="movementExtraActions"
@@ -245,7 +244,7 @@
 
             <mat-paginator class="movement-selection-table__paginator" [length]="movementTableData.meta.total"
               [pageSize]="movementFilters.limit" [pageIndex]="movementFilters.page - 1"
-              [pageSizeOptions]="[5, 10, 25, 50]" (page)="onMovementPageChange($event)" showFirstLastButtons>
+              [disabled]="loadingMovements()" [pageSizeOptions]="[5, 10, 25, 50]" (page)="onMovementPageChange($event)" showFirstLastButtons>
             </mat-paginator>
           </div>
         </div>
@@ -457,10 +456,10 @@
 
       <div class="regularization-form__fields">
 
-        <app-input-field formControlName="reference" label="Referencia del pago" type="text">
+        <app-input-field formControlName="reference" label="Referencia del pago" type="text" [maxLength]="180" [showInfo]="true" infoTooltip="Opcional. Referencia o dato que identifica el pago histórico.">
         </app-input-field>
 
-        <app-input-field formControlName="reason" label="Motivo de la regularización" type="text">
+        <app-input-field formControlName="reason" label="Motivo de la regularización" type="text" [maxLength]="500" [showInfo]="true" infoTooltip="Escribe un motivo claro de al menos 5 caracteres (máximo 500). Se guardará en la bitácora.">
         </app-input-field>
 
       </div>
@@ -473,17 +472,18 @@
        FOOTER
        =============================================== -->
 
-  <app-btns-section class="regularize-historical-payment-modal__footer" type="save" form="form" cancelLabel="Cerrar"
-    saveLabel="Regularizar pago" [cancelDisabled]="saving()" [saveDisabled]="!canSave"
+  <app-btns-section class="regularize-historical-payment-modal__footer" type="save" saveMode="action" form="form" cancelLabel="Cerrar"
+    saveLabel="Regularizar pago" [cancelDisabled]="saving() || confirmingMovement()" [saveDisabled]="!canSave"
     (action)="onBtnsSectionAction($event)">
   </app-btns-section>
 
   <app-loading-overlay [visible]="
       loadingCatalogs() ||
       loadingMovements() ||
+      confirmingMovement() ||
       saving()
     " [fullscreen]="false" [text]="
-      saving()
+      confirmingMovement() ? 'Confirmando clasificación...' : saving()
         ? 'Regularizando pago...'
         : 'Cargando información...'
     ">

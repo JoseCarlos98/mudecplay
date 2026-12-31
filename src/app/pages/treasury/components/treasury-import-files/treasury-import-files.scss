@@ -1,0 +1,60 @@
+@use "../treasury-history-ui" as history;
+
+:host {
+  @include history.table-status-palette;
+  display: block;
+  height: 100%;
+  min-width: 0;
+}
+
+.import-files-filter-form {
+  container: import-history-filters / inline-size;
+}
+
+.import-files-filters {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+
+  > * { min-width: 0; }
+
+  > app-btns-section {
+    grid-column: auto;
+    justify-self: start;
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+@container import-history-filters (max-width: 1150px) {
+  .import-files-filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container import-history-filters (max-width: 730px) {
+  .import-files-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > app-btns-section { grid-column: 1 / -1; }
+  }
+}
+
+@container import-history-filters (max-width: 490px) {
+  .import-files-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (max-width: 875px) {
+  .c-import-files-page > .c-module-table {
+    height: clamp(340px, 60dvh, 500px) !important;
+    min-height: 340px;
+    grid-template-rows: minmax(0, 1fr) auto;
+
+    > app-data-table {
+      height: 100%;
+      min-height: 0;
+    }
+  }
+}

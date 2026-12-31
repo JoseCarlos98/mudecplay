@@ -23,6 +23,8 @@ import {
   MatIconModule,
 } from '@angular/material/icon';
 
+import { MatTooltipModule } from '@angular/material/tooltip';
+
 import {
   finalize,
 } from 'rxjs';
@@ -49,11 +51,6 @@ import {
   LoadingOverlay,
 } from '../../../../../../shared/ui/loading-overlay/loading-overlay';
 
-import {
-  DialogService,
-} from '../../../../../../shared/services/dialog.service';
-
-
 // =========================================================
 // CxC
 // =========================================================
@@ -64,6 +61,13 @@ import * as entity
 import {
   TreasuryAccountsReceivableService,
 } from '../../services/treasury-accounts-receivable.service';
+
+import { PermissionsService } from '../../../../../../auth/services/permissions.service';
+import { DialogService } from '../../../../../../shared/services/dialog.service';
+import {
+  ModalAccountsReceivableReverseCollection,
+  isBankCollectionReversible,
+} from '../modal-accounts-receivable-reverse-collection/modal-accounts-receivable-reverse-collection';
 
 
 const HEADER_CONFIG:
@@ -82,6 +86,7 @@ const HEADER_CONFIG:
   imports: [
     CommonModule,
     MatIconModule,
+    MatTooltipModule,
 
     ModuleHeader,
     BtnsSection,
@@ -112,7 +117,8 @@ export class ModalReceivableMovementHistory
   private readonly dialogRef =
     inject(
       MatDialogRef<
-        ModalReceivableMovementHistory
+        ModalReceivableMovementHistory,
+        boolean
       >,
     );
 
@@ -120,12 +126,6 @@ export class ModalReceivableMovementHistory
   private readonly accountsReceivableService =
     inject(
       TreasuryAccountsReceivableService,
-    );
-
-
-  private readonly dialogService =
-    inject(
-      DialogService,
     );
 
 
@@ -142,6 +142,12 @@ export class ModalReceivableMovementHistory
   readonly headerConfig =
     HEADER_CONFIG;
 
+
+  private readonly permissions = inject(PermissionsService);
+  private readonly dialogService = inject(DialogService);
+
+  readonly historyChanged = signal(false);
+  readonly reversing = signal(false);
 
   readonly loading =
     signal(
@@ -220,13 +226,13 @@ export class ModalReceivableMovementHistory
 
 
     return (
-      movement.tracking_key
-        ?.trim() ||
-
       movement.bank_reference
         ?.trim() ||
 
       movement.receipt_number
+        ?.trim() ||
+
+      movement.tracking_key
         ?.trim() ||
 
       `Movimiento ${movement.id}`
@@ -337,6 +343,41 @@ export class ModalReceivableMovementHistory
       );
   }
 
+
+  // =======================================================
+  // REVERSIÓN DEL COBRO COMPLETO DESDE EL MOVIMIENTO
+  // =======================================================
+
+  canReverseCollection(
+    collection: entity.TreasuryReceivableBankMovementHistoryCollection,
+  ): boolean {
+    return this.permissions.isAdmin() &&
+      isBankCollectionReversible(this.movement, collection);
+  }
+
+  openReverseCollection(
+    collection: entity.TreasuryReceivableBankMovementHistoryCollection,
+  ): void {
+    const movement = this.movement;
+    if (!movement || this.loading() || this.reversing() ||
+        !this.canReverseCollection(collection)) {
+      return;
+    }
+
+    const data: entity.TreasuryReverseCollectionModalData = { movement, collection };
+    this.reversing.set(true);
+    this.dialogService.open(ModalAccountsReceivableReverseCollection, data, 'medium')
+      .afterClosed()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.reversing.set(false)),
+      )
+      .subscribe((result: entity.TreasuryReverseCollectionResponse | null) => {
+        if (!result?.success) return;
+        this.historyChanged.set(true);
+        this.loadHistory();
+      });
+  }
 
   // =======================================================
   // LABELS: MOVIMIENTO / COLLECTION
@@ -475,7 +516,9 @@ export class ModalReceivableMovementHistory
         return 'Cierre manual reabierto';
 
       case 'classification_change':
-        return 'Clasificación actualizada';
+        return action.metadata?.['classification_confirmed'] === true
+          ? 'Clasificación confirmada'
+          : 'Clasificación actualizada';
 
       default:
         return this.humanizeText(
@@ -675,6 +718,13 @@ export class ModalReceivableMovementHistory
     }
 
 
+    switch (classification.trim()) {
+      case 'transferencia_entrada': return 'Transferencia de entrada';
+      case 'traspaso_interno_entrada': return 'Traspaso interno';
+      case 'pago_tercero': return 'Pago de tercero';
+      case 'prestamo': return 'Préstamo';
+    }
+
     const normalized =
       classification
         .trim()
@@ -807,24 +857,7 @@ export class ModalReceivableMovementHistory
             'Error cargando historial bancario CxC:',
             error,
           );
-
-
-          this.dialogService
-            .confirm({
-
-              title:
-                'No se pudo cargar el historial',
-
-              message:
-                'No fue posible consultar el historial CxC del movimiento bancario.',
-
-              confirmText:
-                'Aceptar',
-
-              cancelText:
-                '',
-            })
-            .subscribe();
+          this.historyResponse = null;
         },
 
       });
@@ -853,6 +886,7 @@ export class ModalReceivableMovementHistory
   closeModal():
     void {
 
-    this.dialogRef.close();
+    if (this.reversing()) return;
+    this.dialogRef.close(this.historyChanged());
   }
 }

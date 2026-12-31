@@ -1,4 +1,4 @@
-<div class="c-modal reverse-payment-modal">
+<div class="c-modal c-modal--record-action treasury-history-layout reverse-payment-modal" [attr.aria-busy]="saving()">
 
   <!-- =====================================================
        ENCABEZADO
@@ -14,13 +14,13 @@
        CONTENIDO
        ===================================================== -->
 
-  <div class="reverse-payment-modal__body">
+  <div class="c-modal-record-action__body reverse-payment-modal__body">
 
     <!-- ===================================================
          INFORMACIÓN DEL PAGO
          =================================================== -->
 
-    <section class="reverse-payment-card">
+    <section class="c-modal-summary c-modal-summary--record reverse-payment-card">
 
       <div class="reverse-payment-card__header">
 
@@ -353,7 +353,7 @@
 
     <form
       id="form"
-      class="reverse-payment-form"
+      class="c-modal-record-action__form reverse-payment-form"
       autocomplete="off"
       [formGroup]="form"
       (ngSubmit)="saveData()">
@@ -361,7 +361,7 @@
       <app-input-field
         formControlName="reason"
         label="Motivo de la reversión"
-        type="text">
+        type="text" [maxLength]="500" [showInfo]="true" infoTooltip="Escribe un motivo claro de al menos 5 caracteres (máximo 500). Se guardará en la bitácora.">
       </app-input-field>
 
     </form>
@@ -374,10 +374,9 @@
 
   <app-btns-section
     class="reverse-payment-modal__footer"
-    type="save"
-    form="form"
+    type="save" saveMode="action" form="form"
     cancelLabel="Cerrar"
-    saveLabel="Revertir pago"
+    saveLabel="Revertir pago" saveVariant="danger"
     [cancelDisabled]="saving()"
     [saveDisabled]="!canSave"
     (action)="onBtnsSectionAction($event)">

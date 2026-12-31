@@ -1,0 +1,253 @@
+// Fundamentos visuales de los historiales de Tesorería (CxP y CxC).
+// Los estados no cambian: únicamente su representación visual.
+@use "sass:map";
+@use "sass:list";
+
+$history-tones: (
+  neutral: (#e2e8f0, #475569),
+  partial: (#fef3c7, #92400e),
+  success: (#dcfce7, #166534),
+  closed: (#ffedd5, #9a3412),
+  danger: (#fee2e2, #991b1b),
+  info: (#e0f2fe, #075985)
+);
+
+@mixin status-tone($tone) {
+  $colors: map.get($history-tones, $tone);
+  background: list.nth($colors, 1);
+  color: list.nth($colors, 2);
+}
+
+// Las tablas y los historiales comparten una única fuente de colores.
+@mixin table-status-palette {
+  $variants: (neutral: neutral, success: success, warning: partial, closed: closed, danger: danger);
+  @each $variant, $tone in $variants {
+    $colors: map.get($history-tones, $tone);
+    --table-chip-#{$variant}-bg: #{list.nth($colors, 1)};
+    --table-chip-#{$variant}-fg: #{list.nth($colors, 2)};
+  }
+}
+
+@mixin status-badge($compact: false) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 1.7rem;
+  padding: .25rem .65rem;
+  border-radius: 999px;
+  font-size: .7rem;
+  @if $compact {
+    min-height: 1.45rem;
+    padding: .2rem .5rem;
+    font-size: .65rem;
+  }
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@mixin count-badge {
+  @include status-tone(info);
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.85rem;
+  min-height: 1.85rem;
+  padding: .18rem .55rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@mixin summary-icon($bg: #e0f2fe, $fg: #0284c7) {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.35rem;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: .65rem;
+  background: $bg;
+  color: $fg;
+  mat-icon { width: 1.25rem; height: 1.25rem; font-size: 1.25rem; }
+}
+
+@mixin metric-card {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #dbe4ee;
+  border-radius: .7rem;
+  background: #fff;
+  > div {
+    display: grid;
+    gap: .12rem;
+    min-width: 0;
+  }
+  > div > span { color: #64748b; font-size: .68rem; line-height: 1.25; }
+  strong {
+    color: #0f172a;
+    font-size: .82rem;
+    font-weight: 800;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  small { color: #64748b; font-size: .64rem; line-height: 1.25; }
+}
+@mixin metric-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .55rem;
+  background: #eff6ff;
+  color: #2563eb;
+  mat-icon { width: 1rem; height: 1rem; font-size: 1rem; }
+}
+
+@mixin section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+  > div:first-child { flex: 1 1 auto; min-width: 0; }
+  h3 { margin: 0; color: #111827; font-size: .95rem; font-weight: 800; line-height: 1.25; }
+  p { margin: .16rem 0 0; color: #64748b; font-size: .75rem; line-height: 1.35; }
+}
+
+// Un mismo contenedor, sin altura fija ni compresión de las secciones.
+@mixin layout {
+  :host {
+    display: block;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+    container: treasury-history / inline-size;
+  }
+
+  .treasury-history-layout {
+    > app-module-header, > app-btns-section { flex: 0 0 auto; }
+
+    .c-modal-record-action__body {
+      gap: 10px;
+      overscroll-behavior-y: contain;
+      scrollbar-gutter: stable;
+      &.history-loading { min-height: min(8rem, 25dvh); }
+      > * { flex: 0 0 auto; min-width: 0; }
+    }
+
+    .c-modal-summary--record {
+      padding: 12px;
+      margin: 0;
+      gap: 10px;
+    }
+
+    :where(section, article, strong, p, time, form) { min-width: 0; overflow-wrap: anywhere; }
+    span { overflow-wrap: anywhere; }
+    strong { font-variant-numeric: tabular-nums; }
+    h3, p { margin-block: 0; }
+    button:focus-visible { outline: 2px solid var(--color-primary-strong); outline-offset: 2px; }
+    .c-modal-record-action__form {
+      ::ng-deep .c-input,
+      ::ng-deep .c-input-field,
+      ::ng-deep .c-autocomplete,
+      ::ng-deep .mat-mdc-form-field {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin-bottom: 0 !important;
+      }
+    }
+  }
+}
+
+@mixin compact-history-empty {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-direction: row;
+  text-align: left;
+  min-height: 4.25rem;
+  padding: 10px 12px;
+  gap: 10px;
+  border: 1px dashed #cbd5e1;
+  border-radius: .7rem;
+  background: #f8fafc;
+  > mat-icon {
+    flex: 0 0 26px;
+    width: 26px;
+    height: 26px;
+    font-size: 26px;
+    color: #94a3b8;
+  }
+  .history-empty-copy {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    > strong { color: #334155; font-size: .82rem; font-weight: 800; line-height: 1.25; }
+    > span { color: #64748b; font-size: .74rem; line-height: 1.4; max-width: none; text-align: left; }
+  }
+}
+
+@mixin treasury-reverse-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+
+  min-height: 1.8rem;
+  padding: 0.3rem 0.55rem;
+
+  border: 1px solid #fecaca;
+  border-radius: 0.5rem;
+
+  background: #fff;
+  color: #dc2626;
+
+  cursor: pointer;
+
+  font-family: inherit;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  mat-icon {
+    width: 0.95rem;
+    height: 0.95rem;
+
+    font-size: 0.95rem;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: #fca5a5;
+    background: #fef2f2;
+  }
+
+  &:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fca5a5;
+    outline-offset: 2px;
+  }
+}

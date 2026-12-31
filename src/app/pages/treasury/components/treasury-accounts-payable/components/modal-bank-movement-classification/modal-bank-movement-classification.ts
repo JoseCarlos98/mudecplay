@@ -1,3 +1,4 @@
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { CommonModule } from '@angular/common';
 
 import {
@@ -8,6 +9,7 @@ import {
 } from '@angular/core';
 
 import {
+  AbstractControl,
   FormBuilder,
   ReactiveFormsModule,
   Validators,
@@ -124,6 +126,8 @@ export class ModalBankMovementClassification {
   // INYECCIONES
   // =========================================================
 
+  private readonly snackBar = inject(MatSnackBar);
+
   readonly data =
     inject<
       entity.TreasuryBankMovementClassificationModalData
@@ -186,7 +190,12 @@ export class ModalBankMovementClassification {
 
             validators: [
               Validators.required,
-              Validators.minLength(5),
+              (control: AbstractControl) => {
+                const length = String(control.value ?? '').trim().length;
+                return length >= 5 ? null : {
+                  minlength: { requiredLength: 5, actualLength: length },
+                };
+              },
               Validators.maxLength(500),
             ],
           },
@@ -311,8 +320,6 @@ export class ModalBankMovementClassification {
   get excludesFromAccountsPayable(): boolean {
     return (
       this.selectedClassification ===
-        'gasto_por_comprobar' ||
-      this.selectedClassification ===
         'prestamo'
     );
   }
@@ -320,6 +327,7 @@ export class ModalBankMovementClassification {
   get movementIsEligible(): boolean {
     return (
       Boolean(this.movement?.id) &&
+      this.roundMoney(this.originalAmount) > 0 &&
       this.movement.movement_type ===
         'outflow' &&
       this.movement.status ===
@@ -411,7 +419,13 @@ export class ModalBankMovementClassification {
           response:
             entity.TreasuryUpdateBankMovementClassificationResponse,
         ) => {
-          if (!response.success) {
+          if (!response?.success) {
+            this.snackBar.open(response?.message || 'No se pudo actualizar la clasificación.', '', {
+              horizontalPosition: 'end',
+              verticalPosition: 'top',
+              duration: 5000,
+              panelClass: ['snackbar-error'],
+            });
             return;
           }
 
@@ -437,6 +451,10 @@ export class ModalBankMovementClassification {
     action: ModuleFooterAction,
   ): void {
     switch (action) {
+      case 'save':
+        this.saveData();
+        break;
+
       case 'cancel':
         this.closeModal();
         break;

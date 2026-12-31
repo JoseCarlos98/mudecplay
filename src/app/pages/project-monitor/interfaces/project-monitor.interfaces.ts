@@ -69,6 +69,12 @@ export interface ProjectMonitorActiveProjects {
 }
 
 
+export interface ProjectMonitorLegacyCollections {
+  invoiceCount: number;
+  amount: number;
+}
+
+
 export interface ProjectMonitorProject {
   projectId:
     number;
@@ -78,6 +84,9 @@ export interface ProjectMonitorProject {
 
   hasProjectAmount:
     boolean;
+
+  // Opcional para despliegue escalonado FE/BE. No incluido en Cobrado.
+  pendingLegacyCollections?: ProjectMonitorLegacyCollections;
 
   totalProject:
     ProjectMonitorMetric;
@@ -118,6 +127,9 @@ export interface ProjectMonitorTotals {
   availableFlow:
     ProjectMonitorMetric;
 
+  // Incluye déficits; no sustituye el total positivo vigente.
+  netAvailableFlow?: ProjectMonitorMetric;
+
   accountsReceivable:
     ProjectMonitorMetric;
 
@@ -132,6 +144,9 @@ export interface ProjectMonitorResponse {
 
   activeProjects:
     ProjectMonitorActiveProjects;
+
+  // Incluye proyectos abiertos con y sin monto definido.
+  pendingLegacyCollections?: ProjectMonitorLegacyCollections;
 
   availableFlowTrafficLight:
     ProjectMonitorTrafficLight;

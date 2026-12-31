@@ -50,6 +50,7 @@ import {
 
 // Módulo
 import * as entity from '../../interfaces/treasury-accounts-payable.interfaces';
+import { getHistoricalBankMovementReference } from '../../../../config/treasury-historical-movement-reference';
 
 import {
   TreasuryAccountsPayableService,
@@ -277,7 +278,7 @@ export class ModalHistoricalPaymentHistory
       case 'pending':
       default:
         return (
-          'historical-payment-status--warning'
+          'historical-payment-status--pending'
         );
     }
   }
@@ -340,36 +341,11 @@ export class ModalHistoricalPaymentHistory
     );
   }
 
-  get currentBankMovementId(): string | null {
-    return (
-      this.currentPayment
-        ?.bank_movement
-        ?.id ??
-      this.paymentRow
-        .bank_movement
-        ?.id ??
-      null
-    );
-  }
-
   get currentBankMovementReference(): string {
-    return (
+    return getHistoricalBankMovementReference(
       this.currentPayment
-        ?.bank_movement
-        ?.bank_reference
-        ?.trim() ||
-      this.paymentRow
-        .bank_movement
-        ?.bank_reference
-        ?.trim() ||
-      this.paymentRow
-        .bank_movement_reference
-        ?.trim() ||
-      (
-        this.currentBankMovementId
-          ? `Movimiento ${this.currentBankMovementId}`
-          : 'Sin movimiento bancario'
-      )
+        ? this.currentPayment.bank_movement
+        : this.paymentRow.bank_movement,
     );
   }
 

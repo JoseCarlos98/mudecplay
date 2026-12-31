@@ -1,3 +1,5 @@
+import { canConfirmCurrentClassification, movementUseBlockReason } from '../../config/treasury-classification-review';
+import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import {
   CommonModule,
 } from '@angular/common';
@@ -12,11 +14,13 @@ import {
 
 import {
   Component,
+  DestroyRef,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   FormBuilder,
@@ -26,6 +30,8 @@ import {
 import {
   finalize,
   forkJoin,
+  of,
+  switchMap,
 } from 'rxjs';
 
 import {
@@ -70,9 +76,8 @@ import {
   InputField,
 } from '../../../../shared/ui/input-field/input-field';
 
-import {
-  InputSelect,
-} from '../../../../shared/ui/input-select/input-select';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { SearchMultiSelect } from '../../../../shared/ui/autocomplete-multiple/autocomplete-multiple';
 
 import {
   DateRangeValue,
@@ -86,11 +91,6 @@ import {
 import {
   LoadingOverlay,
 } from '../../../../shared/ui/loading-overlay/loading-overlay';
-
-import {
-  Autocomplete,
-} from '../../../../shared/ui/autocomplete/autocomplete';
-
 
 // =========================================================
 // SERVICIOS
@@ -150,6 +150,7 @@ const AVAILABLE_INFLOWS_FILTERS_KEY =
 
 const PENDING_RECEIVABLES_FILTERS_KEY =
   'mp_treasury_accounts_receivable_pending_v1';
+const REGISTERED_RECEIVABLES_FILTERS_KEY = 'mp_treasury_accounts_receivable_registered_v1';
 
 
 // =========================================================
@@ -158,17 +159,19 @@ const PENDING_RECEIVABLES_FILTERS_KEY =
 
 const HEADER_CONFIG:
   ModuleHeaderConfig = {
-  help: {
-    title: '¿Cómo funciona este módulo?',
-    message: 'Relaciona entradas bancarias con cuentas por cobrar pendientes.',
-    items: [
-      'Puedes aplicar cobros parciales sin superar el saldo disponible del movimiento.',
-      'Al confirmar el cobro se reduce el saldo pendiente de las cuentas relacionadas.',
-      'Los cobros aplicados pueden consultarse en el historial.',
-    ],
-    kind: 'info',
-  },
-};
+    help: {
+      title: '¿Cómo funciona Cuentas por cobrar?',
+      message: 'Selecciona una entrada bancaria disponible y agrega las facturas que deseas cobrar.',
+      items: [
+        'Las casillas sirven para clasificar entradas en grupo. El botón de cobro selecciona una sola entrada.',
+        'Al confirmar una clasificación se selecciona la entrada si ya puede utilizarse para cobrar.',
+        'El ojo de cada tabla permite mostrar u ocultar sus acciones deshabilitadas.',
+        'Revisa los importes en Aplicar cobro antes de guardar. Puedes registrar cobros parciales.',
+        'Cobros registrados permite consultar facturas liquidadas y el historial de cobros revertidos.',
+      ],
+      kind: 'info',
+    },
+  };
 
 
 // =========================================================
@@ -199,22 +202,7 @@ function resolveInflowStatusVariant(
     TreasuryAvailableInflowTableRow,
 ): ColumnVariant {
 
-  switch (row.status) {
-
-    case 'matched':
-    case 'manually_closed':
-      return 'chip-success';
-
-    case 'unmatched':
-    case 'partially_matched':
-      return 'chip-warning';
-
-    case 'cancelled':
-      return 'chip-danger';
-
-    default:
-      return 'chip-neutral';
-  }
+  return treasuryMovementStatusVariant(row.status);
 }
 
 
@@ -259,7 +247,7 @@ function resolveReceivableStatusVariant(
 
     case 'pending':
     default:
-      return 'chip-danger';
+      return 'chip-neutral';
   }
 }
 
@@ -283,7 +271,9 @@ const AVAILABLE_INFLOW_COLUMNS:
   ColumnsConfig[] = [
     {
       key: 'classification_selected',
-      label: 'Elegir',
+      label: 'Seleccionar movimientos para clasificación masiva',
+      selectStyle: 'checkbox',
+      compactSelectHeader: true,
       type: 'select',
       align: 'center',
 
@@ -315,11 +305,10 @@ const AVAILABLE_INFLOW_COLUMNS:
         }
 
         return row.classification_selected
-          ? 'Quitar de la selección'
-          : 'Seleccionar para revisión';
+          ? 'Quitar de la selección para clasificación'
+          : 'Seleccionar para clasificación masiva';
       },
     },
-
     {
       key: 'movement_date',
       label: 'Fecha',
@@ -327,16 +316,6 @@ const AVAILABLE_INFLOW_COLUMNS:
       sortable: true,
       sortKey: 'movement_date',
     },
-
-    {
-      key: 'amount',
-      label: 'Monto original',
-      type: 'money',
-      align: 'right',
-      sortable: true,
-      sortKey: 'amount',
-    },
-
     {
       key: 'available_amount',
       label: 'Disponible',
@@ -345,12 +324,15 @@ const AVAILABLE_INFLOW_COLUMNS:
       sortable: true,
       sortKey: 'available_amount',
     },
-
     {
-      key: 'description_display',
-      label: 'Descripción',
+      key: 'amount',
+      label: 'Monto original',
+      type: 'money',
+      align: 'right',
+      sortable: true,
+      sortKey: 'amount',
     },
-
+    { key: 'reconciliation_percent', label: 'Conciliado', align: 'center' },
     {
       key: 'classification_label',
       label: 'Clasificación',
@@ -367,7 +349,6 @@ const AVAILABLE_INFLOW_COLUMNS:
           row,
         ),
     },
-
     {
       key: 'classification_review_label',
       label: 'Revisión',
@@ -384,28 +365,6 @@ const AVAILABLE_INFLOW_COLUMNS:
           row,
         ),
     },
-
-    {
-      key: 'company_name',
-      label: 'Empresa',
-      sortable: true,
-      sortKey: 'company',
-    },
-
-    {
-      key: 'bank_name',
-      label: 'Banco',
-      sortable: true,
-      sortKey: 'bank',
-    },
-
-    {
-      key: 'bank_account_display',
-      label: 'Cuenta',
-      sortable: true,
-      sortKey: 'bank_account',
-    },
-
     {
       key: 'status_label',
       label: 'Estatus',
@@ -421,6 +380,28 @@ const AVAILABLE_INFLOW_COLUMNS:
         resolveInflowStatusVariant(
           row,
         ),
+    },
+    {
+      key: 'description_display',
+      label: 'Descripción',
+    },
+    {
+      key: 'company_name',
+      label: 'Empresa',
+      sortable: true,
+      sortKey: 'company',
+    },
+    {
+      key: 'bank_name',
+      label: 'Banco',
+      sortable: true,
+      sortKey: 'bank',
+    },
+    {
+      key: 'bank_account_display',
+      label: 'Cuenta',
+      sortable: true,
+      sortKey: 'bank_account',
     },
   ];
 
@@ -445,13 +426,11 @@ const AVAILABLE_INFLOW_DISPLAYED_COLUMNS =
 const PENDING_RECEIVABLE_COLUMNS:
   ColumnsConfig[] = [
     {
-      key: 'issue_date',
-      label: 'Fecha',
-      type: 'date',
+      key: 'invoice_display',
+      label: 'Factura',
       sortable: true,
-      sortKey: 'issue_date',
+      sortKey: 'invoice',
     },
-
     {
       key: 'pending_amount',
       label: 'Pendiente',
@@ -460,54 +439,19 @@ const PENDING_RECEIVABLE_COLUMNS:
       sortable: true,
       sortKey: 'pending_amount',
     },
-
-    {
-      key: 'total',
-      label: 'Total',
-      type: 'money',
-      align: 'right',
-      sortable: true,
-      sortKey: 'total',
-    },
-
-    {
-      key: 'collected_amount',
-      label: 'Cobrado',
-      type: 'money',
-      align: 'right',
-      sortable: true,
-      sortKey: 'collected_amount',
-    },
-
-    {
-      key: 'invoice_display',
-      label: 'Factura',
-      sortable: true,
-      sortKey: 'invoice',
-    },
-
     {
       key: 'receiver_name',
       label: 'Cliente',
       sortable: true,
       sortKey: 'receiver_name',
     },
-
     {
-      key: 'project_name',
-      label: 'Proyecto',
-      sortable: true,
-      sortKey: 'project',
-    },
-
-    {
-      key: 'estimated_collection_date',
-      label: 'Cobro estimado',
+      key: 'issue_date',
+      label: 'Fecha',
       type: 'date',
       sortable: true,
-      sortKey: 'estimated_collection_date',
+      sortKey: 'issue_date',
     },
-
     {
       key: 'status_label',
       label: 'Estatus',
@@ -524,7 +468,35 @@ const PENDING_RECEIVABLE_COLUMNS:
           row,
         ),
     },
-
+    {
+      key: 'total',
+      label: 'Total',
+      type: 'money',
+      align: 'right',
+      sortable: true,
+      sortKey: 'total',
+    },
+    {
+      key: 'collected_amount',
+      label: 'Cobrado',
+      type: 'money',
+      align: 'right',
+      sortable: true,
+      sortKey: 'collected_amount',
+    },
+    {
+      key: 'project_name',
+      label: 'Proyecto',
+      sortable: true,
+      sortKey: 'project',
+    },
+    {
+      key: 'estimated_collection_date',
+      label: 'Cobro estimado',
+      type: 'date',
+      sortable: true,
+      sortKey: 'estimated_collection_date',
+    },
     {
       key: 'migration_label',
       label: 'Migración',
@@ -576,8 +548,8 @@ const PENDING_RECEIVABLE_DISPLAYED_COLUMNS =
 
     InputDate,
     InputField,
-    InputSelect,
-    Autocomplete,
+    SearchMultiSelect,
+    MatTooltipModule,
 
     BtnsSection,
     LoadingOverlay,
@@ -609,6 +581,9 @@ export class TreasuryAccountsReceivable
     inject(
       CatalogsService,
     );
+
+  private readonly destroyRef = inject(DestroyRef);
+  private movementChangeConfirmationOpen = false;
 
   private readonly dialogService =
     inject(
@@ -653,6 +628,41 @@ export class TreasuryAccountsReceivable
   readonly pendingReceivableDisplayedColumns =
     PENDING_RECEIVABLE_DISPLAYED_COLUMNS;
 
+  readonly movementStatusVariant = treasuryMovementStatusVariant;
+  readonly receivableView = signal<'pending' | 'registered'>('pending');
+  readonly registeredColumns = ['invoice_display', 'collected_amount', 'pending_amount', 'receiver_name', 'status_label', 'issue_date', 'total', 'project_name']
+    .map(key => PENDING_RECEIVABLE_COLUMNS.find(column => column.key === key)!);
+  readonly registeredDisplayedColumns = [...this.registeredColumns.map(column => column.key), 'actions'];
+  readonly registeredExtraActions: DataTableExtraAction<TreasuryPendingReceivableTableRow>[] = [
+    { type: 'receivableHistory', icon: 'history', tooltip: 'Ver historial de cobros', visible: row => row.has_treasury_history },
+  ];
+  readonly registeredStatusOptions: Catalog[] = [
+    { id: 'pending', name: 'Pendiente' },
+    { id: 'partial', name: 'Parcial' },
+    { id: 'collected', name: 'Cobrada' },
+  ];
+  readonly registeredFilterForm = this.fb.group({
+    search: this.fb.control('', { nonNullable: true }),
+    statuses: this.fb.control<Catalog[]>([], { nonNullable: true }),
+  });
+  registeredFilters: entity.TreasuryRegisteredReceivableFilters = { page: 1, limit: 10, sorts: [] };
+  registeredRows: TreasuryPendingReceivableTableRow[] = [];
+  registeredTotal = 0;
+  readonly loadingRegistered = signal(false);
+  readonly registeredError = signal('');
+
+  readonly inflowHighlight = (row: TreasuryAvailableInflowTableRow): 'primary' | 'secondary' | null =>
+    this.selectedMovement()?.id === row.id ? 'primary' : row.classification_selected ? 'secondary' : null;
+
+  readonly invoiceHighlight = (row: TreasuryPendingReceivableTableRow): 'primary' | null =>
+    this.selectedReceivables().has(row.id) ? 'primary' : null;
+
+  reconciliationPercent(row: TreasuryAvailableInflowTableRow): number {
+    const amount = Number(row.amount);
+    const applied = Number(row.applied_amount);
+    return amount > 0 && Number.isFinite(applied) ? Math.min(100, Math.max(0, applied / amount * 100)) : 0;
+  }
+
   readonly tableActionPermissions = {
     showEdit: false,
     showDelete: false,
@@ -681,7 +691,8 @@ export class TreasuryAccountsReceivable
         this.loadingCatalogs() ||
         this.loadingInflows() ||
         this.loadingReceivables() ||
-        this.loadingClassification(),
+        this.loadingClassification() ||
+        this.loadingRegistered(),
     );
 
 
@@ -776,35 +787,11 @@ export class TreasuryAccountsReceivable
           number | string | null
         >(null),
 
-      company_id:
-        this.fb.control<
-          Catalog |
-          number |
-          string |
-          null
-        >(
-          null,
-        ),
+      company_id: this.fb.control<Catalog[]>([], { nonNullable: true }),
 
-      bank_id:
-        this.fb.control<
-          Catalog |
-          number |
-          string |
-          null
-        >(
-          null,
-        ),
+      bank_id: this.fb.control<Catalog[]>([], { nonNullable: true }),
 
-      bank_account_id:
-        this.fb.control<
-          Catalog |
-          number |
-          string |
-          null
-        >(
-          null,
-        ),
+      bank_account_id: this.fb.control<Catalog[]>([], { nonNullable: true }),
     });
 
 
@@ -828,22 +815,9 @@ export class TreasuryAccountsReceivable
           number | string | null
         >(null),
 
-      project_id:
-        this.fb.control<
-          Catalog |
-          number |
-          string |
-          null
-        >(
-          null,
-        ),
+      project_id: this.fb.control<Catalog[]>([], { nonNullable: true }),
 
-      company_code:
-        this.fb.control<
-          string | null
-        >(
-          null,
-        ),
+      company_code: this.fb.control<Catalog[]>([], { nonNullable: true }),
     });
 
 
@@ -1008,10 +982,7 @@ export class TreasuryAccountsReceivable
       return rows.every(
         (row) =>
           row.status === 'unmatched' &&
-          row.requires_classification_review &&
-          this.isReviewClassification(
-            row.classification,
-          ),
+          canConfirmCurrentClassification(row),
       );
     });
 
@@ -1184,6 +1155,38 @@ export class TreasuryAccountsReceivable
     );
 
 
+  // No redistribuir un borrador al refrescar: si cambió un saldo, avisar y
+  // exigir que el usuario ajuste la selección antes de abrir el modal.
+  readonly collectionDraftIssue = computed(() => {
+    const rows = this.selectedReceivables();
+    const applications = this.selectedApplications();
+    if (!rows.size && !applications.size) return '';
+    const movement = this.selectedMovement();
+    if (!movement || !this.canSelectMovementForCollection(movement)) {
+      return 'La entrada seleccionada ya no está disponible para cobro. Selecciona otra entrada.';
+    }
+    if (this.selectedApplicationsTotal() > Number(movement.available_amount)) {
+      return 'El saldo de la entrada cambió. Quita facturas o prepara nuevamente el cobro.';
+    }
+    if (rows.size !== applications.size || applications.size > 200) {
+      return 'Hay facturas seleccionadas sin importe válido. Ajusta la selección para continuar.';
+    }
+    for (const [id, amount] of applications) {
+      const row = rows.get(id);
+      const pending = Number(row?.pending_amount);
+      if (!row || row.requires_legacy_migration || !Number.isFinite(pending) ||
+          !Number.isFinite(amount) || amount <= 0 || roundMoney(amount) > roundMoney(pending)) {
+        return 'Cambió el saldo o la disponibilidad de una factura. Quita la factura o prepara nuevamente el cobro.';
+      }
+    }
+    return '';
+  });
+
+  get selectedReceivablesOutsidePageCount(): number {
+    const visibleIds = new Set(this.pendingReceivableRows.map(row => row.id));
+    return [...this.selectedReceivables().keys()].filter(id => !visibleIds.has(id)).length;
+  }
+
   readonly canPrepareCollection =
     computed(
       () => {
@@ -1191,7 +1194,8 @@ export class TreasuryAccountsReceivable
         const movement =
           this.selectedMovement();
 
-        if (!movement) {
+        if (!movement || !this.canSelectMovementForCollection(movement) ||
+            this.loadingPage() || this.collectionDraftIssue()) {
           return false;
         }
 
@@ -1235,13 +1239,8 @@ export class TreasuryAccountsReceivable
         iconClass:
           'table-action-icon--success',
 
-        visible: (row) =>
-          row.status === 'unmatched' &&
-          row.requires_classification_review &&
-          !!row.classification,
-
-        disabled: () =>
-          this.loadingClassification(),
+        visible: (row) => canConfirmCurrentClassification(row),
+        disabled: () => this.loadingClassification() || this.loadingInflows(),
       },
       {
         type: 'changeClassification',
@@ -1261,39 +1260,10 @@ export class TreasuryAccountsReceivable
           'selectMovement',
 
         icon:
-          'check_circle',
+          'payments',
 
-        tooltip: (
-          row,
-        ) => {
-
-          if (
-            row.requires_classification_review
-          ) {
-            return (
-              'Primero confirma o cambia la clasificación'
-            );
-          }
-
-          if (
-            !row.is_collectable
-          ) {
-            return (
-              'Esta clasificación no puede utilizarse para Cuentas por Cobrar'
-            );
-          }
-
-          return (
-            'Seleccionar movimiento para cobro'
-          );
-        },
-
-        disabled: (
-          row,
-        ) =>
-          row.requires_classification_review ||
-          !row.is_collectable,
-
+        tooltip: (row) => movementUseBlockReason(row) ?? 'Seleccionar movimiento para cobro',
+        disabled: (row) => !!movementUseBlockReason(row),
         visible: (
           row,
         ) =>
@@ -1404,6 +1374,9 @@ export class TreasuryAccountsReceivable
             );
           }
 
+          if (!this.canSelectMovementForCollection(this.selectedMovement()!)) return 'La entrada ya no está disponible para cobro';
+          if (this.selectedReceivables().size >= 200) return 'Límite de 200 facturas por cobro';
+          if (this.selectedMovementRemaining() <= 0) return 'La entrada ya no tiene saldo por aplicar';
           return (
             'Agregar cuenta por cobrar'
           );
@@ -1413,7 +1386,7 @@ export class TreasuryAccountsReceivable
           row,
         ) =>
           !this
-            .selectedApplications()
+            .selectedReceivables()
             .has(
               row.id,
             ),
@@ -1421,8 +1394,8 @@ export class TreasuryAccountsReceivable
         disabled: (
           row,
         ) =>
-          !this
-            .selectedMovement() ||
+          !this.selectedMovement() || !this.canSelectMovementForCollection(this.selectedMovement()!) ||
+          this.selectedMovementRemaining() <= 0 || this.selectedReceivables().size >= 200 ||
           row
             .requires_legacy_migration,
       },
@@ -1444,7 +1417,7 @@ export class TreasuryAccountsReceivable
           row,
         ) =>
           this
-            .selectedApplications()
+            .selectedReceivables()
             .has(
               row.id,
             ),
@@ -1476,6 +1449,19 @@ export class TreasuryAccountsReceivable
     void {
 
     this.restoreFiltersFromStorage();
+    const registered = this.storage.getItem<entity.TreasuryRegisteredReceivableFilters>(REGISTERED_RECEIVABLES_FILTERS_KEY);
+    if (registered) {
+      const statuses = this.filterSelections(registered.statuses, this.registeredStatusOptions);
+      this.registeredFilters = {
+        page: Math.max(1, Number(registered.page) || 1),
+        limit: [5, 10, 25, 50].includes(registered.limit) ? registered.limit : 10,
+        search: registered.search ?? '',
+        sorts: (Array.isArray(registered.sorts) ? registered.sorts : []).filter(sort =>
+          (sort.direction === 'asc' || sort.direction === 'desc') && this.registeredColumns.some(column => column.sortKey === sort.key)),
+        statuses: statuses.map(status => status.id as 'pending' | 'partial' | 'collected'),
+      };
+      this.registeredFilterForm.setValue({ search: this.registeredFilters.search ?? '', statuses });
+    }
 
     this.loadCatalogs();
 
@@ -1536,9 +1522,13 @@ export class TreasuryAccountsReceivable
             banks ??
             [];
 
-          this.bankAccountOptions =
-            bankAccounts ??
-            [];
+          this.bankAccountOptions = bankAccounts ?? [];
+          const current = this.inflowFilterForm.getRawValue();
+          this.inflowFilterForm.patchValue({
+            company_id: this.filterSelections(current.company_id, this.companyOptions),
+            bank_id: this.filterSelections(current.bank_id, this.bankOptions),
+            bank_account_id: this.filterSelections(current.bank_account_id, this.bankAccountOptions),
+          }, { emitEvent: false });
         },
 
         error: (
@@ -1559,7 +1549,7 @@ export class TreasuryAccountsReceivable
   // CARGAR ENTRADAS BANCARIAS
   // =======================================================
 
-  loadAvailableInflows():
+  loadAvailableInflows(selectAfterConfirmationId?: string):
     void {
 
     if (
@@ -1577,6 +1567,7 @@ export class TreasuryAccountsReceivable
         this.inflowFilters,
       )
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
         finalize(
           () =>
             this.loadingInflows.set(
@@ -1606,22 +1597,24 @@ export class TreasuryAccountsReceivable
                 ),
             );
 
-          const selected =
-            this.selectedMovement();
+          this.syncVisibleClassifications();
+          if (selectAfterConfirmationId) {
+            const confirmed = this.availableInflowRows.find(item => item.id === selectAfterConfirmationId);
+            if (confirmed && this.canSelectMovementForCollection(confirmed)) {
+              this.selectMovement(confirmed);
+              return;
+            }
+          }
+          const selected = this.selectedMovement();
+          if (!selected) return;
 
-          if (
-            selected &&
-            !this
-              .availableInflowRows
-              .some(
-                (
-                  row,
-                ) =>
-                  row.id ===
-                  selected.id,
-              )
-          ) {
-
+          const visible = this.availableInflowRows.find(row => row.id === selected.id);
+          if (visible) {
+            // Refrescar el saldo sin redistribuir los importes del borrador.
+            this.selectedMovement.set(visible);
+          } else if (!this.hasPreparedCollection()) {
+            // Paginar, ordenar o filtrar puede ocultar una entrada aún válida.
+            // Las acciones que invalidan el cobro lo limpian explícitamente.
             this.clearCollectionSelection();
           }
         },
@@ -1662,6 +1655,16 @@ export class TreasuryAccountsReceivable
         this.receivableFilters,
       )
       .pipe(
+        switchMap(response => {
+          const page = Math.max(1, Math.ceil(response.meta.total / this.receivableFilters.limit));
+          if (this.receivableFilters.page > page) {
+            this.receivableFilters = { ...this.receivableFilters, page };
+            this.saveReceivableFiltersToStorage();
+            return this.accountsReceivableService.getPendingReceivables(this.receivableFilters);
+          }
+          return of(response);
+        }),
+        takeUntilDestroyed(this.destroyRef),
         finalize(
           () =>
             this.loadingReceivables.set(
@@ -1690,6 +1693,7 @@ export class TreasuryAccountsReceivable
                   row,
                 ),
             );
+          this.syncSelectedReceivables();
         },
 
         error: (
@@ -1705,6 +1709,99 @@ export class TreasuryAccountsReceivable
       });
   }
 
+
+  // =======================================================
+  // SELECCIÓN Y CONSULTA DE COBROS REGISTRADOS
+  // =======================================================
+
+  private syncSelectedReceivables(rows = this.pendingReceivableRows): void {
+    const selected = this.selectedReceivables();
+    if (!selected.size) return;
+    const next = new Map(selected);
+    let changed = false;
+    for (const row of rows) {
+      const previous = selected.get(row.id);
+      if (!previous) continue;
+      if (previous.pending_amount !== row.pending_amount ||
+          previous.requires_legacy_migration !== row.requires_legacy_migration ||
+          previous.status !== row.status || previous.collected_amount !== row.collected_amount) {
+        next.set(row.id, row);
+        changed = true;
+      }
+    }
+    if (changed) this.selectedReceivables.set(next);
+  }
+
+  setReceivableView(view: 'pending' | 'registered'): void {
+    if (view === this.receivableView() || this.loadingPage()) return;
+    this.receivableView.set(view);
+    if (view === 'registered') this.loadRegisteredReceivables();
+  }
+
+  get hasActiveRegisteredFilters(): boolean {
+    const value = this.registeredFilterForm.getRawValue();
+    return !!(value.search.trim() || value.statuses.length || this.registeredFilters.sorts?.length);
+  }
+
+  onRegisteredBtnsSectionAction(action: string): void {
+    if (this.loadingPage() || (action !== 'search' && action !== 'clean')) return;
+    if (action === 'clean') this.registeredFilterForm.reset({ search: '', statuses: [] });
+    const value = this.registeredFilterForm.getRawValue();
+    this.registeredFilters = {
+      page: 1,
+      limit: this.registeredFilters.limit,
+      search: value.search.trim(),
+      statuses: value.statuses.map(status => status.id as 'pending' | 'partial' | 'collected'),
+      sorts: action === 'clean' ? [] : this.registeredFilters.sorts,
+    };
+    this.loadRegisteredReceivables();
+  }
+
+  onRegisteredSortChange(event: DataTableSortEvent): void {
+    if (this.loadingPage()) return;
+    this.registeredFilters = { ...this.registeredFilters, page: 1, sorts: [...event.sorts] };
+    this.loadRegisteredReceivables();
+  }
+
+  onRegisteredPageChange(event: PageEvent): void {
+    if (this.loadingPage()) return;
+    this.registeredFilters = { ...this.registeredFilters, page: event.pageIndex + 1, limit: event.pageSize };
+    this.loadRegisteredReceivables();
+  }
+
+  private loadRegisteredReceivables(): void {
+    if (this.loadingRegistered()) return;
+    this.loadingRegistered.set(true);
+    this.registeredError.set('');
+    const filters = { ...this.registeredFilters };
+    this.accountsReceivableService.getRegisteredReceivables(filters).pipe(
+      switchMap(response => {
+        // Si un filtro de estado deja la página fuera de rango tras una reversión,
+        // volver a la última página válida sin perder los filtros.
+        const page = Math.max(1, Math.ceil(response.meta.total / filters.limit));
+        if (filters.page > page) {
+          this.registeredFilters = { ...filters, page };
+          return this.accountsReceivableService.getRegisteredReceivables(this.registeredFilters);
+        }
+        return of(response);
+      }),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.loadingRegistered.set(false)),
+    ).subscribe({
+      next: response => {
+        this.registeredRows = (response.data ?? []).map(row => this.mapPendingReceivableRow(row));
+        this.registeredTotal = response.meta.total;
+        this.syncSelectedReceivables(this.registeredRows);
+        this.storage.setItem(REGISTERED_RECEIVABLES_FILTERS_KEY, this.registeredFilters);
+      },
+      error: error => {
+        this.registeredRows = [];
+        this.registeredTotal = 0;
+        this.registeredError.set('No fue posible consultar los cobros registrados. Intenta nuevamente.');
+        console.error('Error cargando cobros registrados:', error);
+      },
+    });
+  }
 
   // =======================================================
   // MAPEO: MOVIMIENTO
@@ -1807,6 +1904,7 @@ export class TreasuryAccountsReceivable
 
   searchAvailableInflows():
     void {
+    if (this.loadingPage()) return;
 
     const value =
       this.inflowFilterForm
@@ -1829,17 +1927,11 @@ export class TreasuryAccountsReceivable
           ?.trim() ||
         '',
 
-      company_id:
-        value.company_id ??
-        null,
+      company_id: value.company_id,
 
-      bank_id:
-        value.bank_id ??
-        null,
+      bank_id: value.bank_id,
 
-      bank_account_id:
-        value.bank_account_id ??
-        null,
+      bank_account_id: value.bank_account_id,
 
       sorts: [
         ...this.inflowSorts,
@@ -1866,15 +1958,16 @@ export class TreasuryAccountsReceivable
 
   clearAvailableInflowFilters():
     void {
+    if (this.loadingPage()) return;
 
     this.inflowFilterForm.reset(
       {
         dateRange: null,
         search: '',
         amount: null,
-        company_id: null,
-        bank_id: null,
-        bank_account_id: null,
+        company_id: [],
+        bank_id: [],
+        bank_account_id: [],
       },
       {
         emitEvent: false,
@@ -1931,20 +2024,11 @@ export class TreasuryAccountsReceivable
         ui.amount ??
         null,
 
-      company_id:
-        this.getNumberId(
-          ui.company_id,
-        ),
+      company_ids: this.filterIds(ui.company_id),
 
-      bank_id:
-        this.getNumberId(
-          ui.bank_id,
-        ),
+      bank_ids: this.filterIds(ui.bank_id),
 
-      bank_account_id:
-        this.getNumberId(
-          ui.bank_account_id,
-        ),
+      bank_account_ids: this.filterIds(ui.bank_account_id),
 
       date_from:
         ui.dateRange
@@ -1967,6 +2051,7 @@ export class TreasuryAccountsReceivable
     event:
       PageEvent,
   ): void {
+    if (this.loadingPage()) return;
 
     this.inflowFilters.page =
       event.pageIndex + 1;
@@ -1998,17 +2083,11 @@ export class TreasuryAccountsReceivable
         value.amount,
       ) !== null ||
 
-      this.getCatalogValue(
-        value.company_id,
-      ) ||
+      value.company_id.length ||
 
-      this.getCatalogValue(
-        value.bank_id,
-      ) ||
+      value.bank_id.length ||
 
-      this.getCatalogValue(
-        value.bank_account_id,
-      ) ||
+      value.bank_account_id.length ||
 
       this.inflowSorts.length > 0
     );
@@ -2021,6 +2100,7 @@ export class TreasuryAccountsReceivable
 
   searchPendingReceivables():
     void {
+    if (this.loadingPage()) return;
 
     const value =
       this.receivableFilterForm
@@ -2043,13 +2123,9 @@ export class TreasuryAccountsReceivable
           value.amount,
         ),
 
-      project_id:
-        value.project_id ??
-        null,
+      project_id: value.project_id,
 
-      company_code:
-        value.company_code ??
-        null,
+      company_code: value.company_code,
 
       sorts: [
         ...this.receivableSorts,
@@ -2075,14 +2151,15 @@ export class TreasuryAccountsReceivable
 
   clearPendingReceivableFilters():
     void {
+    if (this.loadingPage()) return;
 
     this.receivableFilterForm.reset(
       {
         dateRange: null,
         search: '',
         amount: null,
-        project_id: null,
-        company_code: null,
+        project_id: [],
+        company_code: [],
       },
       {
         emitEvent: false,
@@ -2138,14 +2215,9 @@ export class TreasuryAccountsReceivable
         ui.amount ??
         null,
 
-      project_id:
-        this.getNumberId(
-          ui.project_id,
-        ),
+      project_ids: this.filterIds(ui.project_id),
 
-      company_code:
-        ui.company_code ??
-        null,
+      company_codes: this.filterSelections(ui.company_code).map(item => String(item.id)),
 
       date_from:
         ui.dateRange
@@ -2171,6 +2243,7 @@ export class TreasuryAccountsReceivable
     event:
       DataTableSortEvent,
   ): void {
+    if (this.loadingPage()) return;
 
     this.inflowSorts = [
       ...event.sorts,
@@ -2200,6 +2273,7 @@ export class TreasuryAccountsReceivable
     event:
       DataTableSortEvent,
   ): void {
+    if (this.loadingPage()) return;
 
     this.receivableSorts = [
       ...event.sorts,
@@ -2224,6 +2298,7 @@ export class TreasuryAccountsReceivable
     event:
       PageEvent,
   ): void {
+    if (this.loadingPage()) return;
 
     this.receivableFilters.page =
       event.pageIndex + 1;
@@ -2255,11 +2330,9 @@ export class TreasuryAccountsReceivable
 
       value.search?.trim() ||
 
-      this.getCatalogValue(
-        value.project_id,
-      ) ||
+      value.project_id.length ||
 
-      value.company_code ||
+      value.company_code.length ||
 
       this.receivableSorts.length > 0
     );
@@ -2409,6 +2482,7 @@ export class TreasuryAccountsReceivable
         'medium',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           result:
@@ -2427,6 +2501,7 @@ export class TreasuryAccountsReceivable
             this.clearCollectionSelection();
           }
 
+          this.removeClassificationSelection(movement.id);
           this.loadAvailableInflows();
         },
       );
@@ -2440,14 +2515,11 @@ export class TreasuryAccountsReceivable
 
     if (
       this.loadingClassification() ||
-      !row?.id ||
-      row.status !== 'unmatched' ||
-      !row.classification ||
-      !row.requires_classification_review
+      this.loadingInflows() ||
+      !canConfirmCurrentClassification(row)
     ) {
       return;
     }
-
 
     this.loadingClassification.set(
       true,
@@ -2458,6 +2530,7 @@ export class TreasuryAccountsReceivable
       .updateBankMovementClassification(
         row.id,
         {
+          confirm_only: true,
           classification:
             row.classification as
             entity.TreasuryBankMovementInflowReviewClassification,
@@ -2480,13 +2553,17 @@ export class TreasuryAccountsReceivable
             return;
           }
 
-          this.loadAvailableInflows();
+          this.removeClassificationSelection(row.id);
+          this.loadAvailableInflows(row.id);
         },
 
         error: (
           error: unknown,
         ) => {
 
+          if (error && typeof error === 'object' && 'status' in error && error.status === 409) {
+            this.loadAvailableInflows();
+          }
           console.error(
             'Error confirmando clasificación de entrada:',
             error,
@@ -2528,6 +2605,7 @@ export class TreasuryAccountsReceivable
         'medium',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           result:
@@ -2543,19 +2621,15 @@ export class TreasuryAccountsReceivable
           }
 
 
-          /*
-           * El residual quedó cerrado y el movimiento
-           * dejará de formar parte de available-inflows.
-           *
-           * También limpiamos las CxC seleccionadas
-           * porque ya no pueden utilizar ese movimiento.
-           */
-          this.clearCollectionSelection();
-
+          // Cerrar el saldo de otra entrada no invalida el cobro preparado.
+          if (this.selectedMovement()?.id === movement.id) {
+            this.clearCollectionSelection();
+          }
 
           /*
            * Refrescamos ambos paneles.
            */
+          this.removeClassificationSelection(movement.id);
           this.loadAvailableInflows();
 
           this.loadPendingReceivables();
@@ -2564,49 +2638,50 @@ export class TreasuryAccountsReceivable
   }
 
 
-  private selectMovement(
-    row:
-      TreasuryAvailableInflowTableRow,
-  ): void {
+  private hasPreparedCollection(): boolean {
+    return this.selectedApplications().size > 0 || this.selectedReceivables().size > 0;
+  }
 
-    if (
-      !row.is_collectable ||
-      row
-        .requires_classification_review
-    ) {
+  private canSelectMovementForCollection(row: TreasuryAvailableInflowTableRow): boolean {
+    return row.movement_type === 'inflow' && !movementUseBlockReason(row);
+  }
 
+  private selectMovement(row: TreasuryAvailableInflowTableRow): void {
+    if (this.movementChangeConfirmationOpen || !this.canSelectMovementForCollection(row)) return;
+
+    const current = this.selectedMovement();
+    if (!current || current.id === row.id || !this.hasPreparedCollection()) {
+      this.selectedMovement.set(row);
       return;
     }
 
-    const current =
-      this.selectedMovement();
+    const previousId = current.id;
+    const nextId = row.id;
+    const applications = this.selectedApplications();
+    const receivables = this.selectedReceivables();
 
-    if (
-      current &&
-      current.id !==
-      row.id
-    ) {
+    this.movementChangeConfirmationOpen = true;
+    this.dialogService.confirm({
+      title: 'Cambiar movimiento para cobro',
+      message: 'Tienes un cobro preparado. Si cambias de movimiento, se quitarán las cuentas por cobrar seleccionadas y sus importes. No se registrará ningún cobro.',
+      confirmText: 'Cambiar movimiento',
+      cancelText: 'Cancelar',
+      variant: 'primary',
+    }).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.movementChangeConfirmationOpen = false; }),
+    ).subscribe((confirmed) => {
+      if (confirmed !== true || this.selectedMovement()?.id !== previousId ||
+          this.selectedApplications() !== applications || this.selectedReceivables() !== receivables) return;
 
-      this.selectedApplications.set(
-        new Map<
-          number,
-          number
-        >(),
-      );
+      // La tabla pudo recargarse mientras se mostraba el aviso.
+      const fresh = this.availableInflowRows.find(item => item.id === nextId);
+      if (!fresh || !this.canSelectMovementForCollection(fresh)) return;
 
-      this.selectedReceivables.set(
-        new Map<
-          number,
-          TreasuryPendingReceivableTableRow
-        >(),
-      );
-    }
-
-    this.selectedMovement.set(
-      row,
-    );
+      this.clearCollectionSelection();
+      this.selectedMovement.set(fresh);
+    });
   }
-
 
   // =======================================================
   // ACCIONES: CxC
@@ -2677,6 +2752,7 @@ export class TreasuryAccountsReceivable
         'large',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           changed:
@@ -2707,7 +2783,9 @@ export class TreasuryAccountsReceivable
     const movement =
       this.selectedMovement();
 
-    if (!movement) {
+    if (!movement || !this.canSelectMovementForCollection(movement) ||
+        this.selectedReceivables().size >= 200 || !Number.isFinite(Number(row.pending_amount)) ||
+        Number(row.pending_amount) <= 0) {
       return;
     }
 
@@ -3015,6 +3093,7 @@ export class TreasuryAccountsReceivable
         'medium',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           saved:
@@ -3041,6 +3120,11 @@ export class TreasuryAccountsReceivable
   // =======================================================
   // LIMPIAR SELECCIÓN
   // =======================================================
+
+  clearSelectedReceivables(): void {
+    this.selectedApplications.set(new Map());
+    this.selectedReceivables.set(new Map());
+  }
 
   clearCollectionSelection():
     void {
@@ -3076,6 +3160,7 @@ export class TreasuryAccountsReceivable
     this.loadAvailableInflows();
 
     this.loadPendingReceivables();
+    if (this.receivableView() === 'registered') this.loadRegisteredReceivables();
   }
 
 
@@ -3113,13 +3198,13 @@ export class TreasuryAccountsReceivable
               null,
 
             company_id:
-              savedInflows.company_id,
+              this.filterSelections(savedInflows.company_id, this.companyOptions),
 
             bank_id:
-              savedInflows.bank_id,
+              this.filterSelections(savedInflows.bank_id, this.bankOptions),
 
             bank_account_id:
-              savedInflows.bank_account_id,
+              this.filterSelections(savedInflows.bank_account_id, this.bankAccountOptions),
           },
           {
             emitEvent: false,
@@ -3164,10 +3249,10 @@ export class TreasuryAccountsReceivable
               null,
 
             project_id:
-              savedReceivables.project_id,
+              this.filterSelections(savedReceivables.project_id),
 
             company_code:
-              savedReceivables.company_code,
+              this.filterSelections(savedReceivables.company_code, this.companyCodeOptions),
           },
           {
             emitEvent: false,
@@ -3192,46 +3277,12 @@ export class TreasuryAccountsReceivable
   ): void {
 
     if (!state) {
-
-      const value =
-        this.inflowFilterForm
-          .getRawValue();
-
+      const applied = this.storage.getItem<TreasuryAvailableInflowUiFilters>(AVAILABLE_INFLOWS_FILTERS_KEY);
       state = {
-        amount:
-          this.normalizeAmountFilter(
-            value.amount,
-          ),
-
-        dateRange:
-          value.dateRange ??
-          null,
-
-        search:
-          value.search ??
-          '',
-
-        company_id:
-          value.company_id ??
-          null,
-
-        bank_id:
-          value.bank_id ??
-          null,
-
-        bank_account_id:
-          value.bank_account_id ??
-          null,
-
-        sorts: [
-          ...this.inflowSorts,
-        ],
-
-        page:
-          this.inflowFilters.page,
-
-        limit:
-          this.inflowFilters.limit,
+        ...(applied ?? { dateRange: null, amount: null, search: '', company_id: [], bank_id: [], bank_account_id: [] }),
+        sorts: [...this.inflowSorts],
+        page: this.inflowFilters.page,
+        limit: this.inflowFilters.limit,
       };
     }
 
@@ -3247,42 +3298,12 @@ export class TreasuryAccountsReceivable
   ): void {
 
     if (!state) {
-
-      const value =
-        this.receivableFilterForm
-          .getRawValue();
-
+      const applied = this.storage.getItem<TreasuryPendingReceivableUiFilters>(PENDING_RECEIVABLES_FILTERS_KEY);
       state = {
-        dateRange:
-          value.dateRange ??
-          null,
-
-        amount:
-          this.normalizeAmountFilter(
-            value.amount,
-          ),
-
-        search:
-          value.search ??
-          '',
-
-        project_id:
-          value.project_id ??
-          null,
-
-        company_code:
-          value.company_code ??
-          null,
-
-        sorts: [
-          ...this.receivableSorts,
-        ],
-
-        page:
-          this.receivableFilters.page,
-
-        limit:
-          this.receivableFilters.limit,
+        ...(applied ?? { dateRange: null, amount: null, search: '', project_id: [], company_code: [] }),
+        sorts: [...this.receivableSorts],
+        page: this.receivableFilters.page,
+        limit: this.receivableFilters.limit,
       };
     }
 
@@ -3297,85 +3318,22 @@ export class TreasuryAccountsReceivable
   // HELPERS
   // =======================================================
 
-  private getCatalogValue(
-    value:
-      | Catalog
-      | number
-      | string
-      | null
-      | undefined,
-  ):
-    number |
-    string |
-    null {
-
-    if (
-      value ===
-      null ||
-      value ===
-      undefined ||
-      value ===
-      ''
-    ) {
-
-      return null;
+  // Acepta también las selecciones simples guardadas antes de TES 22.
+  private filterSelections(value: unknown, options: Catalog[] = []): Catalog[] {
+    const selected = new Map<string, Catalog>();
+    for (const item of Array.isArray(value) ? value : [value]) {
+      const id = item && typeof item === 'object' ? item.id : item;
+      if ((typeof id !== 'string' && typeof id !== 'number') || !String(id).trim()) continue;
+      const known = options.find(option => String(option.id) === String(id));
+      selected.set(String(id), known ?? { id, name: item?.name || String(id) });
     }
-
-    if (
-      typeof value ===
-      'number' ||
-      typeof value ===
-      'string'
-    ) {
-
-      return value;
-    }
-
-    return value.id;
+    return [...selected.values()];
   }
 
-
-  private getNumberId(
-    value:
-      unknown,
-  ): number | null {
-
-    const raw =
-      this.getCatalogValue(
-        value as
-        | Catalog
-        | number
-        | string
-        | null,
-      );
-
-    if (
-      raw ===
-      null
-    ) {
-
-      return null;
-    }
-
-    const parsed =
-      Number(
-        raw,
-      );
-
-    if (
-      !Number.isInteger(
-        parsed,
-      ) ||
-      parsed <=
-      0
-    ) {
-
-      return null;
-    }
-
-    return parsed;
+  private filterIds(value: unknown): number[] {
+    return this.filterSelections(value).map(item => Number(item.id))
+      .filter(id => Number.isInteger(id) && id > 0);
   }
-
 
   private getBankAccountDisplay(
     row:
@@ -3510,12 +3468,45 @@ export class TreasuryAccountsReceivable
   }
 
 
+  private removeClassificationSelection(id: string): void {
+    const key = String(id);
+    if (!this.selectedClassificationMovements().has(key)) return;
+    const next = new Map(this.selectedClassificationMovements());
+    next.delete(key);
+    this.selectedClassificationMovements.set(next);
+    this.availableInflowRows = this.availableInflowRows.map(row =>
+      String(row.id) === key ? { ...row, classification_selected: false } : row,
+    );
+  }
+
+  get classificationSelectionOutsidePageCount(): number {
+    const visibleIds = new Set(this.availableInflowRows.map(row => String(row.id)));
+    return this.selectedClassificationRows().filter(row => !visibleIds.has(String(row.id))).length;
+  }
+
+  private syncVisibleClassifications(): void {
+    const selected = new Map(this.selectedClassificationMovements());
+    if (!selected.size) return;
+    for (const row of this.availableInflowRows) {
+      const id = String(row.id);
+      if (!selected.has(id)) continue;
+      if (row.status !== 'unmatched') {
+        selected.delete(id);
+      } else {
+        row.classification_selected = true;
+        selected.set(id, row);
+      }
+    }
+    this.selectedClassificationMovements.set(selected);
+  }
+
   private toggleClassificationSelection(
     row:
       TreasuryAvailableInflowTableRow,
   ): void {
 
     if (
+      this.loadingClassification() || this.loadingInflows() ||
       !row?.id ||
       row.status !== 'unmatched'
     ) {
@@ -3632,7 +3623,7 @@ export class TreasuryAccountsReceivable
     void {
 
     if (
-      this.loadingClassification()
+      this.loadingClassification() || this.loadingInflows()
     ) {
       return;
     }
@@ -3670,6 +3661,7 @@ export class TreasuryAccountsReceivable
         'medium',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           result:
@@ -3709,7 +3701,7 @@ export class TreasuryAccountsReceivable
     void {
 
     if (
-      this.loadingClassification() ||
+      this.loadingClassification() || this.loadingInflows() ||
       !this.canConfirmSelectedClassifications()
     ) {
       return;
@@ -3800,26 +3792,6 @@ export class TreasuryAccountsReceivable
       });
   }
 
-  private isReviewClassification(
-    classification:
-      string |
-      null |
-      undefined,
-  ): classification is
-    entity.TreasuryBankMovementInflowReviewClassification {
-
-    return (
-      classification ===
-      'transferencia_entrada' ||
-      classification ===
-      'traspaso_interno_entrada' ||
-      classification ===
-      'pago_tercero' ||
-      classification ===
-      'prestamo'
-    );
-  }
-
   openMovementHistory(
     movement:
       TreasuryAvailableInflowTableRow,
@@ -3845,7 +3817,14 @@ export class TreasuryAccountsReceivable
         ModalReceivableMovementHistory,
         modalData,
         'large',
-      );
+      )
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((changed: boolean | undefined) => {
+        if (!changed) return;
+        this.clearCollectionSelection();
+        this.reloadCollectionTables();
+      });
   }
 
   private normalizeAmountFilter(
