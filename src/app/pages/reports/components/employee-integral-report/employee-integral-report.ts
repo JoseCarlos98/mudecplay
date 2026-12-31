@@ -47,7 +47,7 @@ export class EmployeeIntegralReport implements OnDestroy {
   private request: Subscription | null = null;
 
   get hasActiveSearch(): boolean {
-    return this.buildPayloadOrNull() !== null;
+    return !this.loadingCatalog() && this.buildPayloadOrNull() !== null;
   }
 
 
@@ -93,7 +93,7 @@ export class EmployeeIntegralReport implements OnDestroy {
   private buildPayloadOrNull(): EmployeeIntegralFilters | null {
     const employeeId = Number(this.formFilters.controls.employeeId.value);
     const year = Number(this.formFilters.controls.year.value);
-    return Number.isInteger(employeeId) && employeeId > 0 && Number.isInteger(year) && year >= 1900 && year <= this.currentYear ? {employeeId,year} : null;
+    return Number.isSafeInteger(employeeId) && employeeId > 0 && Number.isInteger(year) && year >= 1900 && year <= this.currentYear ? {employeeId,year} : null;
   }
   private getFiltersKey(payload: EmployeeIntegralFilters): string {
     return `${payload.employeeId}|${payload.year}`;
@@ -108,13 +108,15 @@ export class EmployeeIntegralReport implements OnDestroy {
   }
 
   preview(): void {
-    if (this.loadingPreview()) return;
+    if (this.loadingPreview() || this.loadingCatalog()) return;
     const payload = this.buildPayloadOrNull();
     if (!payload) {
       this.formFilters.markAllAsTouched();
       this.errorPreview.set('Selecciona un trabajador y un año válido.');
       return;
     }
+    // Una nueva generación reemplaza la vista anterior, incluso si falla.
+    this.clearPdf();
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
     this.request = this.api.previewEmployeeIntegralReport(payload)
@@ -131,7 +133,7 @@ export class EmployeeIntegralReport implements OnDestroy {
   }
 
   downloadPdf(): void {
-    if (this.loadingPreview()) return;
+    if (this.loadingPreview() || this.loadingCatalog()) return;
     const payload = this.buildPayloadOrNull();
     if (!payload) {
       this.errorPreview.set('Selecciona un trabajador y un año válido.');
@@ -142,6 +144,8 @@ export class EmployeeIntegralReport implements OnDestroy {
       this.forceDownload(this.lastObjectUrl);
       return;
     }
+    // Una nueva generación reemplaza la vista anterior, incluso si falla.
+    this.clearPdf();
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
     this.request = this.api.previewEmployeeIntegralReport(payload)
@@ -161,7 +165,7 @@ export class EmployeeIntegralReport implements OnDestroy {
 
   downloadCsv(): void {
     const payload=this.buildPayloadOrNull();
-    if (!payload || this.loadingPreview()) return;
+    if (!payload || this.loadingPreview() || this.loadingCatalog()) return;
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
     this.request=this.api.exportEmployeeIntegralCsv(payload).pipe(finalize(()=>this.loadingPreview.set(false))).subscribe({
