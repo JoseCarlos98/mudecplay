@@ -2,9 +2,10 @@ import { canReopenManualBalance } from '../../config/treasury-manual-reopen';
 import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
 import { CommonModule } from '@angular/common';
 import { PermissionsService } from '../../../../auth/services/permissions.service';
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { finalize, forkJoin } from 'rxjs';
+import { finalize, forkJoin, Observable, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 // Angular Material
 import { MatButtonModule } from '@angular/material/button';
@@ -271,6 +272,7 @@ export class TreasuryBankMovements implements OnInit {
   // INYECCIONES
   // =========================================================
 
+  private readonly destroyRef = inject(DestroyRef);
   private readonly treasuryService = inject(TreasuryService);
   private readonly catalogsService = inject(CatalogsService);
   private readonly fb = inject(FormBuilder);
@@ -379,7 +381,10 @@ export class TreasuryBankMovements implements OnInit {
       classifications:
         this.treasuryService.getBankMovementClassifications(),
     })
-      .pipe(finalize(() => this.loadingCatalogs.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingCatalogs.set(false)),
+      )
       .subscribe({
         next: ({ companies, banks, bankAccounts, classifications }) => {
           this.companyOptions = companies ?? [];
@@ -479,9 +484,11 @@ export class TreasuryBankMovements implements OnInit {
 
     this.loadingTable.set(true);
 
-    this.treasuryService
-      .getBankMovements(this.filters)
-      .pipe(finalize(() => this.loadingTable.set(false)))
+    this.fetchBankMovementsPage()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingTable.set(false)),
+      )
       .subscribe({
         next: (response) => {
           const data = (response.data ?? []).map((row) =>
@@ -494,9 +501,40 @@ export class TreasuryBankMovements implements OnInit {
           };
         },
         error: (err) => {
+          // El interceptor muestra el error. No conservar filas de una consulta
+          // anterior como si pertenecieran a los filtros o saldos actuales.
+          this.bankMovementsTableData = {
+            data: [],
+            meta: {
+              page: this.filters.page,
+              limit: this.filters.limit,
+              total: 0,
+              total_pages: 0,
+            },
+          };
           console.error('Error cargando movimientos bancarios:', err);
         },
       });
+  }
+
+  private fetchBankMovementsPage(): Observable<entity.TreasuryBankMovementsPaginatedResponse> {
+    return this.treasuryService.getBankMovements(this.filters).pipe(
+      switchMap(response => {
+        const lastPage = Math.max(1, response.meta.total_pages);
+        if (this.filters.page <= lastPage) {
+          return of(response);
+        }
+
+        // Si una operación dejó vacía la página actual, volver a la última
+        // disponible sin perder filtros, ordenamiento ni tamaño de página.
+        this.filters = { ...this.filters, page: lastPage };
+        this.saveFiltersToStorage();
+
+        // La página disminuye en cada corrección. Si los resultados vuelven
+        // a reducirse durante la consulta, también se recupera la nueva página.
+        return this.fetchBankMovementsPage();
+      }),
+    );
   }
 
   private buildBackendFiltersFromUi(
@@ -876,6 +914,8 @@ export class TreasuryBankMovements implements OnInit {
         entity.TreasuryBankMovementTableRow
       >,
   ): void {
+    if (this.loadingTable() || this.loadingCatalogs()) return;
+
     switch (event.type) {
       case 'movementHistory':
         this.openMovementHistory(
@@ -940,7 +980,14 @@ export class TreasuryBankMovements implements OnInit {
               ),
           },
           'large',
-        );
+        )
+        .afterClosed()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((historyChanged: boolean | null) => {
+          if (historyChanged) {
+            this.loadBankMovements();
+          }
+        });
 
       return;
     }
@@ -965,6 +1012,7 @@ export class TreasuryBankMovements implements OnInit {
           'large',
         )
         .afterClosed()
+        .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(
           (
             historyChanged:
@@ -1009,7 +1057,7 @@ export class TreasuryBankMovements implements OnInit {
     this.loadingTable.set(
       true,
     );
-
+    let refreshRequired = false;
 
     this.accountsReceivableService
       .getBankMovementHistory(
@@ -1018,15 +1066,16 @@ export class TreasuryBankMovements implements OnInit {
         ),
       )
       .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.loadingTable.set(false);
 
-        finalize(
-          () => {
-
-            this.loadingTable.set(
-              false,
-            );
-          },
-        ),
+          // La comprobación de reapertura puede detectar información anterior
+          // a otro cambio. Actualizar después de liberar la carga del detalle.
+          if (refreshRequired && !this.destroyRef.destroyed) {
+            this.loadBankMovements();
+          }
+        }),
       )
       .subscribe({
 
@@ -1043,7 +1092,7 @@ export class TreasuryBankMovements implements OnInit {
             !canReopenManualBalance(movement, 'inflow') ||
             String(movement.id) !== String(row.id)
           ) {
-            this.loadBankMovements();
+            refreshRequired = true;
             return;
           }
 
@@ -1061,6 +1110,7 @@ export class TreasuryBankMovements implements OnInit {
               'medium',
             )
             .afterClosed()
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(
               (
                 result:
@@ -1121,6 +1171,7 @@ export class TreasuryBankMovements implements OnInit {
         'medium',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           result:
@@ -1326,6 +1377,7 @@ export class TreasuryBankMovements implements OnInit {
         'medium',
       )
       .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(
         (
           result:
