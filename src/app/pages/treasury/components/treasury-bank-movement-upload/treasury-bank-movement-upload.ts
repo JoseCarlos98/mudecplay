@@ -29,7 +29,7 @@ import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-ov
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
 import { DialogService } from '../../../../shared/services/dialog.service';
 import { TreasuryService } from '../../services/treasury.service';
-import { treasuryBankReturnRoute } from '../../config/treasury-bank-navigation';
+import { TREASURY_BANK_IMPORTS_ROUTE, TREASURY_IMPORT_RESULT_NAVIGATION, treasuryBankReturnRoute } from '../../config/treasury-bank-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -392,7 +392,9 @@ export class TreasuryBankMovementUpload implements OnInit {
   }
 
   goToImportFiles(): void {
-    this.router.navigateByUrl('/tesoreria/importaciones');
+    void this.router.navigateByUrl(TREASURY_BANK_IMPORTS_ROUTE, {
+      info: TREASURY_IMPORT_RESULT_NAVIGATION,
+    });
   }
 
   goToBankMovements(): void {

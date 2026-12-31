@@ -64,6 +64,7 @@ import {
 
 // Módulo
 import * as entity from '../../interfaces/treasury-accounts-payable.interfaces';
+import { getHistoricalBankMovementReference } from '../../../../config/treasury-historical-movement-reference';
 
 import {
   TreasuryAccountsPayableService,
@@ -310,15 +311,7 @@ export class ModalReopenHistoricalRegularization {
   }
 
   get movementReferenceDisplay(): string {
-    return (
-      this.bankMovement
-        ?.bank_reference
-        ?.trim() ||
-      this.payment
-        .bank_movement_reference ||
-      this.payment.reference ||
-      'Sin referencia'
-    );
+    return getHistoricalBankMovementReference(this.bankMovement);
   }
 
   get movementAvailableAmount(): number {

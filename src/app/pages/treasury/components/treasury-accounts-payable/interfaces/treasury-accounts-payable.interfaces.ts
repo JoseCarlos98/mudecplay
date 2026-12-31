@@ -359,6 +359,8 @@ export interface TreasuryHistoricalPaymentBankMovement {
   available_amount: number;
   status: TreasuryBankMovementStatus;
   bank_reference: string | null;
+  receipt_number?: string | null;
+  tracking_key?: string | null;
 }
 export interface TreasuryHistoricalPaymentApplication {
   application_id: string;
@@ -491,6 +493,8 @@ export interface TreasuryHistoricalPaymentHistoryResponse {
       movement_date: string;
       amount: number;
       bank_reference: string | null;
+      receipt_number?: string | null;
+      tracking_key?: string | null;
     } | null;
     reference: string | null;
     regularized_by_user_id: number | null;

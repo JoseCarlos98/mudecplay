@@ -1,5 +1,6 @@
 import { canConfirmCurrentClassification, movementUseBlockReason } from '../../config/treasury-classification-review';
 import { treasuryMovementStatusVariant } from '../../config/treasury-status-variants';
+import { getHistoricalBankMovementReference } from '../../config/treasury-historical-movement-reference';
 import { CommonModule, Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -2243,9 +2244,7 @@ export class TreasuryAccountsPayable
         'Empresa no identificada',
 
       bank_movement_reference:
-        row.bank_movement
-          ?.bank_reference ||
-        'Sin movimiento',
+        getHistoricalBankMovementReference(row.bank_movement),
 
       regularization_status_label:
         row.regularization_status ===

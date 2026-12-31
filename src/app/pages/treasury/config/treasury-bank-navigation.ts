@@ -4,6 +4,7 @@ import type { RoleCode } from '../../../auth/interfaces/auth.interface';
 export const TREASURY_BANK_MOVEMENTS_ROUTE = '/tesoreria/movimientos-bancarios';
 export const TREASURY_BANK_IMPORTS_ROUTE = '/tesoreria/importaciones';
 export const TREASURY_BANK_UPLOAD_ROUTE = '/tesoreria/cargar-movimientos';
+export const TREASURY_IMPORT_RESULT_NAVIGATION = 'treasury-import-result';
 
 // Mismos roles que las rutas anteriores. ADMIN_GENERAL conserva acceso
 // por rolesGuard y PermissionsService, sin agregar permisos a otros roles.

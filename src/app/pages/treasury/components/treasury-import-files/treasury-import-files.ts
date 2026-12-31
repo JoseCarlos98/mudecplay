@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 
 // Angular Material
@@ -25,6 +26,7 @@ import { LoadingOverlay } from '../../../../shared/ui/loading-overlay/loading-ov
 import { CatalogsService } from '../../../../shared/services/catalogs.service';
 import { LocalStorageService } from '../../../../shared/services/local-storage.service';
 import { TreasuryService } from '../../services/treasury.service';
+import { TREASURY_IMPORT_RESULT_NAVIGATION } from '../../config/treasury-bank-navigation';
 
 // Interfaces
 import { Catalog } from '../../../../shared/interfaces/general-interfaces';
@@ -191,6 +193,9 @@ export class TreasuryImportFiles implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly storage = inject(LocalStorageService);
   private readonly destroyRef = inject(DestroyRef);
+  // El contexto de navegación es transitorio: no se persiste al recargar o volver.
+  private readonly openedFromImportResult =
+    inject(Router).getCurrentNavigation()?.extras.info === TREASURY_IMPORT_RESULT_NAVIGATION;
 
   // =========================================================
   // CONFIG UI
@@ -461,6 +466,18 @@ export class TreasuryImportFiles implements OnInit {
     const saved = this.storage.getItem<StoredImportFileFilters>(
       TREASURY_IMPORT_FILES_FILTERS_KEY,
     );
+
+    if (this.openedFromImportResult) {
+      // Abrir sin los filtros previos y con el orden predeterminado (más recientes primero).
+      // Los filtros y la página ya se inicializan vacíos; conservar el tamaño de página.
+      const savedLimit = saved?.limit ?? this.filters.limit;
+      if (Number.isInteger(savedLimit) && savedLimit > 0 && savedLimit <= 100) {
+        this.filters.limit = savedLimit;
+      }
+      this.saveFiltersToStorage();
+      this.loadImportFiles();
+      return;
+    }
 
     if (!saved) {
       this.loadImportFiles();
