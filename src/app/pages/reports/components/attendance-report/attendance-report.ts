@@ -175,6 +175,8 @@ constructor() {
       return;
     }
 
+    // Una nueva consulta reemplaza al documento previo, incluso si falla.
+    this.clearPdf();
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
 
@@ -316,6 +318,8 @@ constructor() {
     // Si aún no existe un PDF para este rango,
     // generarlo y descargarlo.
 
+    // Una nueva consulta reemplaza al documento previo, incluso si falla.
+    this.clearPdf();
     this.errorPreview.set(null);
     this.loadingPreview.set(true);
 

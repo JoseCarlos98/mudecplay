@@ -46,6 +46,7 @@
 
         <app-btns-section
           type="search"
+          [searchDisabled]="loadingPreview() || loadingProjects()"
           [hasActiveSearch]="hasActiveSearch"
           [hasActiveFilters]="hasActiveFilters"
           (action)="onBtnsSectionAction($event)">
